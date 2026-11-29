@@ -2,8 +2,10 @@ module PhysiologicallyBasedDemographicModels
 
 using CommonSolve
 using LinearAlgebra
+using Random: Random, AbstractRNG
 using StructuredPopulationCore
 using Statistics
+import EcologicalInterfaces
 
 # Functions shared across the stack are extended here rather than redefined, so that their
 # names stay usable when several packages are loaded together. `remake` belongs to SciMLBase.
@@ -221,5 +223,8 @@ include("resilience.jl")
 export PBDMIntegrator, init, step!, reinit!
 export full_state, set_full_state!, full_state_labels
 export annual_map, annual_fixed_point, consumer_resource_problem, linearise
+
+# --- Layer 16: Decision-analysis adapter (EcologicalInterfaces.jl) ---
+include("decision_interface.jl")
 
 end # module PhysiologicallyBasedDemographicModels

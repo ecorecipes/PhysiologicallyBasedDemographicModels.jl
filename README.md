@@ -7,7 +7,7 @@ popularised by Gutierrez, Ponti, and collaborators.
 
 This package is the **application and reference suite** for the projection-model
 workspace. It is the exactness oracle that validates the shared abstractions in
-[StructuredPopulationCore.jl](https://github.com/ecorecipes/StructuredPopulationCore.jl)
+[ProjectionModels.jl](https://github.com/ecorecipes/ProjectionModels.jl)
 and the continuous-time backends in
 [FiniteStatePopulationDynamics.jl](https://github.com/ecorecipes/FiniteStatePopulationDynamics.jl)
 and
@@ -45,7 +45,7 @@ by reproducing published PBDM studies end-to-end.
 
 ### Vignettes
 
-Sixty-four vignettes cover the full PBDM corpus, ranging from introductory
+Sixty-six vignettes cover the full PBDM corpus, ranging from introductory
 tutorials through classical reference models (cotton, coffee berry borer,
 grapevine, olive fly, screwworm SIT) to recent applications (Bt resistance,
 Spodoptera frugiperda, Drosophila suzukii PDE, Xylella eco-epidemiology). All
@@ -82,16 +82,16 @@ sol = solve(prob, DirectIteration())
 
 See the [`vignettes/`](vignettes/) directory for fully worked examples.
 The annotated index — title, source paper, and post-audit fidelity grade
-for all 64 vignettes — is in [`vignettes/README.md`](vignettes/README.md).
-A browseable [Documenter.jl site](docs/) (HTML + KaTeX, with all 64
+for all 66 vignettes — is in [`vignettes/README.md`](vignettes/README.md).
+A browseable [Documenter.jl site](docs/) (HTML + KaTeX, with all 66
 vignettes as tutorial pages and an API reference) can be built locally
 with `bash scripts/build_docs.sh`; output lands in `docs/build/`.
 Recent fixes and refactors are listed in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Related
 
-- [StructuredPopulationCore.jl](https://github.com/ecorecipes/StructuredPopulationCore.jl)
-  — shared abstractions used by every package in this stack
+- [ProjectionModels.jl](https://github.com/ecorecipes/ProjectionModels.jl)
+  — shared `StructuredPopulationCore` abstractions used by every package in this stack
 - [MatrixProjectionModels.jl](https://github.com/ecorecipes/MatrixProjectionModels.jl)
   — discrete-stage, discrete-time matrix projection models
 - [IntegralProjectionModels.jl](https://github.com/ecorecipes/IntegralProjectionModels.jl)
