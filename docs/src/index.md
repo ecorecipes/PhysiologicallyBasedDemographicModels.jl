@@ -51,7 +51,6 @@ as its sibling packages in the projection model ecosystem:
 | [StructuredPopulationCore.jl](https://ecorecipes.github.io/StructuredPopulationCore.jl) | Shared abstractions and analysis |
 | [MatrixProjectionModels.jl](https://ecorecipes.github.io/MatrixProjectionModels.jl) | Discrete matrix population models |
 | [IntegralProjectionModels.jl](https://ecorecipes.github.io/IntegralProjectionModels.jl) | Continuous-state integral projection models |
-| [CategoricalPopulationDynamics.jl](https://ecorecipes.github.io/CategoricalPopulationDynamics.jl) | Categorical composition and Kan extensions |
 | **PhysiologicallyBasedDemographicModels.jl** | **Process-based physiological models** |
 
 ## Tutorials
