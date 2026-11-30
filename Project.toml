@@ -33,7 +33,7 @@ OrdinaryDiffEqExt = "OrdinaryDiffEq"
 [compat]
 CommonSolve = "0.2"
 DelayDiffEq = "6"
-DynamicalResilience = "0.3"
+DynamicalResilience = "0.3, 0.4"
 EcologicalInterfaces = "0.1"
 Ipopt = "1.14.1"
 JuMP = "1"
