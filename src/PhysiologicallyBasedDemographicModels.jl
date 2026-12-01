@@ -5,11 +5,12 @@ using LinearAlgebra
 using Random: Random, AbstractRNG
 using StructuredPopulationCore
 using Statistics
-import EcologicalInterfaces
+using EcologicalInterfaces: EcologicalInterfaces
+import EcologicalInterfaces: species_trajectory, final_abundance
 
 # Functions shared across the stack are extended here rather than redefined, so that their
 # names stay usable when several packages are loaded together. `remake` belongs to SciMLBase.
-import SciMLBase
+using SciMLBase: SciMLBase
 import SciMLBase: remake, reinit!
 # The integrator interface (`init`, `step!`) is CommonSolve's, shared with SciMLBase; imported
 # explicitly so that the re-exported names resolve for `using PhysiologicallyBasedDemographicModels`.
@@ -18,21 +19,22 @@ import CommonSolve: init, step!
 # Resilience metrics: ResilienceCore's operators and DynamicalResilience's tools for dynamical
 # systems. They are imported, not `using`'d, so their exports stay out of this namespace;
 # `linearise` is ResilienceCore's function, extended here and re-exported.
-import ResilienceCore
+using ResilienceCore: ResilienceCore
 import ResilienceCore: linearise
-import DynamicalResilience
+using DynamicalResilience: DynamicalResilience
 
 # The coupled-system data layer is shared with MatrixProjectionModels.jl. Its types and
 # functions live in StructuredPopulationCore, which does not export them: they are imported
 # here, extended for the PBDM population carriers and state variables, and exported below.
 import StructuredPopulationCore: AbstractStateVariable, AbstractInteractionRule,
-    AbstractScheduledEvent
+                                 AbstractScheduledEvent
 import StructuredPopulationCore: PopulationComponent, PopulationSystem, Observable
 import StructuredPopulationCore: PulseRelease, SingleDayRelease, SprayEvent
 import StructuredPopulationCore: TransferRule, ReproductionRule, MortalityRule, CustomRule
 import StructuredPopulationCore: get_state, set_state!, has_state, total_population,
-    component_total, component_totals, by_species, by_type, by_patch, inject!,
-    remove_fraction!, apply_event!
+                                 component_total, component_totals, by_species, by_type,
+                                 by_patch, inject!,
+                                 remove_fraction!, apply_event!
 import StructuredPopulationCore: n_stages, allocate, supply_demand_index, as_component
 # The fixed-mesh upwind discretization is shared with ContinuousStatePopulationDynamics.jl.
 import StructuredPopulationCore: AbstractTransportDiscretization, FixedMeshUpwind
@@ -49,7 +51,8 @@ export biodemography, allocation_model
 # Re-export shared types from StructuredPopulationCore
 export AbstractProjectionStructure
 export AbstractDensityDependence, DensityIndependent, DensityDependent
-export AbstractStochasticity, Deterministic, StochasticKernelResampled, StochasticParameterResampled
+export AbstractStochasticity, Deterministic, StochasticKernelResampled,
+       StochasticParameterResampled
 export DirectIteration
 
 # Development rates
@@ -189,7 +192,7 @@ export LaxFriedrichsUpwind, ImplicitLaxFriedrichsUpwind
 export ContinuousPBDMSolution
 export species_state_ranges, species_total_ranges
 export flatten_population, flatten_populations
-export species_trajectory
+export species_trajectory, final_abundance
 export solve_continuous, solve_delay, solve_pspm
 export staged_species_stage_totals
 

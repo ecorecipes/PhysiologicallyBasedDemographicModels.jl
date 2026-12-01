@@ -29,6 +29,7 @@ staged_species_stage_totals
 species_state_ranges
 species_total_ranges
 species_trajectory
+final_abundance
 variables
 solve_continuous
 solve_delay

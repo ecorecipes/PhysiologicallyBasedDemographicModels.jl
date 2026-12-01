@@ -1,7 +1,7 @@
 name = "PhysiologicallyBasedDemographicModels"
 uuid = "1f27deb3-efb8-4edc-a44b-7ee0f15251d5"
 authors = ["Simon Frost"]
-version = "0.4.0"
+version = "0.4.1"
 
 [deps]
 CommonSolve = "38540f10-b2f7-11e9-35d8-d573e4eb0ff2"
@@ -34,7 +34,7 @@ OrdinaryDiffEqExt = "OrdinaryDiffEq"
 CommonSolve = "0.2"
 DelayDiffEq = "6"
 DynamicalResilience = "0.3, 0.4"
-EcologicalInterfaces = "0.1"
+EcologicalInterfaces = "0.1.2"
 Ipopt = "1.14.1"
 JuMP = "1"
 LinearAlgebra = "1"
