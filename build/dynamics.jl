@@ -23,8 +23,10 @@ Named tuple `(outflow, attrition)`:
 - `outflow`: quantity flowing out of the last substage (maturation)
 - `attrition`: total quantity lost to mortality and stress
 """
-function step_delay!(delay::DistributedDelay{T}, dd::Real, inflow::Real;
-                     μ::Real=zero(T), stress::Real=zero(T)) where {T}
+function step_delay!(
+        delay::DistributedDelay{T}, dd::Real, inflow::Real;
+        μ::Real = zero(T), stress::Real = zero(T)
+    ) where {T}
     k = delay.k
     τ = delay.τ
     W = delay.W
@@ -63,7 +65,7 @@ function step_delay!(delay::DistributedDelay{T}, dd::Real, inflow::Real;
 
     outflow = prev_flow  # Flow out of the last substage
 
-    return (outflow=outflow, attrition=total_attrition)
+    return (outflow = outflow, attrition = total_attrition)
 end
 
 """
@@ -101,8 +103,10 @@ function step_population!(pop::Population{T}, weather_day::DailyWeather) where {
             total_dd = dd
         end
 
-        result = step_delay!(stage.delay, dd, inflow;
-                             μ=stage.μ)
+        result = step_delay!(
+            stage.delay, dd, inflow;
+            μ = stage.μ
+        )
 
         total_attrition += result.attrition
         inflow = result.outflow  # Maturation feeds into next stage
@@ -111,6 +115,8 @@ function step_population!(pop::Population{T}, weather_day::DailyWeather) where {
 
     maturation = inflow  # Outflow from last stage
 
-    return (degree_days=total_dd, maturation=maturation,
-            total_attrition=total_attrition, stage_totals=stage_totals)
+    return (
+        degree_days = total_dd, maturation = maturation,
+        total_attrition = total_attrition, stage_totals = stage_totals,
+    )
 end

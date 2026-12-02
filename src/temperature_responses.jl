@@ -28,8 +28,10 @@ and zero outside `[θL, θU]`. ASCII alias: `phiT`.
 \\end{cases}
 ```
 """
-function triangular_thermal_scalar(T::Real; θL::Real, θU::Real,
-                                   Topt::Real = (θL + θU) / 2)
+function triangular_thermal_scalar(
+        T::Real; θL::Real, θU::Real,
+        Topt::Real = (θL + θU) / 2
+    )
     (T < θL || T > θU) && return zero(float(T))
     if T ≤ Topt
         return (T - θL) / (Topt - θL)
@@ -83,8 +85,10 @@ Quadratic-in-temperature daily mortality
 clamped to `[0, μ_max]`. Provides a convenient "U-shape"
 mortality envelope around an optimum temperature.
 """
-function daily_mortality_quadratic(T::Real; a::Real, T_opt::Real,
-                                   μ_min::Real = 0.0, μ_max::Real = 1.0)
+function daily_mortality_quadratic(
+        T::Real; a::Real, T_opt::Real,
+        μ_min::Real = 0.0, μ_max::Real = 1.0
+    )
     return clamp(a * (T - T_opt)^2 + μ_min, 0.0, μ_max)
 end
 
@@ -109,9 +113,11 @@ Linear day-length ramp from `D_comp` (full diapause) up to `D_crit`
 that scales the photoperiod fraction by `(1 + k*(T_mod - T))`. The
 returned value is clamped to `[0, 1]`.
 """
-function diapause_fraction_linear(D::Real, T::Real;
-                                  D_crit::Real, D_comp::Real,
-                                  T_mod::Real = -Inf, k::Real = 0.0)
+function diapause_fraction_linear(
+        D::Real, T::Real;
+        D_crit::Real, D_comp::Real,
+        T_mod::Real = -Inf, k::Real = 0.0
+    )
     photo = if D ≥ D_crit
         zero(float(D))
     elseif D ≤ D_comp

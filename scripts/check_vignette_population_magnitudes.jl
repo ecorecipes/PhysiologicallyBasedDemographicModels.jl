@@ -4,7 +4,7 @@ using Printf
 
 const ROOT = normpath(joinpath(@__DIR__, ".."))
 const VIGNETTE_ROOT = joinpath(ROOT, "vignettes")
-const DEFAULT_THRESHOLD = 1e10
+const DEFAULT_THRESHOLD = 1.0e10
 const MAX_HITS_PER_FILE = 5
 
 struct NumericHit
@@ -15,8 +15,10 @@ struct NumericHit
 end
 
 function vignette_markdown_outputs()
-    dirs = filter(name -> isdir(joinpath(VIGNETTE_ROOT, name)) && occursin(r"^\d{2}_", name),
-                  readdir(VIGNETTE_ROOT))
+    dirs = filter(
+        name -> isdir(joinpath(VIGNETTE_ROOT, name)) && occursin(r"^\d{2}_", name),
+        readdir(VIGNETTE_ROOT)
+    )
     sort!(dirs)
     return [joinpath(VIGNETTE_ROOT, d, d * ".md") for d in dirs if isfile(joinpath(VIGNETTE_ROOT, d, d * ".md"))]
 end
@@ -62,7 +64,7 @@ function extract_hits(line::String, threshold::Float64)
         end
     end
 
-    hits
+    return hits
 end
 
 function scan_markdown(path::String, threshold::Float64)
@@ -83,7 +85,7 @@ function scan_markdown(path::String, threshold::Float64)
     end
 
     sort!(hits, by = hit -> hit.value, rev = true)
-    hits
+    return hits
 end
 
 function main()
@@ -96,8 +98,10 @@ function main()
     end
 
     if isempty(offenders)
-        println("All rendered vignette outputs are below the magnitude threshold of ",
-                @sprintf("%.6g", threshold), ".")
+        println(
+            "All rendered vignette outputs are below the magnitude threshold of ",
+            @sprintf("%.6g", threshold), "."
+        )
         return
     end
 

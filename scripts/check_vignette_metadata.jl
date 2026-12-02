@@ -7,29 +7,33 @@ const VIGNETTE_ROOT = joinpath(ROOT, "vignettes")
 const REFERENCE_BIB = joinpath(VIGNETTE_ROOT, "references.bib")
 
 function vignette_sources()
-    dirs = filter(name -> isdir(joinpath(VIGNETTE_ROOT, name)) && occursin(r"^\d{2}_", name),
-                  readdir(VIGNETTE_ROOT))
+    dirs = filter(
+        name -> isdir(joinpath(VIGNETTE_ROOT, name)) && occursin(r"^\d{2}_", name),
+        readdir(VIGNETTE_ROOT)
+    )
     sort!(dirs)
     return [joinpath(VIGNETTE_ROOT, d, d * ".qmd") for d in dirs if isfile(joinpath(VIGNETTE_ROOT, d, d * ".qmd"))]
 end
 
 function has_reference_path(text::String)
-    occursin(r"bibliography:\s*(\.\./references\.bib|\n\s*-\s*\.\./references\.bib)", text)
+    return occursin(r"bibliography:\s*(\.\./references\.bib|\n\s*-\s*\.\./references\.bib)", text)
 end
 
 function strip_code(text::String)
     text = replace(text, r"(?ms)^```.*?^```" => "")
-    replace(text, r"`[^`\n]+`" => "")
+    return replace(text, r"`[^`\n]+`" => "")
 end
 
 function bibliography_keys()
     bib = read(REFERENCE_BIB, String)
-    Set(m.captures[1] for m in eachmatch(r"@\w+\{([^,]+),", bib))
+    return Set(m.captures[1] for m in eachmatch(r"@\w+\{([^,]+),", bib))
 end
 
 function is_bibliography_key(key::AbstractString)
-    !any(startswith(key, prefix) for prefix in
-         ("fig-", "tbl-", "eq-", "sec-", "thm-", "lem-", "cor-", "prp-", "alg-", "lst-", "apx-"))
+    return !any(
+        startswith(key, prefix) for prefix in
+            ("fig-", "tbl-", "eq-", "sec-", "thm-", "lem-", "cor-", "prp-", "alg-", "lst-", "apx-")
+    )
 end
 
 function citation_keys(text::String)
@@ -39,7 +43,7 @@ function citation_keys(text::String)
         key = rstrip(m.captures[1], ':')
         is_bibliography_key(key) && push!(keys, key)
     end
-    keys
+    return keys
 end
 
 function main()
@@ -51,8 +55,10 @@ function main()
         has_reference_path(text) || push!(failures, "$(basename(dirname(qmd))): missing ../references.bib bibliography")
         isempty(cited_keys) && push!(failures, "$(basename(dirname(qmd))): no citation found in body")
         missing_keys = sort!(collect(setdiff(cited_keys, bib_keys)))
-        isempty(missing_keys) || push!(failures,
-                                       "$(basename(dirname(qmd))): missing bibliography keys: " * join(missing_keys, ", "))
+        isempty(missing_keys) || push!(
+            failures,
+            "$(basename(dirname(qmd))): missing bibliography keys: " * join(missing_keys, ", ")
+        )
     end
 
     if isempty(failures)

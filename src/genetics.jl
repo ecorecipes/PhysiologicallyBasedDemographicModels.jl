@@ -20,20 +20,20 @@ abstract type AbstractGenotypeModel end
 A single diallelic locus with allele frequency R (resistant) and 1-R (susceptible).
 `dominance` ∈ [0,1]: 0 = fully recessive resistance, 0.5 = codominant, 1 = fully dominant.
 """
-mutable struct DialleleicLocus{T<:Real} <: AbstractGenotypeModel
+mutable struct DialleleicLocus{T <: Real} <: AbstractGenotypeModel
     R::T
     dominance::T
 
-    function DialleleicLocus(R::T, dominance::T) where {T<:Real}
+    function DialleleicLocus(R::T, dominance::T) where {T <: Real}
         0 <= R <= 1 || throw(ArgumentError("R must be in [0,1]"))
         0 <= dominance <= 1 || throw(ArgumentError("dominance must be in [0,1]"))
-        new{T}(R, dominance)
+        return new{T}(R, dominance)
     end
 end
 
 function DialleleicLocus(R::Real, dominance::Real)
     T = promote_type(typeof(float(R)), typeof(float(dominance)))
-    DialleleicLocus(T(R), T(dominance))
+    return DialleleicLocus(T(R), T(dominance))
 end
 
 DialleleicLocus(R::Real) = DialleleicLocus(R, zero(R))
@@ -46,7 +46,7 @@ Return Hardy-Weinberg genotype frequencies (SS, SR, RR).
 function genotype_frequencies(locus::DialleleicLocus)
     R = locus.R
     S = 1 - R
-    return (SS=S^2, SR=2*S*R, RR=R^2)
+    return (SS = S^2, SR = 2 * S * R, RR = R^2)
 end
 
 """
@@ -56,7 +56,7 @@ Return Hardy-Weinberg genotype frequencies from allele frequency R.
 """
 function genotype_frequencies(R::Real)
     S = 1 - R
-    return (SS=S^2, SR=2*S*R, RR=R^2)
+    return (SS = S^2, SR = 2 * S * R, RR = R^2)
 end
 
 # --- Fitness and selection ---
@@ -66,7 +66,7 @@ end
 
 Relative fitness values for each genotype.
 """
-struct GenotypeFitness{T<:Real}
+struct GenotypeFitness{T <: Real}
     w_SS::T
     w_SR::T
     w_RR::T
@@ -106,7 +106,7 @@ end
 Probit/logistic dose-response curve. `ld50` is the dose killing 50%
 of susceptible individuals; `slope` controls steepness.
 """
-struct DoseResponse{T<:Real}
+struct DoseResponse{T <: Real}
     ld50::T
     slope::T
 end
@@ -140,7 +140,7 @@ end
 
 Independent two-locus resistance model (e.g., Cry1Ac + Cry2Ab).
 """
-struct TwoLocusResistance{T<:Real} <: AbstractGenotypeModel
+struct TwoLocusResistance{T <: Real} <: AbstractGenotypeModel
     locus1::DialleleicLocus{T}
     locus2::DialleleicLocus{T}
 end

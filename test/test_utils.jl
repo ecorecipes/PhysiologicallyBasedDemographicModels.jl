@@ -12,7 +12,7 @@
 
         # Equator should be ~12 hours year-round
         dl_equator = photoperiod(0.0, 80)
-        @test dl_equator ≈ 12.0 atol=0.5
+        @test dl_equator ≈ 12.0 atol = 0.5
     end
 
     @testset "degree_days_sine" begin
@@ -30,15 +30,17 @@
         @test dd_partial < 10.0  # Less than full contribution
 
         # With upper threshold
-        dd_capped = degree_days_sine(20.0, 40.0, 10.0; T_upper=30.0)
+        dd_capped = degree_days_sine(20.0, 40.0, 10.0; T_upper = 30.0)
         @test dd_capped < degree_days_sine(20.0, 40.0, 10.0)
     end
 
     @testset "make_population" begin
         dr = LinearDevelopmentRate(10.0, 35.0)
-        pop = make_population(:moth,
+        pop = make_population(
+            :moth,
             [(:egg, 10, 80.0), (:larva, 20, 200.0), (:pupa, 10, 70.0)],
-            dr; mortality=0.01)
+            dr; mortality = 0.01
+        )
 
         @test pop.name == :moth
         @test n_stages(pop) == 3

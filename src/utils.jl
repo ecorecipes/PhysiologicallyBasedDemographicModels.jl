@@ -9,7 +9,7 @@ Estimate day length (hours) using the CBM model.
 `latitude` in degrees, `day_of_year` ∈ [1, 365].
 """
 function photoperiod(latitude::Real, day_of_year::Int)
-    θ = 0.2163108 + 2 * atan(0.9671396 * tan(0.00860 * (day_of_year - 186)))
+    θ = 0.2163108 + 2 * atan(0.9671396 * tan(0.0086 * (day_of_year - 186)))
     ϕ = asin(0.39795 * cos(θ))
     lat_rad = deg2rad(latitude)
     arg = (sin(deg2rad(-0.8333)) + sin(lat_rad) * sin(ϕ)) / (cos(lat_rad) * cos(ϕ))
@@ -23,8 +23,10 @@ end
 Compute daily degree-day accumulation using the single sine method.
 More accurate than simple mean-based degree-days.
 """
-function degree_days_sine(T_min::Real, T_max::Real, T_lower::Real;
-                          T_upper::Real=Inf)
+function degree_days_sine(
+        T_min::Real, T_max::Real, T_lower::Real;
+        T_upper::Real = Inf
+    )
     T_mean = (T_min + T_max) / 2
     amplitude = (T_max - T_min) / 2
 
@@ -74,15 +76,17 @@ All stages share the same development rate model.
 - `dev_rate`: Development rate model applied to all stages
 - `mortality`: Constant mortality rate for all stages (default 0)
 """
-function make_population(name::Symbol,
-                         stage_specs::Vector{<:Tuple{Symbol, Int, <:Real}},
-                         dev_rate::AbstractDevelopmentRate;
-                         mortality::Real=0.0)
+function make_population(
+        name::Symbol,
+        stage_specs::Vector{<:Tuple{Symbol, Int, <:Real}},
+        dev_rate::AbstractDevelopmentRate;
+        mortality::Real = 0.0
+    )
     T = typeof(float(stage_specs[1][3]))
     stages = LifeStage{T, typeof(dev_rate)}[]
     for (sname, k, τ) in stage_specs
         delay = DistributedDelay(k, T(τ))
         push!(stages, LifeStage(sname, delay, dev_rate, T(mortality)))
     end
-    Population(name, stages)
+    return Population(name, stages)
 end

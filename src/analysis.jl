@@ -11,7 +11,7 @@ PBDM-specific analyses.
 Return cumulative degree-day accumulation over the simulation for a selected
 life stage.
 """
-function cumulative_degree_days(sol::PBDMSolution; stage_idx::Int=1)
+function cumulative_degree_days(sol::PBDMSolution; stage_idx::Int = 1)
     return cumsum(stage_degree_days(sol, stage_idx))
 end
 
@@ -62,7 +62,7 @@ Estimate phenological event timing from maturation output.
 Returns the calendar day when cumulative maturation first exceeds
 `threshold` fraction of total maturation.
 """
-function phenology(sol::PBDMSolution; threshold::Real=0.5)
+function phenology(sol::PBDMSolution; threshold::Real = 0.5)
     cum = cumsum(sol.maturation)
     total = cum[end]
     total <= 0 && return nothing

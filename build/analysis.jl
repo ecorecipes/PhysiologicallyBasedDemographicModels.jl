@@ -52,7 +52,7 @@ Estimate phenological event timing from maturation output.
 Returns the calendar day when cumulative maturation first exceeds
 `threshold` fraction of total maturation.
 """
-function phenology(sol::PBDMSolution; threshold::Real=0.5)
+function phenology(sol::PBDMSolution; threshold::Real = 0.5)
     cum = cumsum(sol.maturation)
     total = cum[end]
     total <= 0 && return nothing

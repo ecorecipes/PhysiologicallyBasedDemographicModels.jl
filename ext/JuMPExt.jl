@@ -40,7 +40,8 @@ to Ipopt if available).
 """
 function PhysiologicallyBasedDemographicModels.optimize_management(
         prob::PBDMControlProblem;
-        solver=nothing, silent::Bool=true, max_iter::Int=5000)
+        solver = nothing, silent::Bool = true, max_iter::Int = 5000
+    )
 
     if solver === nothing
         error("No solver specified. Use e.g. `optimize_management(prob; solver=Ipopt.Optimizer)`")
@@ -63,7 +64,7 @@ function PhysiologicallyBasedDemographicModels.optimize_management(
     silent && set_silent(model)
 
     # State variables: biomass for each level at each timestep
-    @variable(model, M[1:n_levels, 1:(n_steps+1)] >= 0)
+    @variable(model, M[1:n_levels, 1:(n_steps + 1)] >= 0)
 
     # Control variables: one per action at each timestep
     ctrl_vars = []
@@ -77,7 +78,7 @@ function PhysiologicallyBasedDemographicModels.optimize_management(
         else
             1.0
         end
-        cv = @variable(model, [1:(n_steps+1)], lower_bound=0, upper_bound=max_val)
+        cv = @variable(model, [1:(n_steps + 1)], lower_bound = 0, upper_bound = max_val)
         push!(ctrl_vars, cv)
     end
 
@@ -98,14 +99,14 @@ function PhysiologicallyBasedDemographicModels.optimize_management(
             else
                 # Consumer: demand-driven acquisition from level below
                 # For JuMP compatibility, inline the Fraser-Gilbert equation
-                M_resource = M[i-1, t_idx]
+                M_resource = M[i - 1, t_idx]
                 demand = lev.demand_rate * Mi
                 # acquisition = demand * (1 - exp(-a * supply / demand))
                 # = lev.demand_rate * Mi * (1 - exp(-a * M[i-1] / (lev.demand_rate * Mi)))
                 a_val = _get_apparency(lev.fr)
                 # Guard against division by zero: when Mi ≈ 0, acquisition ≈ 0
                 growth_expr = lev.conversion_efficiency * lev.demand_rate * Mi *
-                    (1 - exp(-a_val * M_resource / (lev.demand_rate * Mi + 1e-10)))
+                    (1 - exp(-a_val * M_resource / (lev.demand_rate * Mi + 1.0e-10)))
             end
 
             # Respiration
@@ -113,10 +114,10 @@ function PhysiologicallyBasedDemographicModels.optimize_management(
 
             # Consumption by level above
             if i < n_levels
-                lev_above = levels[i+1]
+                lev_above = levels[i + 1]
                 a_above = _get_apparency(lev_above.fr)
-                consumption_expr = lev_above.demand_rate * M[i+1, t_idx] *
-                    (1 - exp(-a_above * Mi / (lev_above.demand_rate * M[i+1, t_idx] + 1e-10)))
+                consumption_expr = lev_above.demand_rate * M[i + 1, t_idx] *
+                    (1 - exp(-a_above * Mi / (lev_above.demand_rate * M[i + 1, t_idx] + 1.0e-10)))
             else
                 consumption_expr = 0.0
             end
@@ -135,8 +136,10 @@ function PhysiologicallyBasedDemographicModels.optimize_management(
             end
 
             # Euler step: M[i, t+1] = M[i, t] + dt * (growth - resp - consumption - control)
-            @constraint(model,
-                M[i, t_idx+1] == Mi + dt * (growth_expr - resp_expr - consumption_expr) - dt * control_effect)
+            @constraint(
+                model,
+                M[i, t_idx + 1] == Mi + dt * (growth_expr - resp_expr - consumption_expr) - dt * control_effect
+            )
         end
     end
 
@@ -144,7 +147,7 @@ function PhysiologicallyBasedDemographicModels.optimize_management(
     obj = prob.objective
     if obj isa MinimizeDamage
         obj_expr = AffExpr(0.0)
-        for t_idx in 1:(n_steps+1)
+        for t_idx in 1:(n_steps + 1)
             for i in 1:n_levels
                 if i <= length(obj.damage_weights) && obj.damage_weights[i] > 0
                     obj_expr += obj.damage_weights[i] * M[i, t_idx]
@@ -160,12 +163,12 @@ function PhysiologicallyBasedDemographicModels.optimize_management(
     elseif obj isa MaximizeProfit
         obj_expr = AffExpr(0.0)
         for t_idx in 1:n_steps
-            discount = 1.0 / (1.0 + obj.discount_rate)^((t_idx-1) * dt)
+            discount = 1.0 / (1.0 + obj.discount_rate)^((t_idx - 1) * dt)
             for (j, action) in enumerate(prob.controls)
                 u_j = ctrl_vars[j][t_idx]
                 if action isa HarvestControl
                     unit_revenue = action.revenue_per_unit > 0 ? action.revenue_per_unit :
-                                   (action.target == obj.resource_level ? obj.price_per_unit : 0.0)
+                        (action.target == obj.resource_level ? obj.price_per_unit : 0.0)
                     harvest_flow = dt * u_j * M[action.target, t_idx]
                     obj_expr += discount * unit_revenue * harvest_flow
                 end
@@ -184,12 +187,12 @@ function PhysiologicallyBasedDemographicModels.optimize_management(
     status_sym = Symbol(string(status))
 
     state_matrix = zeros(n_levels, n_steps + 1)
-    for i in 1:n_levels, t_idx in 1:(n_steps+1)
+    for i in 1:n_levels, t_idx in 1:(n_steps + 1)
         state_matrix[i, t_idx] = value(M[i, t_idx])
     end
 
     control_matrix = zeros(n_controls, n_steps + 1)
-    for j in 1:n_controls, t_idx in 1:(n_steps+1)
+    for j in 1:n_controls, t_idx in 1:(n_steps + 1)
         control_matrix[j, t_idx] = value(ctrl_vars[j][t_idx])
     end
 
@@ -199,7 +202,8 @@ function PhysiologicallyBasedDemographicModels.optimize_management(
         ts, state_matrix, control_matrix, obj_val,
         [lev.name for lev in levels],
         [_get_name(a) for a in prob.controls],
-        status_sym)
+        status_sym
+    )
 end
 
 # Helper functions to extract fields from different action types

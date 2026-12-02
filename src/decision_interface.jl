@@ -8,13 +8,13 @@
 # ============================================================================
 
 # Internal record for a scheduled single-species or coupled management control
-struct _ScheduledPBDMControl{A<:AbstractManagementAction}
+struct _ScheduledPBDMControl{A <: AbstractManagementAction}
     action::A
     days::Union{Nothing, Vector{Int}}
     rate::Float64
 end
 
-_ScheduledPBDMControl(a::AbstractManagementAction; days=nothing, rate::Real=a.max_rate) =
+_ScheduledPBDMControl(a::AbstractManagementAction; days = nothing, rate::Real = a.max_rate) =
     _ScheduledPBDMControl(a, days === nothing ? nothing : collect(Int, days), Float64(rate))
 
 _is_active_day(sc::_ScheduledPBDMControl, day::Int) =
@@ -28,44 +28,49 @@ function _shift_weather(w::DailyWeather, ΔT::Real)
     T = promote_type(typeof(w.T_mean), typeof(ΔT))
     return DailyWeather(
         T(w.T_mean + ΔT), T(w.T_min + ΔT), T(w.T_max + ΔT);
-        radiation=T(w.radiation), photoperiod=T(w.photoperiod),
-        rainfall=T(w.rainfall), humidity=T(w.humidity),
+        radiation = T(w.radiation), photoperiod = T(w.photoperiod),
+        rainfall = T(w.rainfall), humidity = T(w.humidity),
     )
 end
 
 function _shift_weather(w::WeatherSeries, ΔT::Real)
     shifted = [_shift_weather(d, ΔT) for d in w.days]
-    return WeatherSeries(shifted; day_offset=w.day_offset)
+    return WeatherSeries(shifted; day_offset = w.day_offset)
 end
 
 function _shift_weather(w::SinusoidalWeather, ΔT::Real)
     T = promote_type(typeof(w.T_mean), typeof(ΔT))
-    return SinusoidalWeather(T(w.T_mean + ΔT), T(w.amplitude);
-                             phase=T(w.phase), radiation=T(w.radiation))
+    return SinusoidalWeather(
+        T(w.T_mean + ΔT), T(w.amplitude);
+        phase = T(w.phase), radiation = T(w.radiation)
+    )
 end
 
 function _shift_weather(w::Function, ΔT::Real)
     return day -> _shift_weather(w(day), ΔT)
 end
 
-function _update_pop_mortality(pop::Population{T}; scale::Union{Nothing,Real}=nothing,
-                               value::Union{Nothing,Real}=nothing) where {T}
+function _update_pop_mortality(
+        pop::Population{T}; scale::Union{Nothing, Real} = nothing,
+        value::Union{Nothing, Real} = nothing
+    ) where {T}
     new_stages = LifeStage{T}[]
     for s in pop.stages
         new_μ = value !== nothing ? T(value) :
-                scale !== nothing ? T(s.μ * scale) : s.μ
+            scale !== nothing ? T(s.μ * scale) : s.μ
         push!(new_stages, LifeStage(s.name, deepcopy(s.delay), s.dev_rate, max(zero(T), new_μ)))
     end
     return Population(pop.name, new_stages)
 end
 
-function _update_system_mortality!(sys::PopulationSystem; scale=nothing, value=nothing)
+function _update_system_mortality!(sys::PopulationSystem; scale = nothing, value = nothing)
     for name in keys(sys)
         comp = sys[name]
         if comp.population isa Population
-            new_pop = _update_pop_mortality(comp.population; scale=scale, value=value)
+            new_pop = _update_pop_mortality(comp.population; scale = scale, value = value)
             sys.components[name] = PopulationComponent(
-                new_pop; species=comp.species, type=comp.type, patch=comp.patch)
+                new_pop; species = comp.species, type = comp.type, patch = comp.patch
+            )
         end
     end
     return sys
@@ -96,7 +101,7 @@ end
 _as_namedtuple(θ::NamedTuple) = θ
 _as_namedtuple(θ::AbstractDict) = NamedTuple(Symbol(k) => v for (k, v) in θ)
 
-function _get_param(p, key::Symbol, default=nothing)
+function _get_param(p, key::Symbol, default = nothing)
     p === nothing && return default
     if p isa NamedTuple
         return haskey(p, key) ? getproperty(p, key) : default
@@ -115,15 +120,17 @@ function _extract_user_p(prob::PBDMProblem)
     return prob.p
 end
 
-function _with_updated_user_p(prob::PBDMProblem, new_user_p;
-                              populations=deepcopy(prob.populations),
-                              weather=prob.weather,
-                              tspan=prob.tspan)
+function _with_updated_user_p(
+        prob::PBDMProblem, new_user_p;
+        populations = deepcopy(prob.populations),
+        weather = prob.weather,
+        tspan = prob.tspan
+    )
     if prob.structure isa MultiPopulationPBDM && prob.p isa NamedTuple && haskey(prob.p, :user_p)
         new_p = merge(prob.p, (user_p = new_user_p,))
-        return remake(prob; populations=populations, weather=weather, tspan=tspan, p=new_p)
+        return remake(prob; populations = populations, weather = weather, tspan = tspan, p = new_p)
     else
-        return remake(prob; populations=populations, weather=weather, tspan=tspan, p=new_user_p)
+        return remake(prob; populations = populations, weather = weather, tspan = tspan, p = new_user_p)
     end
 end
 
@@ -151,22 +158,24 @@ function EcologicalInterfaces.with_parameters(prob::PBDMProblem, θ)
     end
     if haskey(nt, :mortality_scale)
         if pops isa Population
-            pops = _update_pop_mortality(pops; scale=nt.mortality_scale)
+            pops = _update_pop_mortality(pops; scale = nt.mortality_scale)
         elseif pops isa PopulationSystem
-            _update_system_mortality!(pops; scale=nt.mortality_scale)
+            _update_system_mortality!(pops; scale = nt.mortality_scale)
         end
     end
     if haskey(nt, :mortality) && nt.mortality isa Real
         if pops isa Population
-            pops = _update_pop_mortality(pops; value=nt.mortality)
+            pops = _update_pop_mortality(pops; value = nt.mortality)
         elseif pops isa PopulationSystem
-            _update_system_mortality!(pops; value=nt.mortality)
+            _update_system_mortality!(pops; value = nt.mortality)
         end
     end
 
     new_user_p = _merge_user_params(_extract_user_p(prob), nt)
-    return _with_updated_user_p(prob, new_user_p;
-                                populations=pops, weather=weather, tspan=tspan)
+    return _with_updated_user_p(
+        prob, new_user_p;
+        populations = pops, weather = weather, tspan = tspan
+    )
 end
 
 EcologicalInterfaces.apply_action(prob::PBDMProblem, ::EcologicalInterfaces.NoIntervention) = prob
@@ -196,17 +205,21 @@ function _attach_coupled_control(prob::PBDMProblem, sc::_ScheduledPBDMControl)
     new_events = copy(prob.p.events)
     if act isa PesticideControl
         kill = clamp(act.efficacy * sc.rate, 0.0, 1.0)
-        push!(new_events, SprayEvent([target_sym], [kill], active_days; name=act.name))
+        push!(new_events, SprayEvent([target_sym], [kill], active_days; name = act.name))
     elseif act isa HarvestControl
         frac = clamp(sc.rate, 0.0, 1.0)
-        push!(new_events, SprayEvent([target_sym], [frac], active_days; name=act.name))
+        push!(new_events, SprayEvent([target_sym], [frac], active_days; name = act.name))
     elseif act isa BiologicalReleaseControl
         if sc.days === nothing
-            push!(new_events, PulseRelease(target_sym, sc.rate, 1;
-                                           start_day=t0, end_day=tf, name=act.name))
+            push!(
+                new_events, PulseRelease(
+                    target_sym, sc.rate, 1;
+                    start_day = t0, end_day = tf, name = act.name
+                )
+            )
         else
             for d in active_days
-                push!(new_events, SingleDayRelease(target_sym, sc.rate, d; name=act.name))
+                push!(new_events, SingleDayRelease(target_sym, sc.rate, d; name = act.name))
             end
         end
     end
@@ -216,18 +229,18 @@ function _attach_coupled_control(prob::PBDMProblem, sc::_ScheduledPBDMControl)
     new_actions = vcat(Any[x for x in existing], Any[sc])
     new_user_p = _merge_user_params(user_p, (_pbdm_actions = new_actions,))
     new_p = merge(prob.p, (user_p = new_user_p, events = new_events))
-    return remake(prob; populations=sys, p=new_p)
+    return remake(prob; populations = sys, p = new_p)
 end
 
 function EcologicalInterfaces.apply_action(prob::PBDMProblem, action)
     action === nothing && return prob
     if action isa Function
-        return action(remake(prob; populations=deepcopy(prob.populations)))
+        return action(remake(prob; populations = deepcopy(prob.populations)))
     elseif action isa AbstractScheduledEvent
         if prob.structure isa MultiPopulationPBDM
             new_events = vcat(copy(prob.p.events), AbstractScheduledEvent[action])
             new_p = merge(prob.p, (events = new_events,))
-            return remake(prob; populations=deepcopy(prob.populations), p=new_p)
+            return remake(prob; populations = deepcopy(prob.populations), p = new_p)
         else
             return _attach_single_species_action(prob, action)
         end
@@ -270,14 +283,16 @@ function EcologicalInterfaces.apply_action(prob::PBDMProblem, action)
             days = get(action, :days, nothing)
             rate = get(action, :rate, action.control.max_rate)
             cur = EcologicalInterfaces.apply_action(
-                cur, _ScheduledPBDMControl(action.control; days=days, rate=rate))
+                cur, _ScheduledPBDMControl(action.control; days = days, rate = rate)
+            )
             append!(handled, (:control, :days, :rate))
         end
         if haskey(action, :controls)
             days = get(action, :days, nothing)
             for c in action.controls
                 cur = EcologicalInterfaces.apply_action(
-                    cur, _ScheduledPBDMControl(c; days=days))
+                    cur, _ScheduledPBDMControl(c; days = days)
+                )
             end
             append!(handled, (:controls, :days))
         end
@@ -286,10 +301,13 @@ function EcologicalInterfaces.apply_action(prob::PBDMProblem, action)
             eff = Float64(get(action, :efficacy, get(action, :kill_fraction, 0.8)))
             cw = Float64(get(action, :cost_weight, 0.0))
             tgt = Int(get(action, :target, 1))
-            pc = PesticideControl(name=:spray, target=tgt, max_rate=1.0,
-                                  efficacy=eff, cost_weight=cw)
+            pc = PesticideControl(
+                name = :spray, target = tgt, max_rate = 1.0,
+                efficacy = eff, cost_weight = cw
+            )
             cur = EcologicalInterfaces.apply_action(
-                cur, _ScheduledPBDMControl(pc; days=days, rate=1.0))
+                cur, _ScheduledPBDMControl(pc; days = days, rate = 1.0)
+            )
             append!(handled, (:spray_days, :efficacy, :kill_fraction, :cost_weight, :target))
         end
         if haskey(action, :harvest_rate)
@@ -298,10 +316,13 @@ function EcologicalInterfaces.apply_action(prob::PBDMProblem, action)
             rev = Float64(get(action, :revenue_per_unit, 0.0))
             cw = Float64(get(action, :cost_weight, 0.0))
             tgt = Int(get(action, :target, 1))
-            hc = HarvestControl(name=:harvest, target=tgt, max_rate=hr,
-                                revenue_per_unit=rev, cost_weight=cw)
+            hc = HarvestControl(
+                name = :harvest, target = tgt, max_rate = hr,
+                revenue_per_unit = rev, cost_weight = cw
+            )
             cur = EcologicalInterfaces.apply_action(
-                cur, _ScheduledPBDMControl(hc; days=days, rate=hr))
+                cur, _ScheduledPBDMControl(hc; days = days, rate = hr)
+            )
             append!(handled, (:harvest_rate, :days, :revenue_per_unit, :cost_weight, :target))
         end
         rest_keys = Tuple(k for k in keys(action) if !(k in handled))
@@ -311,10 +332,13 @@ function EcologicalInterfaces.apply_action(prob::PBDMProblem, action)
         end
         return cur
     end
-    throw(ArgumentError(
-        "unsupported PBDM action of type $(typeof(action)); pass `no_intervention`, `nothing`, " *
-        "an `AbstractManagementAction` (`PesticideControl`, `HarvestControl`, " *
-        "`BiologicalReleaseControl`), an `AbstractScheduledEvent`, a `NamedTuple`, or a callable"))
+    throw(
+        ArgumentError(
+            "unsupported PBDM action of type $(typeof(action)); pass `no_intervention`, `nothing`, " *
+                "an `AbstractManagementAction` (`PesticideControl`, `HarvestControl`, " *
+                "`BiologicalReleaseControl`), an `AbstractScheduledEvent`, a `NamedTuple`, or a callable"
+        )
+    )
 end
 
 function _apply_single_species_day_actions!(pop::Population, actions, day::Int)
@@ -349,8 +373,10 @@ function _apply_single_species_day_actions!(pop::Population, actions, day::Int)
     return pop
 end
 
-function EcologicalInterfaces.simulate(prob::PBDMProblem;
-                                       rng::AbstractRNG=Random.default_rng())
+function EcologicalInterfaces.simulate(
+        prob::PBDMProblem;
+        rng::AbstractRNG = Random.default_rng()
+    )
     user_p = _extract_user_p(prob)
     repro_fn = _get_param(user_p, :reproduction_fn, nothing)
     actions = _get_param(user_p, :_pbdm_actions, nothing)
@@ -389,13 +415,15 @@ function EcologicalInterfaces.simulate(prob::PBDMProblem;
             u[d] = after_totals
             prev_totals = after_totals
         end
-        return PBDMSolution(collect(t0:tf), u, nothing, nothing, :Success,
-                            lambdas, dd_accum, stage_dds, stage_tots, matur)
+        return PBDMSolution(
+            collect(t0:tf), u, nothing, nothing, :Success,
+            lambdas, dd_accum, stage_dds, stage_tots, matur
+        )
     end
 
-    fresh = remake(prob; populations=deepcopy(prob.populations))
+    fresh = remake(prob; populations = deepcopy(prob.populations))
     if prob.structure isa SingleSpeciesPBDM && prob.density isa DensityDependent
-        return solve(fresh, DirectIteration(); reproduction_fn=repro_fn)
+        return solve(fresh, DirectIteration(); reproduction_fn = repro_fn)
     end
     return solve(fresh, DirectIteration())
 end
@@ -417,7 +445,7 @@ function EcologicalInterfaces.outcome(sol::PBDMSolution)
             succeeded = sol.retcode === :Success ? 1.0 : 0.0,
         )
     end
-    daily_totals = vec(sum(sol.stage_totals; dims=1))
+    daily_totals = vec(sum(sol.stage_totals; dims = 1))
     return (
         final_population = Float64(daily_totals[end]),
         peak_population = Float64(maximum(daily_totals)),
@@ -482,7 +510,7 @@ function _daily_harvest_and_cost(prob::PBDMProblem, sol::PBDMSolution, actions)
     daily_harvest = zeros(Float64, n_days)
     daily_rev = zeros(Float64, n_days)
     daily_cost = zeros(Float64, n_days)
-    daily_totals = n_days == 0 ? Float64[] : vec(sum(sol.stage_totals; dims=1))
+    daily_totals = n_days == 0 ? Float64[] : vec(sum(sol.stage_totals; dims = 1))
 
     for item in actions
         item isa _ScheduledPBDMControl || continue
@@ -543,8 +571,10 @@ function _daily_harvest_and_cost(prob::PBDMProblem, sol::CoupledPBDMSolution, ac
     return daily_harvest, daily_rev, daily_cost
 end
 
-function _augment_pbdm_economics(prob::PBDMProblem, sol::Union{PBDMSolution, CoupledPBDMSolution},
-                                 base::NamedTuple)
+function _augment_pbdm_economics(
+        prob::PBDMProblem, sol::Union{PBDMSolution, CoupledPBDMSolution},
+        base::NamedTuple
+    )
     user_p = _extract_user_p(prob)
     actions = _get_param(user_p, :_pbdm_actions, Any[])
 
@@ -558,9 +588,13 @@ function _augment_pbdm_economics(prob::PBDMProblem, sol::Union{PBDMSolution, Cou
     pest_comp = _get_param(user_p, :pest_component, nothing)
 
     has_actions = !isempty(actions)
-    has_econ = any(x -> x !== nothing,
-                   (damage_fn, potential_yield, revenue_fn, price_per_unit,
-                    costs, fixed_cost, discount_rate))
+    has_econ = any(
+        x -> x !== nothing,
+        (
+            damage_fn, potential_yield, revenue_fn, price_per_unit,
+            costs, fixed_cost, discount_rate,
+        )
+    )
     (!has_actions && !has_econ) && return base
 
     daily_harvest, daily_harvest_rev, daily_ctrl_cost = _daily_harvest_and_cost(prob, sol, actions)
@@ -576,7 +610,7 @@ function _augment_pbdm_economics(prob::PBDMProblem, sol::Union{PBDMSolution, Cou
 
     # Damage & crop yield if damage_fn / potential_yield provided
     pest_pressure = if sol isa CoupledPBDMSolution && pest_comp !== nothing &&
-                       haskey(sol.component_totals, pest_comp)
+            haskey(sol.component_totals, pest_comp)
         Float64(maximum(sol.component_totals[pest_comp]))
     else
         base.peak_population
@@ -689,18 +723,22 @@ function EcologicalInterfaces.with_parameters(prob::PBDMControlProblem{T}, θ) w
     new_tspan = haskey(nt, :tspan) ? (T(nt.tspan[1]), T(nt.tspan[2])) : prob.tspan
     new_dt = haskey(nt, :dt) ? T(nt.dt) : prob.dt
     new_T = haskey(nt, :T_celsius) ? T(nt.T_celsius) :
-            haskey(nt, :temperature_offset) ? T(prob.T_celsius + nt.temperature_offset) :
-            prob.T_celsius
+        haskey(nt, :temperature_offset) ? T(prob.T_celsius + nt.temperature_offset) :
+        prob.T_celsius
     new_obj = get(nt, :objective, prob.objective)
     return PBDMControlProblem{T}(
-        new_levels, copy(prob.controls), new_obj, new_u0, new_tspan, new_dt, new_T)
+        new_levels, copy(prob.controls), new_obj, new_u0, new_tspan, new_dt, new_T
+    )
 end
 
-function EcologicalInterfaces.apply_action(prob::PBDMControlProblem{T},
-                                           ::EcologicalInterfaces.NoIntervention) where {T}
+function EcologicalInterfaces.apply_action(
+        prob::PBDMControlProblem{T},
+        ::EcologicalInterfaces.NoIntervention
+    ) where {T}
     return PBDMControlProblem{T}(
         copy(prob.levels), AbstractManagementAction[], prob.objective,
-        copy(prob.u0), prob.tspan, prob.dt, prob.T_celsius)
+        copy(prob.u0), prob.tspan, prob.dt, prob.T_celsius
+    )
 end
 
 function _set_control_rate(c::PesticideControl, rate::Real)
@@ -716,17 +754,22 @@ end
 function EcologicalInterfaces.apply_action(prob::PBDMControlProblem{T}, action) where {T}
     action === nothing && return EcologicalInterfaces.apply_action(prob, EcologicalInterfaces.no_intervention)
     if action isa Function
-        return action(PBDMControlProblem{T}(
-            copy(prob.levels), copy(prob.controls), prob.objective,
-            copy(prob.u0), prob.tspan, prob.dt, prob.T_celsius))
+        return action(
+            PBDMControlProblem{T}(
+                copy(prob.levels), copy(prob.controls), prob.objective,
+                copy(prob.u0), prob.tspan, prob.dt, prob.T_celsius
+            )
+        )
     elseif action isa AbstractManagementAction
         return PBDMControlProblem{T}(
             copy(prob.levels), AbstractManagementAction[action], prob.objective,
-            copy(prob.u0), prob.tspan, prob.dt, prob.T_celsius)
+            copy(prob.u0), prob.tspan, prob.dt, prob.T_celsius
+        )
     elseif action isa AbstractVector{<:AbstractManagementAction}
         return PBDMControlProblem{T}(
             copy(prob.levels), AbstractManagementAction[c for c in action], prob.objective,
-            copy(prob.u0), prob.tspan, prob.dt, prob.T_celsius)
+            copy(prob.u0), prob.tspan, prob.dt, prob.T_celsius
+        )
     elseif action isa NamedTuple
         if haskey(action, :controls)
             ctrls = action.controls isa AbstractVector ?
@@ -734,18 +777,20 @@ function EcologicalInterfaces.apply_action(prob::PBDMControlProblem{T}, action) 
                 AbstractManagementAction[action.controls]
             return PBDMControlProblem{T}(
                 copy(prob.levels), ctrls, prob.objective,
-                copy(prob.u0), prob.tspan, prob.dt, prob.T_celsius)
+                copy(prob.u0), prob.tspan, prob.dt, prob.T_celsius
+            )
         end
         # Match keys to existing control names to override their rates
         ctrl_names = Set(c.name for c in prob.controls)
         matched = [k for k in keys(action) if k in ctrl_names]
         new_controls = AbstractManagementAction[
             (c.name in matched ? _set_control_rate(c, getproperty(action, c.name)) : c)
-            for c in prob.controls
+                for c in prob.controls
         ]
         cur = PBDMControlProblem{T}(
             copy(prob.levels), new_controls, prob.objective,
-            copy(prob.u0), prob.tspan, prob.dt, prob.T_celsius)
+            copy(prob.u0), prob.tspan, prob.dt, prob.T_celsius
+        )
         rest_keys = Tuple(k for k in keys(action) if !(k in ctrl_names))
         if !isempty(rest_keys)
             rest = NamedTuple{rest_keys}(Tuple(getproperty(action, k) for k in rest_keys))
@@ -753,18 +798,23 @@ function EcologicalInterfaces.apply_action(prob::PBDMControlProblem{T}, action) 
         end
         return cur
     end
-    throw(ArgumentError(
-        "unsupported action of type $(typeof(action)) for PBDMControlProblem"))
+    throw(
+        ArgumentError(
+            "unsupported action of type $(typeof(action)) for PBDMControlProblem"
+        )
+    )
 end
 
 function _control_acquire(fr::FraserGilbertResponse, supply::Real, demand::Real)
     (demand <= 0 || supply <= 0) && return 0.0
-    return demand * (1.0 - exp(-fr.a * supply / (demand + 1e-10)))
+    return demand * (1.0 - exp(-fr.a * supply / (demand + 1.0e-10)))
 end
 _control_acquire(fr, supply::Real, demand::Real) = Float64(acquire(fr, supply, demand))
 
-function EcologicalInterfaces.simulate(prob::PBDMControlProblem{T};
-                                       rng::AbstractRNG=Random.default_rng()) where {T}
+function EcologicalInterfaces.simulate(
+        prob::PBDMControlProblem{T};
+        rng::AbstractRNG = Random.default_rng()
+    ) where {T}
     levels = prob.levels
     n_levels = length(levels)
     n_controls = length(prob.controls)
@@ -836,7 +886,7 @@ function EcologicalInterfaces.simulate(prob::PBDMControlProblem{T};
                 u_j = ctrl_mat[j, t_idx]
                 if act isa HarvestControl
                     unit_rev = act.revenue_per_unit > 0 ? act.revenue_per_unit :
-                               (act.target == obj.resource_level ? obj.price_per_unit : 0.0)
+                        (act.target == obj.resource_level ? obj.price_per_unit : 0.0)
                     obj_val += disc * unit_rev * dt * u_j * state[act.target, t_idx]
                 end
                 obj_val -= disc * act.cost_weight * obj.control_cost_weight * u_j^2
@@ -854,10 +904,10 @@ end
 
 function EcologicalInterfaces.outcome(sol::ManagementSolution)
     n_t = length(sol.t)
-    daily_tot = n_t == 0 ? Float64[] : vec(sum(sol.state; dims=1))
+    daily_tot = n_t == 0 ? Float64[] : vec(sum(sol.state; dims = 1))
     lev_pairs = Pair{Symbol, Float64}[
         Symbol(:final_, label) => (n_t == 0 ? 0.0 : Float64(sol.state[i, end]))
-        for (i, label) in enumerate(sol.state_labels)
+            for (i, label) in enumerate(sol.state_labels)
     ]
     ok = sol.termination_status in (:Success, :LOCALLY_SOLVED, :OPTIMAL) ? 1.0 : 0.0
     base = (
@@ -904,8 +954,10 @@ function EcologicalInterfaces.outcome(prob::PBDMControlProblem, sol::ManagementS
                 h_flow = dt * u_j * sol.state[act.target, t_idx]
                 cum_harvest += h_flow
                 unit_rev = act.revenue_per_unit > 0 ? act.revenue_per_unit :
-                           (obj isa MaximizeProfit && act.target == obj.resource_level ?
-                            obj.price_per_unit : 0.0)
+                    (
+                        obj isa MaximizeProfit && act.target == obj.resource_level ?
+                        obj.price_per_unit : 0.0
+                    )
                 step_rev += unit_rev * h_flow
             end
             step_cost += act.cost_weight * ctrl_cost_scale * u_j^2
@@ -926,12 +978,14 @@ function EcologicalInterfaces.outcome(prob::PBDMControlProblem, sol::ManagementS
         end
     end
 
-    return merge(base, (
-        cumulative_harvest = Float64(cum_harvest),
-        cumulative_damage = Float64(cum_damage),
-        cumulative_control_cost = Float64(cum_ctrl_cost),
-        cumulative_revenue = Float64(cum_revenue),
-        net_profit = Float64(cum_revenue - cum_ctrl_cost),
-        npv = Float64(discounted_net),
-    ))
+    return merge(
+        base, (
+            cumulative_harvest = Float64(cum_harvest),
+            cumulative_damage = Float64(cum_damage),
+            cumulative_control_cost = Float64(cum_ctrl_cost),
+            cumulative_revenue = Float64(cum_revenue),
+            net_profit = Float64(cum_revenue - cum_ctrl_cost),
+            npv = Float64(discounted_net),
+        )
+    )
 end

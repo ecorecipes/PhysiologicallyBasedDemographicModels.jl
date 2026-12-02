@@ -3,7 +3,7 @@
 include(joinpath(@__DIR__, "runtime_validation_utils.jl"))
 
 println("Running runtime validation for 40_cassava_metapopulation.qmd")
-info = run_vignette_runtime("40_cassava_metapopulation.qmd"; min_figures=0)
+info = run_vignette_runtime("40_cassava_metapopulation.qmd"; min_figures = 0)
 
 @testset "Cassava metapopulation runtime validation" begin
     @test info.fig_count >= 0

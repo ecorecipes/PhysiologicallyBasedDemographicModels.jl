@@ -16,20 +16,20 @@ Holling Type II functional response (disc equation):
 - `a`: attack rate (area searched per predator per time)
 - `h`: handling time per prey item
 """
-struct HollingTypeII{T<:Real} <: AbstractFunctionalResponse
+struct HollingTypeII{T <: Real} <: AbstractFunctionalResponse
     a::T
     h::T
 
-    function HollingTypeII(a::T, h::T) where {T<:Real}
+    function HollingTypeII(a::T, h::T) where {T <: Real}
         a > 0 || throw(ArgumentError("a must be positive"))
         h >= 0 || throw(ArgumentError("h must be non-negative"))
-        new{T}(a, h)
+        return new{T}(a, h)
     end
 end
 
 function HollingTypeII(a::Real, h::Real)
     T = promote_type(typeof(a), typeof(h))
-    HollingTypeII(T(a), T(h))
+    return HollingTypeII(T(a), T(h))
 end
 
 """
@@ -50,7 +50,7 @@ Holling Type III (sigmoid) functional response:
 
 Simplified form: `f(N) = a_max × N² / (b² + N²) × 1/(1 + h × ...)`
 """
-struct HollingTypeIII{T<:Real} <: AbstractFunctionalResponse
+struct HollingTypeIII{T <: Real} <: AbstractFunctionalResponse
     a_max::T
     b::T
     h::T
@@ -80,7 +80,7 @@ end
 A directed trophic link between two populations.
 `conversion_efficiency` is the fraction of consumed prey biomass converted to predator biomass.
 """
-struct TrophicLink{T<:Real, FR<:AbstractFunctionalResponse}
+struct TrophicLink{T <: Real, FR <: AbstractFunctionalResponse}
     predator_name::Symbol
     prey_name::Symbol
     response::FR
@@ -92,7 +92,7 @@ end
 
 A collection of trophic links defining a food web.
 """
-struct TrophicWeb{T<:Real}
+struct TrophicWeb{T <: Real}
     links::Vector{TrophicLink{T}}
 end
 
@@ -136,7 +136,7 @@ Sterile insect technique release parameters.
 - `competitiveness`: mating competitiveness relative to wild males (0-1)
 - `release_interval`: days between releases
 """
-struct SITRelease{T<:Real}
+struct SITRelease{T <: Real}
     sterile_males::T
     competitiveness::T
     release_interval::Int

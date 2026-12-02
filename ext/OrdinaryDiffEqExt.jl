@@ -164,10 +164,10 @@ function _build_ode_rhs(prob::ContinuousPBDMProblem)
                         end
                     elseif ℓ == 1
                         # First substage of stage j: receives outflow from last substage of stage j-1
-                        prev_r = stage_ranges[i][j-1]
+                        prev_r = stage_ranges[i][j - 1]
                         prev_last = prev_r[end]
-                        prev_flow_rate = sp.k[j-1] / sp.τ[j-1]
-                        prev_g = development_rate(sp.dev_rate[j-1], T_c)
+                        prev_flow_rate = sp.k[j - 1] / sp.τ[j - 1]
+                        prev_g = development_rate(sp.dev_rate[j - 1], T_c)
                         inflow = prev_flow_rate * prev_g * u[prev_last]
                     else
                         # Internal substage: receives from previous substage
@@ -179,6 +179,7 @@ function _build_ode_rhs(prob::ContinuousPBDMProblem)
                 end
             end
         end
+        return
     end
 
     return rhs!
@@ -194,7 +195,7 @@ end
 
 function _ode_acquire(fr::HollingTypeII, supply, demand)
     supply <= 0 && return 0.0
-    return fr.a * supply / (1.0 + fr.a * fr.h * supply) * (demand > 0 ? demand / (demand + 1e-10) : 0.0)
+    return fr.a * supply / (1.0 + fr.a * fr.h * supply) * (demand > 0 ? demand / (demand + 1.0e-10) : 0.0)
 end
 
 function _ode_acquire(fr, supply, demand)
@@ -217,7 +218,8 @@ Solve an aggregate-biomass ODE PBDM problem.
 """
 function PhysiologicallyBasedDemographicModels.solve_continuous(
         prob::ContinuousPBDMProblem;
-        alg=nothing, kwargs...)
+        alg = nothing, kwargs...
+    )
 
     rhs! = _build_ode_rhs(prob)
 
@@ -244,7 +246,8 @@ function PhysiologicallyBasedDemographicModels.solve_continuous(
     retcode = Symbol(string(sol.retcode))
 
     return ContinuousPBDMSolution{Float64, typeof(sol)}(
-        t_vec, u_mat, sp_names, sp_ranges, retcode, sol)
+        t_vec, u_mat, sp_names, sp_ranges, retcode, sol
+    )
 end
 
 # ============================================================================
@@ -276,8 +279,9 @@ Dispatches on `prob.method` — eight methods following Joshi et al. (2023):
 `ContinuousPBDMSolution` with size-density state trajectories.
 """
 function PhysiologicallyBasedDemographicModels.solve_pspm(
-        prob::PSPMProblem; alg=nothing, kwargs...)
-    return _solve_pspm(prob, prob.method; alg=alg, kwargs...)
+        prob::PSPMProblem; alg = nothing, kwargs...
+    )
+    return _solve_pspm(prob, prob.method; alg = alg, kwargs...)
 end
 
 # ============================================================================
@@ -295,7 +299,8 @@ function _wrap_pspm_solution(sol, u0, prob, sp_ranges)
     sp_names = [sp.name for sp in prob.species]
     retcode = Symbol(string(sol.retcode))
     return ContinuousPBDMSolution{Float64, typeof(sol)}(
-        t_vec, u_mat, sp_names, sp_ranges, retcode, sol)
+        t_vec, u_mat, sp_names, sp_ranges, retcode, sol
+    )
 end
 
 # ============================================================================
@@ -316,8 +321,10 @@ end
 # 2a. Fixed Mesh Upwind (FMU) — explicit
 # ============================================================================
 
-function _solve_pspm(prob::PSPMProblem, method::FixedMeshUpwind;
-                     alg=nothing, kwargs...)
+function _solve_pspm(
+        prob::PSPMProblem, method::FixedMeshUpwind;
+        alg = nothing, kwargs...
+    )
     n_mesh = something(method.n_mesh, DEFAULT_N_MESH)
     if _has_staged(prob)
         meshes, u0, sp_ranges = _init_staged_fmu_state(prob, n_mesh)
@@ -335,8 +342,10 @@ end
 # 2b. Implicit Fixed Mesh Upwind (IFMU) — semi-implicit / stiff
 # ============================================================================
 
-function _solve_pspm(prob::PSPMProblem, method::ImplicitFixedMeshUpwind;
-                     alg=nothing, kwargs...)
+function _solve_pspm(
+        prob::PSPMProblem, method::ImplicitFixedMeshUpwind;
+        alg = nothing, kwargs...
+    )
     n_mesh = method.n_mesh
     if _has_staged(prob)
         meshes, u0, sp_ranges = _init_staged_fmu_state(prob, n_mesh)
@@ -354,8 +363,10 @@ end
 # 2c. Lax-Friedrichs Upwind (FMU-LF) — explicit with numerical diffusion
 # ============================================================================
 
-function _solve_pspm(prob::PSPMProblem, method::LaxFriedrichsUpwind;
-                     alg=nothing, kwargs...)
+function _solve_pspm(
+        prob::PSPMProblem, method::LaxFriedrichsUpwind;
+        alg = nothing, kwargs...
+    )
     n_mesh = method.n_mesh
     if _has_staged(prob)
         meshes, u0, sp_ranges = _init_staged_fmu_state(prob, n_mesh)
@@ -373,8 +384,10 @@ end
 # 2d. Implicit Lax-Friedrichs Upwind (IFMU-LF) — semi-implicit LF
 # ============================================================================
 
-function _solve_pspm(prob::PSPMProblem, method::ImplicitLaxFriedrichsUpwind;
-                     alg=nothing, kwargs...)
+function _solve_pspm(
+        prob::PSPMProblem, method::ImplicitLaxFriedrichsUpwind;
+        alg = nothing, kwargs...
+    )
     n_mesh = method.n_mesh
     if _has_staged(prob)
         meshes, u0, sp_ranges = _init_staged_fmu_state(prob, n_mesh)
@@ -392,8 +405,10 @@ end
 # 2e. Escalator Boxcar Train (EBT) — explicit
 # ============================================================================
 
-function _solve_pspm(prob::PSPMProblem, method::EscalatorBoxcarTrain;
-                     alg=nothing, kwargs...)
+function _solve_pspm(
+        prob::PSPMProblem, method::EscalatorBoxcarTrain;
+        alg = nothing, kwargs...
+    )
     max_c = method.max_cohorts
     if _has_staged(prob)
         u0, sp_ranges = _init_staged_ebt_state(prob, max_c)
@@ -411,8 +426,10 @@ end
 # 2f. Implicit EBT (IEBT) — semi-implicit / stiff
 # ============================================================================
 
-function _solve_pspm(prob::PSPMProblem, method::ImplicitEscalatorBoxcarTrain;
-                     alg=nothing, kwargs...)
+function _solve_pspm(
+        prob::PSPMProblem, method::ImplicitEscalatorBoxcarTrain;
+        alg = nothing, kwargs...
+    )
     max_c = method.max_cohorts
     if _has_staged(prob)
         u0, sp_ranges = _init_staged_ebt_state(prob, max_c)
@@ -430,8 +447,10 @@ end
 # 2g. Characteristic Method (CM) — explicit, boundary-tracking
 # ============================================================================
 
-function _solve_pspm(prob::PSPMProblem, method::CharacteristicMethod;
-                     alg=nothing, kwargs...)
+function _solve_pspm(
+        prob::PSPMProblem, method::CharacteristicMethod;
+        alg = nothing, kwargs...
+    )
     max_c = method.max_cohorts
     if _has_staged(prob)
         u0, sp_ranges = _init_staged_cm_state(prob, max_c)
@@ -449,8 +468,10 @@ end
 # 2h. Implicit Characteristic Method (ICM) — semi-implicit
 # ============================================================================
 
-function _solve_pspm(prob::PSPMProblem, method::ImplicitCharacteristicMethod;
-                     alg=nothing, kwargs...)
+function _solve_pspm(
+        prob::PSPMProblem, method::ImplicitCharacteristicMethod;
+        alg = nothing, kwargs...
+    )
     max_c = method.max_cohorts
     if _has_staged(prob)
         u0, sp_ranges = _init_staged_cm_state(prob, max_c)
@@ -476,7 +497,7 @@ function _init_fmu_state(prob, n_mesh)
     for sp in prob.species
         dx = (sp.x_max - sp.x_birth) / n_mesh
         x_centers = [sp.x_birth + (i - 0.5) * dx for i in 1:n_mesh]
-        push!(meshes, (x_centers=x_centers, dx=dx, x_b=sp.x_birth, x_m=sp.x_max))
+        push!(meshes, (x_centers = x_centers, dx = dx, x_b = sp.x_birth, x_m = sp.x_max))
         n0 = [sp.init_density(x) for x in x_centers]
         append!(u0, n0)
         sp_ranges[sp.name] = idx:(idx + n_mesh - 1)
@@ -527,10 +548,10 @@ function _build_fmu_rhs(prob, meshes, n_mesh, flux_type::Symbol)
                     if i == 1
                         # Exact boundary condition: g(x_b)·n(x_b) = birth_flux
                         g_b = sp.growth_rate(sp.x_birth, E, t)
-                        flux_in = g_b > 0 ? birth_flux / (g_b + 1e-30) : 0.0
+                        flux_in = g_b > 0 ? birth_flux / (g_b + 1.0e-30) : 0.0
                         f_left = g_i * flux_in
                     else
-                        x_l = mesh.x_centers[i-1]
+                        x_l = mesh.x_centers[i - 1]
                         g_l = sp.growth_rate(x_l, E, t)
                         n_l = u[offset + i - 1]
                         f_left = 0.5 * (g_l * n_l + g_i * n_i) - 0.5 * α * (n_i - n_l)
@@ -540,7 +561,7 @@ function _build_fmu_rhs(prob, meshes, n_mesh, flux_type::Symbol)
                     if i == n_m
                         f_right = g_i * n_i
                     else
-                        x_r = mesh.x_centers[i+1]
+                        x_r = mesh.x_centers[i + 1]
                         g_r = sp.growth_rate(x_r, E, t)
                         n_r = u[offset + i + 1]
                         f_right = 0.5 * (g_i * n_i + g_r * n_r) - 0.5 * α * (n_r - n_i)
@@ -556,7 +577,7 @@ function _build_fmu_rhs(prob, meshes, n_mesh, flux_type::Symbol)
 
                     if i == 1
                         g_b = sp.growth_rate(sp.x_birth, E, t)
-                        flux_in = g_b > 0 ? birth_flux / (g_b + 1e-30) : 0.0
+                        flux_in = g_b > 0 ? birth_flux / (g_b + 1.0e-30) : 0.0
                         flux_left = g * flux_in
                     else
                         flux_left = g * u[offset + i - 1]
@@ -568,6 +589,7 @@ function _build_fmu_rhs(prob, meshes, n_mesh, flux_type::Symbol)
             end
             offset += n_m
         end
+        return
     end
     return fmu_rhs!
 end
@@ -611,6 +633,7 @@ function _build_ebt_rhs(prob, max_c)
             end
             offset += 2 * max_c
         end
+        return
     end
     return ebt_rhs!
 end
@@ -654,10 +677,10 @@ function _build_cm_rhs(prob, max_c)
             for c in 1:max_c
                 lo_i = offset + 3 * (c - 1) + 1
                 hi_i = offset + 3 * (c - 1) + 2
-                n_i  = offset + 3 * (c - 1) + 3
+                n_i = offset + 3 * (c - 1) + 3
                 x_lo = u[lo_i]
                 x_hi = u[hi_i]
-                N    = u[n_i]
+                N = u[n_i]
 
                 # Boundaries propagate at their local growth rate
                 g_lo = sp.growth_rate(x_lo, E, t)
@@ -669,10 +692,11 @@ function _build_cm_rhs(prob, max_c)
 
                 du[lo_i] = g_lo       # dx_lower/dt = g(x_lower)
                 du[hi_i] = g_hi       # dx_upper/dt = g(x_upper)
-                du[n_i]  = -μ_mid * N # dN/dt = -μ·N
+                du[n_i] = -μ_mid * N # dN/dt = -μ·N
             end
             offset += 3 * max_c
         end
+        return
     end
     return cm_rhs!
 end
@@ -711,8 +735,12 @@ function _init_staged_fmu_state(prob, n_mesh)
             for (si, stage) in enumerate(sp.stages)
                 dx = (stage.x_max - stage.x_birth) / n_mesh
                 x_centers = [stage.x_birth + (i - 0.5) * dx for i in 1:n_mesh]
-                push!(stage_meshes, (x_centers=x_centers, dx=dx,
-                                     x_b=stage.x_birth, x_m=stage.x_max))
+                push!(
+                    stage_meshes, (
+                        x_centers = x_centers, dx = dx,
+                        x_b = stage.x_birth, x_m = stage.x_max,
+                    )
+                )
                 n0 = [sp.init_density(si, x) for x in x_centers]
                 append!(u0, n0)
                 idx += n_mesh
@@ -723,8 +751,14 @@ function _init_staged_fmu_state(prob, n_mesh)
             # Regular PSPMSpecies — single PDE
             dx = (sp.x_max - sp.x_birth) / n_mesh
             x_centers = [sp.x_birth + (i - 0.5) * dx for i in 1:n_mesh]
-            push!(meshes, [(x_centers=x_centers, dx=dx,
-                            x_b=sp.x_birth, x_m=sp.x_max)])
+            push!(
+                meshes, [
+                    (
+                        x_centers = x_centers, dx = dx,
+                        x_b = sp.x_birth, x_m = sp.x_max,
+                    ),
+                ]
+            )
             n0 = [sp.init_density(x) for x in x_centers]
             append!(u0, n0)
             sp_ranges[sp.name] = idx:(idx + n_mesh - 1)
@@ -808,14 +842,14 @@ function _build_staged_fmu_rhs(prob, meshes, n_mesh, flux_type::Symbol)
                             if j == 1
                                 # Boundary cell: influx / dx
                                 g_b = stage.growth_rate(mesh.x_b, E, t)
-                                n_b = g_b > 0 ? influx / (g_b + 1e-30) : 0.0
+                                n_b = g_b > 0 ? influx / (g_b + 1.0e-30) : 0.0
                                 f_left = g_j * n_b
                             else
                                 x_l = mesh.x_centers[j - 1]
                                 g_l = stage.growth_rate(x_l, E, t)
                                 n_l = u[s_off + j - 1]
                                 f_left = 0.5 * (g_l * n_l + g_j * n_j) -
-                                         0.5 * α * (n_j - n_l)
+                                    0.5 * α * (n_j - n_l)
                             end
 
                             if j == n_m
@@ -825,7 +859,7 @@ function _build_staged_fmu_rhs(prob, meshes, n_mesh, flux_type::Symbol)
                                 g_r = stage.growth_rate(x_r, E, t)
                                 n_r = u[s_off + j + 1]
                                 f_right = 0.5 * (g_j * n_j + g_r * n_r) -
-                                          0.5 * α * (n_r - n_j)
+                                    0.5 * α * (n_r - n_j)
                             end
 
                             du[s_off + j] = -(f_right - f_left) / dx - μ_j * n_j
@@ -844,7 +878,7 @@ function _build_staged_fmu_rhs(prob, meshes, n_mesh, flux_type::Symbol)
                             flux_right = g * u[s_off + j]
 
                             du[s_off + j] = (flux_left - flux_right) / dx -
-                                            μ * u[s_off + j]
+                                μ * u[s_off + j]
                         end
                     end
                 end
@@ -874,14 +908,14 @@ function _build_staged_fmu_rhs(prob, meshes, n_mesh, flux_type::Symbol)
                         n_j = u[offset + j]
                         if j == 1
                             g_b = sp.growth_rate(sp.x_birth, E, t)
-                            n_b = g_b > 0 ? birth_flux / (g_b + 1e-30) : 0.0
+                            n_b = g_b > 0 ? birth_flux / (g_b + 1.0e-30) : 0.0
                             f_left = g_j * n_b
                         else
                             x_l = mesh.x_centers[j - 1]
                             g_l = sp.growth_rate(x_l, E, t)
                             n_l = u[offset + j - 1]
                             f_left = 0.5 * (g_l * n_l + g_j * n_j) -
-                                     0.5 * α * (n_j - n_l)
+                                0.5 * α * (n_j - n_l)
                         end
                         if j == n_m
                             f_right = g_j * n_j
@@ -890,7 +924,7 @@ function _build_staged_fmu_rhs(prob, meshes, n_mesh, flux_type::Symbol)
                             g_r = sp.growth_rate(x_r, E, t)
                             n_r = u[offset + j + 1]
                             f_right = 0.5 * (g_j * n_j + g_r * n_r) -
-                                      0.5 * α * (n_r - n_j)
+                                0.5 * α * (n_r - n_j)
                         end
                         du[offset + j] = -(f_right - f_left) / dx - μ_j * n_j
                     end
@@ -901,19 +935,20 @@ function _build_staged_fmu_rhs(prob, meshes, n_mesh, flux_type::Symbol)
                         μ = sp.mortality_rate(x, E, t)
                         if j == 1
                             g_b = sp.growth_rate(sp.x_birth, E, t)
-                            flux_in = g_b > 0 ? birth_flux / (g_b + 1e-30) : 0.0
+                            flux_in = g_b > 0 ? birth_flux / (g_b + 1.0e-30) : 0.0
                             flux_left = g * flux_in
                         else
                             flux_left = g * u[offset + j - 1]
                         end
                         flux_right = g * u[offset + j]
                         du[offset + j] = -(flux_right - flux_left) / dx -
-                                         μ * u[offset + j]
+                            μ * u[offset + j]
                     end
                 end
                 offset += n_m
             end
         end
+        return
     end
     return staged_fmu_rhs!
 end
@@ -996,6 +1031,7 @@ function _build_staged_ebt_rhs(prob, max_c)
                 offset += 2 * max_c
             end
         end
+        return
     end
     return staged_ebt_rhs!
 end
@@ -1061,17 +1097,17 @@ function _build_staged_cm_rhs(prob, max_c)
                     for c in 1:max_c
                         lo_i = s_off + 3 * (c - 1) + 1
                         hi_i = s_off + 3 * (c - 1) + 2
-                        n_i  = s_off + 3 * (c - 1) + 3
+                        n_i = s_off + 3 * (c - 1) + 3
                         x_lo = u[lo_i]
                         x_hi = u[hi_i]
-                        N    = u[n_i]
+                        N = u[n_i]
                         g_lo = stage.growth_rate(x_lo, E, t)
                         g_hi = stage.growth_rate(x_hi, E, t)
                         x_mid = 0.5 * (x_lo + x_hi)
                         μ_mid = stage.mortality_rate(x_mid, E, t)
                         du[lo_i] = g_lo
                         du[hi_i] = g_hi
-                        du[n_i]  = -μ_mid * N
+                        du[n_i] = -μ_mid * N
                     end
                 end
                 offset += n_stages * vars_per_stage
@@ -1079,21 +1115,22 @@ function _build_staged_cm_rhs(prob, max_c)
                 for c in 1:max_c
                     lo_i = offset + 3 * (c - 1) + 1
                     hi_i = offset + 3 * (c - 1) + 2
-                    n_i  = offset + 3 * (c - 1) + 3
+                    n_i = offset + 3 * (c - 1) + 3
                     x_lo = u[lo_i]
                     x_hi = u[hi_i]
-                    N    = u[n_i]
+                    N = u[n_i]
                     g_lo = sp.growth_rate(x_lo, E, t)
                     g_hi = sp.growth_rate(x_hi, E, t)
                     x_mid = 0.5 * (x_lo + x_hi)
                     μ_mid = sp.mortality_rate(x_mid, E, t)
                     du[lo_i] = g_lo
                     du[hi_i] = g_hi
-                    du[n_i]  = -μ_mid * N
+                    du[n_i] = -μ_mid * N
                 end
                 offset += 3 * max_c
             end
         end
+        return
     end
     return staged_cm_rhs!
 end
@@ -1113,7 +1150,8 @@ abundance in that life stage over time.
 """
 function PhysiologicallyBasedDemographicModels.staged_species_stage_totals(
         sol::ContinuousPBDMSolution,
-        sp::StagedPSPMSpecies, n_mesh::Int)
+        sp::StagedPSPMSpecies, n_mesh::Int
+    )
     r = sol.species_ranges[sp.name]
     n_stages = length(sp.stages)
     n_t = length(sol.t)

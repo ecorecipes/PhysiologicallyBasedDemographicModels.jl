@@ -18,7 +18,7 @@ extended with PBDM-specific outputs (degree-day accumulation, supply/demand).
 - `stage_totals`: matrix (n_stages × n_days) of per-stage populations
 - `maturation`: per-day maturation output from the final stage
 """
-struct PBDMSolution{T<:Real} <: AbstractProjectionSolution
+struct PBDMSolution{T <: Real} <: AbstractProjectionSolution
     t::Vector{Int}
     u::Vector{Vector{T}}
     kernel_matrices::Nothing
@@ -34,14 +34,16 @@ end
 function Base.show(io::IO, sol::PBDMSolution)
     nt = length(sol.t)
     ns = size(sol.stage_totals, 1)
-    print(io, "PBDMSolution($nt days, $ns stages, retcode=$(sol.retcode))")
+    return print(io, "PBDMSolution($nt days, $ns stages, retcode=$(sol.retcode))")
 end
 
 # --- Main solve dispatch ---
 
-function CommonSolve.solve(prob::PBDMProblem, alg::DirectIteration=DirectIteration();
-                           kwargs...)
-    _solve(prob.structure, prob.density, prob.stochasticity, prob.approach, prob, alg; kwargs...)
+function CommonSolve.solve(
+        prob::PBDMProblem, alg::DirectIteration = DirectIteration();
+        kwargs...
+    )
+    return _solve(prob.structure, prob.density, prob.stochasticity, prob.approach, prob, alg; kwargs...)
 end
 
 function CommonSolve.solve(prob::PBDMProblem, ::EigenAnalysis; kwargs...)
@@ -57,14 +59,16 @@ end
 function _single_day!(::DensityDependent, pop, w, approach, p, day, reproduction_fn)
     T = eltype(pop.stages[1].delay.W)
     offspring = reproduction_fn !== nothing ? reproduction_fn(pop, w, p, day) : zero(T)
-    return step_system!(pop, w, approach; inflow=offspring)
+    return step_system!(pop, w, approach; inflow = offspring)
 end
 
 # --- Single-species, density-independent, deterministic ---
 
-function _solve(::SingleSpeciesPBDM, ::DensityIndependent, ::Deterministic,
-                approach,
-                prob::PBDMProblem, ::DirectIteration; kwargs...)
+function _solve(
+        ::SingleSpeciesPBDM, ::DensityIndependent, ::Deterministic,
+        approach,
+        prob::PBDMProblem, ::DirectIteration; kwargs...
+    )
     pop = prob.populations
     weather = prob.weather
     t0, tf = prob.tspan
@@ -102,16 +106,20 @@ function _solve(::SingleSpeciesPBDM, ::DensityIndependent, ::Deterministic,
     end
 
     ts = collect(t0:tf)
-    return PBDMSolution(ts, u, nothing, nothing, :Success,
-                        lambdas, dd_accum, stage_dds, stage_tots, matur)
+    return PBDMSolution(
+        ts, u, nothing, nothing, :Success,
+        lambdas, dd_accum, stage_dds, stage_tots, matur
+    )
 end
 
 # --- Single-species, density-dependent, deterministic ---
 
-function _solve(::SingleSpeciesPBDM, ::DensityDependent, ::Deterministic,
-                approach,
-                prob::PBDMProblem, ::DirectIteration;
-                reproduction_fn=nothing, kwargs...)
+function _solve(
+        ::SingleSpeciesPBDM, ::DensityDependent, ::Deterministic,
+        approach,
+        prob::PBDMProblem, ::DirectIteration;
+        reproduction_fn = nothing, kwargs...
+    )
     pop = prob.populations
     weather = prob.weather
     t0, tf = prob.tspan
@@ -149,12 +157,16 @@ function _solve(::SingleSpeciesPBDM, ::DensityDependent, ::Deterministic,
     end
 
     ts = collect(t0:tf)
-    return PBDMSolution(ts, u, nothing, nothing, :Success,
-                        lambdas, dd_accum, stage_dds, stage_tots, matur)
+    return PBDMSolution(
+        ts, u, nothing, nothing, :Success,
+        lambdas, dd_accum, stage_dds, stage_tots, matur
+    )
 end
 
-function _solve(::MultiSpeciesPBDM, ::AbstractDensityDependence, ::AbstractStochasticity,
-                approach,
-                prob::PBDMProblem, ::DirectIteration; kwargs...)
+function _solve(
+        ::MultiSpeciesPBDM, ::AbstractDensityDependence, ::AbstractStochasticity,
+        approach,
+        prob::PBDMProblem, ::DirectIteration; kwargs...
+    )
     throw(ArgumentError("Direct solve support for MultiSpeciesPBDM is not implemented yet. Solve each population separately or use an explicit custom interaction simulation."))
 end

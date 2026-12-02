@@ -10,12 +10,12 @@
     end
 
     @testset "InputCostBundle" begin
-        bundle = InputCostBundle(; seed=53.0, insecticide=42.0, fertilizer=60.0, labor=35.0)
+        bundle = InputCostBundle(; seed = 53.0, insecticide = 42.0, fertilizer = 60.0, labor = 35.0)
         @test total_cost(bundle) ≈ 190.0
     end
 
     @testset "Revenue" begin
-        cr = CropRevenue(1.90, :lint_kg)
+        cr = CropRevenue(1.9, :lint_kg)
         @test revenue(cr, 500.0) ≈ 950.0
     end
 
@@ -38,12 +38,12 @@
         @test net_profit(1000.0, 400.0) ≈ 600.0
 
         cr = CropRevenue(2.0, :kg)
-        bundle = InputCostBundle(; seed=50.0, labor=30.0)
+        bundle = InputCostBundle(; seed = 50.0, labor = 30.0)
         @test net_profit(cr, 500.0, bundle) ≈ 920.0
     end
 
     @testset "Daily income" begin
-        @test daily_income(3650.0; days=365) ≈ 10.0
+        @test daily_income(3650.0; days = 365) ≈ 10.0
     end
 
     @testset "NPV" begin
@@ -66,7 +66,7 @@
 
         wm = WeatherYieldModel(0.0593, -0.1303, 0.000531, 78.72)
         y = predict_yield(wm, 1000.0, 500.0)
-        expected = 78.72 + 0.0593*1000 + (-0.1303)*500 + 0.000531*1000*500
+        expected = 78.72 + 0.0593 * 1000 + (-0.1303) * 500 + 0.000531 * 1000 * 500
         @test y ≈ expected
     end
 end

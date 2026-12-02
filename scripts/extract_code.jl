@@ -5,14 +5,14 @@ function extract_julia_code(qmd_path::String, output_path::String)
     lines = readlines(qmd_path)
     out = IOBuffer()
     in_block = false
-    
+
     vname = replace(basename(qmd_path), ".qmd" => "")
     println(out, "# Auto-extracted from $(basename(qmd_path))")
     println(out, "figdir = joinpath(@__DIR__, \"figures\", \"$(vname)\")")
     println(out, "mkpath(figdir)")
     println(out, "fig_counter = Ref(0)")
     println(out, "")
-    
+
     for line in lines
         if startswith(strip(line), "```{julia}")
             in_block = true
@@ -26,9 +26,9 @@ function extract_julia_code(qmd_path::String, output_path::String)
             println(out, line)
         end
     end
-    
+
     write(output_path, String(take!(out)))
-    println("Extracted code from $(basename(qmd_path)) -> $(basename(output_path))")
+    return println("Extracted code from $(basename(qmd_path)) -> $(basename(output_path))")
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__

@@ -3,9 +3,9 @@
         fr = HollingTypeII(0.5, 0.1)
         @test functional_response(fr, 0.0) ≈ 0.0
         # At low density, approximately linear: a * N
-        @test functional_response(fr, 0.01) ≈ 0.5 * 0.01 atol=1e-4
+        @test functional_response(fr, 0.01) ≈ 0.5 * 0.01 atol = 1.0e-4
         # Asymptotes at 1/h = 10
-        @test functional_response(fr, 1e6) < 1.0 / fr.h + 0.01
+        @test functional_response(fr, 1.0e6) < 1.0 / fr.h + 0.01
 
         @test_throws ArgumentError HollingTypeII(0.0, 0.1)
         @test_throws ArgumentError HollingTypeII(0.5, -0.1)

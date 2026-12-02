@@ -3,7 +3,7 @@
 include(joinpath(@__DIR__, "runtime_validation_utils.jl"))
 
 println("Running runtime validation for 38_whitefly_autoparasitoid.qmd")
-info = run_vignette_runtime("38_whitefly_autoparasitoid.qmd"; min_figures=0)
+info = run_vignette_runtime("38_whitefly_autoparasitoid.qmd"; min_figures = 0)
 
 @testset "Whitefly autoparasitoid runtime validation" begin
     @test info.fig_count >= 0

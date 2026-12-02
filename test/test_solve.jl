@@ -3,14 +3,14 @@
         # Simple 3-stage insect with linear development
         dr = LinearDevelopmentRate(10.0, 35.0)
         stages = [
-            LifeStage(:egg, DistributedDelay(10, 60.0; W0=1000.0), dr, 0.005),
-            LifeStage(:larva, DistributedDelay(20, 200.0; W0=0.0), dr, 0.01),
-            LifeStage(:adult, DistributedDelay(5, 100.0; W0=0.0), dr, 0.02),
+            LifeStage(:egg, DistributedDelay(10, 60.0; W0 = 1000.0), dr, 0.005),
+            LifeStage(:larva, DistributedDelay(20, 200.0; W0 = 0.0), dr, 0.01),
+            LifeStage(:adult, DistributedDelay(5, 100.0; W0 = 0.0), dr, 0.02),
         ]
         pop = Population(:pest, stages)
 
         # 100 days of warm weather
-        weather = WeatherSeries(fill(25.0, 100); day_offset=1)
+        weather = WeatherSeries(fill(25.0, 100); day_offset = 1)
         initial_eggs = delay_total(pop.stages[1].delay)
 
         prob = PBDMProblem(pop, weather, (1, 100))
@@ -45,9 +45,9 @@
 
     @testset "PBDMSolution show" begin
         dr = LinearDevelopmentRate(10.0, 35.0)
-        stages = [LifeStage(:s1, DistributedDelay(5, 50.0; W0=10.0), dr, 0.0)]
+        stages = [LifeStage(:s1, DistributedDelay(5, 50.0; W0 = 10.0), dr, 0.0)]
         pop = Population(:test, stages)
-        weather = WeatherSeries(fill(20.0, 10); day_offset=1)
+        weather = WeatherSeries(fill(20.0, 10); day_offset = 1)
         prob = PBDMProblem(pop, weather, (1, 10))
         sol = solve(prob, DirectIteration())
         s = sprint(show, sol)
@@ -56,9 +56,9 @@
 
     @testset "PBDMProblem show" begin
         dr = LinearDevelopmentRate(10.0, 35.0)
-        stages = [LifeStage(:s1, DistributedDelay(5, 50.0; W0=10.0), dr, 0.0)]
+        stages = [LifeStage(:s1, DistributedDelay(5, 50.0; W0 = 10.0), dr, 0.0)]
         pop = Population(:test, stages)
-        weather = WeatherSeries(fill(20.0, 10); day_offset=1)
+        weather = WeatherSeries(fill(20.0, 10); day_offset = 1)
         prob = PBDMProblem(pop, weather, (1, 10))
         s = sprint(show, prob)
         @test occursin("PBDMProblem", s)
@@ -69,15 +69,15 @@
         dr = LinearDevelopmentRate(10.0, 35.0)
         fr = FraserGilbertResponse(0.5)
         resp = Q10Respiration(0.03, 2.0, 25.0)
-        bdf = BiodemographicFunctions(dr, fr, resp; label=:test_bdf)
+        bdf = BiodemographicFunctions(dr, fr, resp; label = :test_bdf)
         pool = MetabolicPool(20.0, [1.0], [:s1])
-        hybrid = CoupledPBDMModel(bdf, pool; label=:test_hybrid)
+        hybrid = CoupledPBDMModel(bdf, pool; label = :test_hybrid)
 
-        stages = [LifeStage(:s1, DistributedDelay(5, 50.0; W0=10.0), dr, 0.0)]
+        stages = [LifeStage(:s1, DistributedDelay(5, 50.0; W0 = 10.0), dr, 0.0)]
         pop = Population(:test, stages)
-        weather = WeatherSeries(fill(20.0, 10); day_offset=1)
+        weather = WeatherSeries(fill(20.0, 10); day_offset = 1)
 
-        prob_kw = PBDMProblem(pop, weather, (1, 10); approach=hybrid)
+        prob_kw = PBDMProblem(pop, weather, (1, 10); approach = hybrid)
         prob_pos = PBDMProblem(hybrid, pop, weather, (1, 10))
 
         @test prob_kw.approach === hybrid
@@ -92,17 +92,17 @@
         # Density-dependent with reproduction function
         dr = LinearDevelopmentRate(10.0, 35.0)
         stages = [
-            LifeStage(:immature, DistributedDelay(10, 100.0; W0=500.0), dr, 0.01),
-            LifeStage(:mature, DistributedDelay(5, 200.0; W0=0.0), dr, 0.02),
+            LifeStage(:immature, DistributedDelay(10, 100.0; W0 = 500.0), dr, 0.01),
+            LifeStage(:mature, DistributedDelay(5, 200.0; W0 = 0.0), dr, 0.02),
         ]
         pop = Population(:plant, stages)
-        weather = WeatherSeries(fill(22.0, 50); day_offset=1)
+        weather = WeatherSeries(fill(22.0, 50); day_offset = 1)
 
         # Simple reproduction: mature individuals produce offspring
         repro_fn = (pop, w, p, day) -> 0.1 * delay_total(pop.stages[end].delay)
 
         prob = PBDMProblem(DensityDependent(), pop, weather, (1, 50))
-        sol = solve(prob, DirectIteration(); reproduction_fn=repro_fn)
+        sol = solve(prob, DirectIteration(); reproduction_fn = repro_fn)
 
         @test sol.retcode == :Success
         @test length(sol.t) == 50
@@ -111,11 +111,11 @@
     @testset "Sinusoidal weather integration" begin
         dr = LinearDevelopmentRate(10.0, 35.0)
         stages = [
-            LifeStage(:egg, DistributedDelay(10, 80.0; W0=100.0), dr, 0.005),
+            LifeStage(:egg, DistributedDelay(10, 80.0; W0 = 100.0), dr, 0.005),
             LifeStage(:larva, DistributedDelay(15, 200.0), dr, 0.01),
         ]
         pop = Population(:moth, stages)
-        weather = SinusoidalWeather(18.0, 8.0; phase=200.0)
+        weather = SinusoidalWeather(18.0, 8.0; phase = 200.0)
 
         prob = PBDMProblem(pop, weather, (1, 365))
         sol = solve(prob, DirectIteration())
@@ -132,20 +132,20 @@
 
     @testset "Unsupported solver modes are explicit" begin
         dr = LinearDevelopmentRate(10.0, 35.0)
-        pop = Population(:test, [LifeStage(:s1, DistributedDelay(5, 50.0; W0=10.0), dr, 0.0)])
-        weather = WeatherSeries(fill(20.0, 10); day_offset=1)
+        pop = Population(:test, [LifeStage(:s1, DistributedDelay(5, 50.0; W0 = 10.0), dr, 0.0)])
+        weather = WeatherSeries(fill(20.0, 10); day_offset = 1)
         prob = PBDMProblem(pop, weather, (1, 10))
         @test_throws ArgumentError solve(prob, PhysiologicallyBasedDemographicModels.EigenAnalysis())
 
-        pop2 = Population(:test2, [LifeStage(:s1, DistributedDelay(5, 50.0; W0=5.0), dr, 0.0)])
+        pop2 = Population(:test2, [LifeStage(:s1, DistributedDelay(5, 50.0; W0 = 5.0), dr, 0.0)])
         multi = PBDMProblem([pop, pop2], weather, (1, 10))
         @test_throws ArgumentError solve(multi, DirectIteration())
     end
 
     @testset "PBDMProblem validates tspan" begin
         dr = LinearDevelopmentRate(10.0, 35.0)
-        pop = Population(:test, [LifeStage(:s1, DistributedDelay(5, 50.0; W0=10.0), dr, 0.0)])
-        weather = WeatherSeries(fill(20.0, 10); day_offset=1)
+        pop = Population(:test, [LifeStage(:s1, DistributedDelay(5, 50.0; W0 = 10.0), dr, 0.0)])
+        weather = WeatherSeries(fill(20.0, 10); day_offset = 1)
         @test_throws ArgumentError PBDMProblem(pop, weather, (10, 1))
     end
 end

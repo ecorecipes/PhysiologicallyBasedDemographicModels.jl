@@ -2,10 +2,12 @@
     dev = LinearDevelopmentRate(10.0, 35.0)
 
     function make_test_pop(name, w0_juv, w0_adult)
-        Population(name, [
-            LifeStage(:juvenile, DistributedDelay(10, 100.0; W0=w0_juv), dev, 0.01),
-            LifeStage(:adult,    DistributedDelay(10, 200.0; W0=w0_adult), dev, 0.005),
-        ])
+        Population(
+            name, [
+                LifeStage(:juvenile, DistributedDelay(10, 100.0; W0 = w0_juv), dev, 0.01),
+                LifeStage(:adult, DistributedDelay(10, 200.0; W0 = w0_adult), dev, 0.005),
+            ]
+        )
     end
 
     @testset "PopulationSystem construction" begin
@@ -36,14 +38,14 @@
 
     @testset "PopulationComponent metadata" begin
         pop = make_test_pop(:test, 10.0, 5.0)
-        comp = PopulationComponent(pop; species=:insect, type=:wild, patch=:field1)
+        comp = PopulationComponent(pop; species = :insect, type = :wild, patch = :field1)
         @test comp.species == :insect
         @test comp.type == :wild
         @test comp.patch == :field1
 
         sys = PopulationSystem(
-            :wild => PopulationComponent(pop; species=:sw, type=:wild),
-            :sterile => PopulationComponent(make_test_pop(:s, 5.0, 2.0); species=:sw, type=:sterile),
+            :wild => PopulationComponent(pop; species = :sw, type = :wild),
+            :sterile => PopulationComponent(make_test_pop(:s, 5.0, 2.0); species = :sw, type = :sterile),
         )
         wild_comps = by_type(sys, :wild)
         @test length(wild_comps) == 1
@@ -66,7 +68,7 @@
 
         total_before = component_total(sys, :p)
         remove_fraction!(sys, :p, 0.1)
-        @test component_total(sys, :p) ≈ total_before * 0.9 atol=0.1
+        @test component_total(sys, :p) ≈ total_before * 0.9 atol = 0.1
 
         @test_throws BoundsError inject!(sys, :p, 5, 10.0)
         @test_throws ArgumentError remove_fraction!(sys, :p, 1.5)
@@ -76,7 +78,7 @@
         pop = make_test_pop(:t, 10.0, 5.0)
         sys = PopulationSystem(:t => pop)
 
-        ev = PulseRelease(:t, 100.0, 7; start_day=1)
+        ev = PulseRelease(:t, 100.0, 7; start_day = 1)
 
         # Day 1 fires (offset 0 from start_day)
         @test apply_event!(ev, sys, nothing, 1, nothing) == true
@@ -109,8 +111,8 @@
 
         @test apply_event!(ev, sys, nothing, 4, nothing) == false
         @test apply_event!(ev, sys, nothing, 5, nothing) == true
-        @test component_total(sys, :a) ≈ before_a * 0.5 atol=0.1
-        @test component_total(sys, :b) ≈ before_b * 0.7 atol=0.1
+        @test component_total(sys, :a) ≈ before_a * 0.5 atol = 0.1
+        @test component_total(sys, :b) ≈ before_b * 0.7 atol = 0.1
     end
 
     @testset "ReproductionRule" begin
@@ -134,7 +136,7 @@
         before = component_total(sys, :t)
         result = apply_rule!(rule, sys, w, 1, nothing)
         @test result.mortality ≈ 0.1
-        @test component_total(sys, :t) ≈ before * 0.9 atol=1.0
+        @test component_total(sys, :t) ≈ before * 0.9 atol = 1.0
     end
 
     @testset "TransferRule" begin
@@ -148,7 +150,7 @@
         dst_before = delay_total(sys[:dst].population.stages[1].delay)
 
         result = apply_rule!(rule, sys, w, 1, nothing)
-        @test result.transferred ≈ src_before * 0.5 atol=1.0
+        @test result.transferred ≈ src_before * 0.5 atol = 1.0
     end
 
     @testset "CustomRule" begin
@@ -156,7 +158,7 @@
         sys = PopulationSystem(:t => pop)
         w = DailyWeather(25.0, 20.0, 30.0)
 
-        rule = CustomRule(:my_rule, (sys, w, day, p) -> (metric=day * 2.0,))
+        rule = CustomRule(:my_rule, (sys, w, day, p) -> (metric = day * 2.0,))
         result = apply_rule!(rule, sys, w, 5, nothing)
         @test result.metric ≈ 10.0
     end
@@ -166,19 +168,22 @@
         pop2 = make_test_pop(:pred, 10.0, 5.0)
 
         sys = PopulationSystem(
-            :prey => PopulationComponent(pop1; species=:prey),
-            :pred => PopulationComponent(pop2; species=:predator),
+            :prey => PopulationComponent(pop1; species = :prey),
+            :pred => PopulationComponent(pop2; species = :predator),
         )
 
-        days = [DailyWeather(25.0, 20.0, 30.0; radiation=20.0, photoperiod=14.0) for _ in 1:30]
+        days = [DailyWeather(25.0, 20.0, 30.0; radiation = 20.0, photoperiod = 14.0) for _ in 1:30]
         weather = WeatherSeries(days)
 
-        repro = ReproductionRule(:prey,
-            (sys, w, day, p) -> delay_total(sys[:prey].population.stages[2].delay) * 0.05)
+        repro = ReproductionRule(
+            :prey,
+            (sys, w, day, p) -> delay_total(sys[:prey].population.stages[2].delay) * 0.05
+        )
 
         obs = Observable(:total, (sys, w, day, p) -> total_population(sys))
 
-        prob = PBDMProblem(MultiSpeciesPBDMNew(), sys, weather, (1, 30);
+        prob = PBDMProblem(
+            MultiSpeciesPBDMNew(), sys, weather, (1, 30);
             rules = AbstractInteractionRule[repro],
             events = AbstractScheduledEvent[],
             observables = [obs]
@@ -198,12 +203,13 @@
         pop = make_test_pop(:target, 100.0, 50.0)
         sys = PopulationSystem(:target => pop)
 
-        days = [DailyWeather(25.0, 20.0, 30.0; radiation=20.0) for _ in 1:20]
+        days = [DailyWeather(25.0, 20.0, 30.0; radiation = 20.0) for _ in 1:20]
         weather = WeatherSeries(days)
 
-        release = PulseRelease(:target, 50.0, 5; start_day=1)
+        release = PulseRelease(:target, 50.0, 5; start_day = 1)
 
-        prob = PBDMProblem(MultiTypePBDM(), sys, weather, (1, 20);
+        prob = PBDMProblem(
+            MultiTypePBDM(), sys, weather, (1, 20);
             events = AbstractScheduledEvent[release]
         )
 
@@ -214,23 +220,30 @@
     end
 
     @testset "Coupled solver - predation" begin
-        pop_prey = Population(:prey, [
-            LifeStage(:imm, DistributedDelay(10, 100.0; W0=200.0), dev, 0.005),
-            LifeStage(:adult, DistributedDelay(10, 200.0; W0=100.0), dev, 0.003),
-        ])
-        pop_pred = Population(:pred, [
-            LifeStage(:imm, DistributedDelay(8, 80.0; W0=20.0), dev, 0.005),
-            LifeStage(:adult, DistributedDelay(8, 150.0; W0=10.0), dev, 0.003),
-        ])
+        pop_prey = Population(
+            :prey, [
+                LifeStage(:imm, DistributedDelay(10, 100.0; W0 = 200.0), dev, 0.005),
+                LifeStage(:adult, DistributedDelay(10, 200.0; W0 = 100.0), dev, 0.003),
+            ]
+        )
+        pop_pred = Population(
+            :pred, [
+                LifeStage(:imm, DistributedDelay(8, 80.0; W0 = 20.0), dev, 0.005),
+                LifeStage(:adult, DistributedDelay(8, 150.0; W0 = 10.0), dev, 0.003),
+            ]
+        )
 
         sys = PopulationSystem(:prey => pop_prey, :pred => pop_pred)
-        days = [DailyWeather(25.0, 20.0, 30.0; radiation=20.0) for _ in 1:50]
+        days = [DailyWeather(25.0, 20.0, 30.0; radiation = 20.0) for _ in 1:50]
         weather = WeatherSeries(days)
 
-        pred_rule = PredationRule(:pred, :prey,
-            HollingTypeII(0.3, 0.01); conversion=0.2)
+        pred_rule = PredationRule(
+            :pred, :prey,
+            HollingTypeII(0.3, 0.01); conversion = 0.2
+        )
 
-        prob = PBDMProblem(MultiSpeciesPBDMNew(), sys, weather, (1, 50);
+        prob = PBDMProblem(
+            MultiSpeciesPBDMNew(), sys, weather, (1, 50);
             rules = AbstractInteractionRule[pred_rule]
         )
 
@@ -247,7 +260,7 @@
         )
         prey_before = component_total(sys, :prey)
         pred_before = component_total(sys, :pred)
-        rule = PredationRule(:pred, :prey, FraserGilbertResponse(0.05); conversion=0.1)
+        rule = PredationRule(:pred, :prey, FraserGilbertResponse(0.05); conversion = 0.1)
 
         result = apply_rule!(rule, sys, DailyWeather(25.0), 1, nothing)
 
@@ -293,19 +306,22 @@
         pop2s = make_test_pop(:b, 100.0, 50.0)
         sys_s = PopulationSystem(:a => pop1s, :b => pop2s)
 
-        stress_rule = StressRule(:heavy_stress, (sys, w, day, p) ->
+        stress_rule = StressRule(
+            :heavy_stress, (sys, w, day, p) ->
             Dict(:a => [0.5, 0.5])  # heavy stress on component :a
         )
 
-        prob_s = PBDMProblem(MultiSpeciesPBDMNew(), sys_s, weather, (1, 20);
-                             stress_rules=AbstractStressRule[stress_rule])
+        prob_s = PBDMProblem(
+            MultiSpeciesPBDMNew(), sys_s, weather, (1, 20);
+            stress_rules = AbstractStressRule[stress_rule]
+        )
         sol_s = solve(prob_s, DirectIteration())
 
         @test sol_s.retcode == :Success
         # Stressed population should be smaller
         @test sol_s[:a][end] < sol_no[:a][end]
         # Unstressed population should be similar
-        @test sol_s[:b][end] ≈ sol_no[:b][end] atol=1e-6
+        @test sol_s[:b][end] ≈ sol_no[:b][end] atol = 1.0e-6
     end
 
     @testset "StressRule - multiple rules merge" begin
@@ -317,8 +333,10 @@
         sr1 = StressRule(:light, (sys, w, day, p) -> Dict(:x => [0.1, 0.2]))
         sr2 = StressRule(:nitrogen, (sys, w, day, p) -> Dict(:x => [0.3, 0.1]))
 
-        prob = PBDMProblem(MultiSpeciesPBDMNew(), sys, weather, (1, 10);
-                           stress_rules=AbstractStressRule[sr1, sr2])
+        prob = PBDMProblem(
+            MultiSpeciesPBDMNew(), sys, weather, (1, 10);
+            stress_rules = AbstractStressRule[sr1, sr2]
+        )
         sol = solve(prob, DirectIteration())
         @test sol.retcode == :Success
         # With merged stress (max), population should decline faster
@@ -326,7 +344,7 @@
     end
 
     @testset "StressRule applies with explicit approach" begin
-        days = [DailyWeather(25.0, 20.0, 30.0; radiation=20.0) for _ in 1:10]
+        days = [DailyWeather(25.0, 20.0, 30.0; radiation = 20.0) for _ in 1:10]
         weather = WeatherSeries(days)
         approach = MetabolicPool(1.0e6, [1.0, 1.0], [:juvenile, :adult])
 
@@ -335,7 +353,7 @@
             PopulationSystem(:x => make_test_pop(:x, 100.0, 50.0)),
             weather,
             (1, 10);
-            approach=approach,
+            approach = approach,
         )
         sol_no = solve(prob_no, DirectIteration())
 
@@ -345,8 +363,8 @@
             PopulationSystem(:x => make_test_pop(:x, 100.0, 50.0)),
             weather,
             (1, 10);
-            approach=approach,
-            stress_rules=AbstractStressRule[stress_rule],
+            approach = approach,
+            stress_rules = AbstractStressRule[stress_rule],
         )
         sol_stress = solve(prob_stress, DirectIteration())
 
@@ -371,7 +389,7 @@
     end
 
     @testset "ScalarState auto-update" begin
-        ss = ScalarState(:cum_dd, 0.0; update=(val, sys, w, day, p) -> val + 10.0)
+        ss = ScalarState(:cum_dd, 0.0; update = (val, sys, w, day, p) -> val + 10.0)
         @test has_auto_update(ss)
 
         pop = make_test_pop(:a, 50.0, 25.0)
@@ -396,9 +414,11 @@
     end
 
     @testset "ArrayState auto-update" begin
-        as = ArrayState(:pools, [10.0, 20.0]; update=(v, sys, w, day, p) -> begin
-            v .+= 1.0
-        end)
+        as = ArrayState(
+            :pools, [10.0, 20.0]; update = (v, sys, w, day, p) -> begin
+                v .+= 1.0
+            end
+        )
         @test has_auto_update(as)
 
         pop = make_test_pop(:a, 50.0, 25.0)
@@ -420,9 +440,11 @@
     end
 
     @testset "DictState auto-update" begin
-        ds = DictState(:nutrient, Dict(:N => 50.0); update=(d, sys, w, day, p) -> begin
-            d[:N] -= 1.0
-        end)
+        ds = DictState(
+            :nutrient, Dict(:N => 50.0); update = (d, sys, w, day, p) -> begin
+                d[:N] -= 1.0
+            end
+        )
         @test has_auto_update(ds)
 
         pop = make_test_pop(:a, 50.0, 25.0)
@@ -441,7 +463,7 @@
         ss = ScalarState(:allele_freq, 0.01)
         as = ArrayState(:carbon, [1.0, 2.0])
 
-        sys = PopulationSystem(:a => pop; state=[ss, as])
+        sys = PopulationSystem(:a => pop; state = [ss, as])
         @test has_state(sys, :allele_freq)
         @test has_state(sys, :carbon)
         @test !has_state(sys, :nonexistent)
@@ -481,16 +503,18 @@
     end
 
     @testset "BulkPopulation carrying capacity" begin
-        bp = BulkPopulation(:scale, 90.0; K=100.0)
+        bp = BulkPopulation(:scale, 90.0; K = 100.0)
         inject!(bp, 50.0)
         @test total_population(bp) ≈ 100.0  # capped at K
     end
 
     @testset "BulkPopulation growth_fn stepping" begin
         # Logistic growth: N_new = N * (1 + r*(1 - N/K))
-        bp = BulkPopulation(:logistic, 10.0;
-            growth_fn=(N, w, d, p) -> N * (1.0 + 0.1*(1.0 - N/1000.0)),
-            K=1000.0)
+        bp = BulkPopulation(
+            :logistic, 10.0;
+            growth_fn = (N, w, d, p) -> N * (1.0 + 0.1 * (1.0 - N / 1000.0)),
+            K = 1000.0
+        )
         w = DailyWeather(25.0)
         step_bulk!(bp, w, 1, nothing)
         @test total_population(bp) > 10.0
@@ -527,7 +551,8 @@
 
         # Only fire when photoperiod < 11
         fired_count = Ref(0)
-        wce = WeatherConditionalEvent(:short_day,
+        wce = WeatherConditionalEvent(
+            :short_day,
             (w, day, sys, p) -> w.photoperiod < 11.0,
             (sys, w, day, p) -> begin
                 fired_count[] += 1
@@ -535,11 +560,11 @@
             end
         )
 
-        w_long = DailyWeather(25.0, 20.0, 30.0; photoperiod=14.0)
+        w_long = DailyWeather(25.0, 20.0, 30.0; photoperiod = 14.0)
         @test apply_event!(wce, sys, w_long, 1, nothing) == false
         @test fired_count[] == 0
 
-        w_short = DailyWeather(25.0, 20.0, 30.0; photoperiod=10.0)
+        w_short = DailyWeather(25.0, 20.0, 30.0; photoperiod = 10.0)
         @test apply_event!(wce, sys, w_short, 2, nothing) == true
         @test fired_count[] == 1
     end
@@ -548,7 +573,8 @@
         pop = make_test_pop(:pathogen, 10.0, 0.0)
         sys = PopulationSystem(:pathogen => pop)
 
-        wce = WeatherConditionalEvent(:rain_trigger,
+        wce = WeatherConditionalEvent(
+            :rain_trigger,
             (w, day, sys, p) -> w.rainfall > 5.0,
             (sys, w, day, p) -> begin
                 inject!(sys, :pathogen, 50.0)
@@ -556,10 +582,10 @@
             end
         )
 
-        w_dry = DailyWeather(25.0, 20.0, 30.0; rainfall=1.0)
+        w_dry = DailyWeather(25.0, 20.0, 30.0; rainfall = 1.0)
         @test apply_event!(wce, sys, w_dry, 1, nothing) == false
 
-        w_wet = DailyWeather(25.0, 20.0, 30.0; rainfall=10.0)
+        w_wet = DailyWeather(25.0, 20.0, 30.0; rainfall = 10.0)
         @test apply_event!(wce, sys, w_wet, 2, nothing) == true
         @test component_total(sys, :pathogen) > 50.0  # injected 50 on top of existing
     end
@@ -589,8 +615,10 @@
             PhaseCallback(:eod, END_OF_DAY, (s, w, d, p) -> push!(execution_order, :end_of_day)),
         ]
 
-        prob = PBDMProblem(MultiTypePBDM(), sys, weather, (1, 1);
-                           callbacks=cbs)
+        prob = PBDMProblem(
+            MultiTypePBDM(), sys, weather, (1, 1);
+            callbacks = cbs
+        )
         sol = solve(prob, DirectIteration())
         @test sol.retcode == :Success
 
@@ -606,10 +634,12 @@
         pop = make_test_pop(:x, 50.0, 25.0)
         weather = SinusoidalWeather(25.0, 5.0)
 
-        cum_dd_state = ScalarState(:cum_dd, 0.0;
-            update=(val, sys, w, day, p) -> val + max(0.0, w.T_mean - 10.0))
+        cum_dd_state = ScalarState(
+            :cum_dd, 0.0;
+            update = (val, sys, w, day, p) -> val + max(0.0, w.T_mean - 10.0)
+        )
 
-        sys = PopulationSystem(:x => pop; state=[cum_dd_state])
+        sys = PopulationSystem(:x => pop; state = [cum_dd_state])
 
         prob = PBDMProblem(MultiTypePBDM(), sys, weather, (1, 30))
         sol = solve(prob, DirectIteration())
@@ -618,15 +648,17 @@
         @test length(sol.state_history[:cum_dd]) == 30
         # cumulative DD should be monotonically increasing
         h = sol.state_history[:cum_dd]
-        @test all(h[i] <= h[i+1] for i in 1:29)
+        @test all(h[i] <= h[i + 1] for i in 1:29)
         @test h[end] > 0
     end
 
     @testset "Solver with BulkPopulation component" begin
         pop = make_test_pop(:arthropod, 50.0, 25.0)
-        bp = BulkPopulation(:inoculum, 100.0;
-            growth_fn=(N, w, d, p) -> N * 1.02,  # 2% daily growth
-            K=10000.0)
+        bp = BulkPopulation(
+            :inoculum, 100.0;
+            growth_fn = (N, w, d, p) -> N * 1.02,  # 2% daily growth
+            K = 10000.0
+        )
         weather = SinusoidalWeather(25.0, 5.0)
 
         sys = PopulationSystem(:arthropod => pop, :inoculum => bp)
@@ -643,16 +675,19 @@
 
     @testset "Solver with WeatherConditionalEvent" begin
         pop = make_test_pop(:moth, 100.0, 50.0)
-        weather = WeatherSeries([
-            DailyWeather(25.0, 20.0, 30.0; photoperiod=14.0),
-            DailyWeather(25.0, 20.0, 30.0; photoperiod=14.0),
-            DailyWeather(15.0, 10.0, 20.0; photoperiod=10.0),  # short day
-            DailyWeather(15.0, 10.0, 20.0; photoperiod=10.0),
-            DailyWeather(15.0, 10.0, 20.0; photoperiod=10.0),
-        ])
+        weather = WeatherSeries(
+            [
+                DailyWeather(25.0, 20.0, 30.0; photoperiod = 14.0),
+                DailyWeather(25.0, 20.0, 30.0; photoperiod = 14.0),
+                DailyWeather(15.0, 10.0, 20.0; photoperiod = 10.0),  # short day
+                DailyWeather(15.0, 10.0, 20.0; photoperiod = 10.0),
+                DailyWeather(15.0, 10.0, 20.0; photoperiod = 10.0),
+            ]
+        )
 
         sys = PopulationSystem(:moth => pop)
-        wce = WeatherConditionalEvent(:diapause_kill,
+        wce = WeatherConditionalEvent(
+            :diapause_kill,
             (w, day, sys, p) -> w.photoperiod < 11.0,
             (sys, w, day, p) -> begin
                 remove_fraction!(sys, :moth, 0.3)
@@ -660,8 +695,10 @@
             end
         )
 
-        prob = PBDMProblem(MultiTypePBDM(), sys, weather, (1, 5);
-                           events=AbstractScheduledEvent[wce])
+        prob = PBDMProblem(
+            MultiTypePBDM(), sys, weather, (1, 5);
+            events = AbstractScheduledEvent[wce]
+        )
         sol = solve(prob, DirectIteration())
         @test sol.retcode == :Success
         # Should have logged WeatherConditionalEvent firings on days 3, 4, 5
@@ -675,8 +712,10 @@
         bp = BulkPopulation(:soil_N, 100.0)
         weather = SinusoidalWeather(25.0, 5.0)
 
-        n_state = ScalarState(:cumulative_N_uptake, 0.0;
-            update=(val, sys, w, day, p) -> val + 0.5)
+        n_state = ScalarState(
+            :cumulative_N_uptake, 0.0;
+            update = (val, sys, w, day, p) -> val + 0.5
+        )
 
         callback_log = Int[]
         cb = PhaseCallback(:log_day, POST_STEP, (sys, w, d, p) -> push!(callback_log, d))
@@ -684,20 +723,24 @@
         sys = PopulationSystem(
             :pest => pop,
             :soil_N => bp;
-            state=[n_state]
+            state = [n_state]
         )
 
         # Rule that transfers N from soil to uptake
-        rule = CustomRule(:uptake, (sys, w, day, p) -> begin
-            if component_total(sys, :soil_N) > 1.0
-                remove_fraction!(sys, :soil_N, 0.01)
+        rule = CustomRule(
+            :uptake, (sys, w, day, p) -> begin
+                if component_total(sys, :soil_N) > 1.0
+                    remove_fraction!(sys, :soil_N, 0.01)
+                end
+                (uptake = 0.01,)
             end
-            (uptake=0.01,)
-        end)
+        )
 
-        prob = PBDMProblem(MultiSpeciesPBDMNew(), sys, weather, (1, 20);
-                           rules=AbstractInteractionRule[rule],
-                           callbacks=PhaseCallback[cb])
+        prob = PBDMProblem(
+            MultiSpeciesPBDMNew(), sys, weather, (1, 20);
+            rules = AbstractInteractionRule[rule],
+            callbacks = PhaseCallback[cb]
+        )
         sol = solve(prob, DirectIteration())
         @test sol.retcode == :Success
         @test length(callback_log) == 20
@@ -726,25 +769,29 @@
         @test !has_auto_update(gs)
 
         # With auto-update
-        gs2 = GenomeState(:r2, DialleleicLocus(0.1, 0.0);
-            update=(locus, sys, w, day, p) -> (locus.R = min(1.0, locus.R + 0.01)))
+        gs2 = GenomeState(
+            :r2, DialleleicLocus(0.1, 0.0);
+            update = (locus, sys, w, day, p) -> (locus.R = min(1.0, locus.R + 0.01))
+        )
         @test has_auto_update(gs2)
 
         # update_state! clamps to [0, 1] even if user update_fn overshoots
-        gs_overshoot = GenomeState(:r3, DialleleicLocus(0.5, 0.0);
-            update=(locus, sys, w, day, p) -> (locus.R = 2.0))
+        gs_overshoot = GenomeState(
+            :r3, DialleleicLocus(0.5, 0.0);
+            update = (locus, sys, w, day, p) -> (locus.R = 2.0)
+        )
         bp = BulkPopulation(:pest, 100.0)
-        sys_clamp = PopulationSystem(:pest => bp; state=[gs_overshoot])
+        sys_clamp = PopulationSystem(:pest => bp; state = [gs_overshoot])
         update_state!(sys_clamp.state[:r3], sys_clamp, DailyWeather(20.0, 10.0, 15.0), 1, nothing)
         @test get_state(sys_clamp.state[:r3]) == 1.0
 
         # SelectionRule: Hardy-Weinberg selection wired into coupled rule phase
         gs_sel = GenomeState(:resistance_sel, DialleleicLocus(0.1, 0.5))
         bp_sel = BulkPopulation(:pest, 100.0)
-        sys_sel = PopulationSystem(:pest => bp_sel; state=[gs_sel])
+        sys_sel = PopulationSystem(:pest => bp_sel; state = [gs_sel])
         # Strongly favor RR (R-homozygous)
         fitness_fn = (sys, w, day, p) -> GenotypeFitness(0.1, 0.5, 1.0)
-        rule = SelectionRule(:resistance_sel, fitness_fn; name=:sel)
+        rule = SelectionRule(:resistance_sel, fitness_fn; name = :sel)
         result = apply_rule!(rule, sys_sel, DailyWeather(20.0, 10.0, 15.0), 1, nothing)
         @test haskey(result, :R_before)
         @test haskey(result, :R_after)
@@ -756,21 +803,27 @@
         # SelectionRule errors when state missing
         sys_empty = PopulationSystem(:pest => BulkPopulation(:pest, 1.0))
         rule_missing = SelectionRule(:missing_locus, fitness_fn)
-        @test_throws ArgumentError apply_rule!(rule_missing, sys_empty,
-            DailyWeather(20.0, 10.0, 15.0), 1, nothing)
+        @test_throws ArgumentError apply_rule!(
+            rule_missing, sys_empty,
+            DailyWeather(20.0, 10.0, 15.0), 1, nothing
+        )
 
         # SelectionRule errors when fitness_fn returns wrong type
         bad_fn = (sys, w, day, p) -> 0.5
         rule_bad = SelectionRule(:resistance_sel, bad_fn)
-        @test_throws ArgumentError apply_rule!(rule_bad, sys_sel,
-            DailyWeather(20.0, 10.0, 15.0), 1, nothing)
+        @test_throws ArgumentError apply_rule!(
+            rule_bad, sys_sel,
+            DailyWeather(20.0, 10.0, 15.0), 1, nothing
+        )
     end
 
     @testset "DiapauseState + DiapauseRule" begin
-        ds = DiapauseState(:winter_pool, 100.0; cold_dd=50.0,
-            induction_fn=(dl, T) -> dl < 12.0 ? 0.1 : 0.0,
-            emergence_fn=(dd) -> dd > 200.0 ? 0.05 : 0.0,
-            cold_survival_fn=(cdd) -> max(0.0, 1.0 - 0.001 * cdd))
+        ds = DiapauseState(
+            :winter_pool, 100.0; cold_dd = 50.0,
+            induction_fn = (dl, T) -> dl < 12.0 ? 0.1 : 0.0,
+            emergence_fn = (dd) -> dd > 200.0 ? 0.05 : 0.0,
+            cold_survival_fn = (cdd) -> max(0.0, 1.0 - 0.001 * cdd)
+        )
         @test get_state(ds) ≈ 100.0
         @test snapshot(ds).pool ≈ 100.0
         @test snapshot(ds).cold_dd ≈ 50.0
@@ -778,10 +831,10 @@
 
         # Build a system with BulkPopulation + DiapauseState
         bp = BulkPopulation(:moths, 500.0)
-        sys = PopulationSystem(:moths => bp; state=[ds])
+        sys = PopulationSystem(:moths => bp; state = [ds])
         @test has_state(sys, :winter_pool)
 
-        rule = DiapauseRule(:moths, :winter_pool; T_cold_base=10.0)
+        rule = DiapauseRule(:moths, :winter_pool; T_cold_base = 10.0)
         w_cold = DailyWeather(5.0, 2.0, 8.0)
         w_cold_short = DailyWeather(5.0, 2.0, 8.0)  # photoperiod defaults to 12.0
 
@@ -794,23 +847,27 @@
     end
 
     @testset "DiapauseRule applies incremental cold survival" begin
-        ds = DiapauseState(:winter_pool, 100.0;
-            cold_survival_fn=cdd -> exp(-0.1 * cdd))
-        sys = PopulationSystem(:moths => BulkPopulation(:moths, 0.0); state=[ds])
-        rule = DiapauseRule(:moths, :winter_pool; T_cold_base=10.0)
+        ds = DiapauseState(
+            :winter_pool, 100.0;
+            cold_survival_fn = cdd -> exp(-0.1 * cdd)
+        )
+        sys = PopulationSystem(:moths => BulkPopulation(:moths, 0.0); state = [ds])
+        rule = DiapauseRule(:moths, :winter_pool; T_cold_base = 10.0)
 
         for day in 1:3
             apply_rule!(rule, sys, DailyWeather(5.0, 2.0, 8.0), day, nothing)
         end
 
         @test ds.cold_dd[] ≈ 15.0
-        @test ds.pool[] ≈ 100.0 * exp(-0.1 * 15.0) atol=1e-8
+        @test ds.pool[] ≈ 100.0 * exp(-0.1 * 15.0) atol = 1.0e-8
     end
 
     @testset "PhenologyState" begin
-        ps = PhenologyState(:cotton,
+        ps = PhenologyState(
+            :cotton,
             [(:squaring, 450.0), (:flowering, 700.0), (:boll_fill, 1000.0)];
-            base_temp=12.0)
+            base_temp = 12.0
+        )
         @test get_state(ps) ≈ 0.0
         @test get_phase(ps) == :pre
         @test !past_milestone(ps, :squaring)
@@ -818,7 +875,7 @@
 
         # Simulate auto-update
         bp = BulkPopulation(:pest, 10.0)
-        sys = PopulationSystem(:pest => bp; state=[ps])
+        sys = PopulationSystem(:pest => bp; state = [ps])
         w = DailyWeather(30.0)  # 18 DD above base_temp=12
         for d in 1:30
             update_state!(ps, sys, w, d, nothing)
@@ -827,17 +884,21 @@
         @test get_phase(ps) == :squaring
         @test past_milestone(ps, :squaring)
         @test !past_milestone(ps, :flowering)
-        @test resource_availability(ps, :squaring; ramp_dd=100.0) ≈ 0.9
+        @test resource_availability(ps, :squaring; ramp_dd = 100.0) ≈ 0.9
 
         @test has_auto_update(ps)
         @test snapshot(ps).phase == :squaring
 
         # PhenologyState with custom dd_fn (e.g. a nonlinear dev rate)
         # Here dd_fn returns a constant 5 DD/day regardless of weather.
-        ps_custom = PhenologyState(:custom, [(:m1, 50.0), (:m2, 100.0)];
-            dd_fn=(w, day, p) -> 5.0)
-        sys_custom = PopulationSystem(:pest => BulkPopulation(:pest, 1.0);
-            state=[ps_custom])
+        ps_custom = PhenologyState(
+            :custom, [(:m1, 50.0), (:m2, 100.0)];
+            dd_fn = (w, day, p) -> 5.0
+        )
+        sys_custom = PopulationSystem(
+            :pest => BulkPopulation(:pest, 1.0);
+            state = [ps_custom]
+        )
         for d in 1:15
             update_state!(ps_custom, sys_custom, DailyWeather(0.0), d, nothing)
         end
@@ -847,20 +908,22 @@
     end
 
     @testset "SoilState" begin
-        ss = SoilState(:pathogen; inoculum=10.0, virulence=0.2)
+        ss = SoilState(:pathogen; inoculum = 10.0, virulence = 0.2)
         @test get_inoculum(ss) ≈ 10.0
         @test get_virulence(ss) ≈ 0.2
-        @test get_state(ss) == (inoculum=10.0, virulence=0.2)
+        @test get_state(ss) == (inoculum = 10.0, virulence = 0.2)
         @test !has_auto_update(ss)
 
-        set_state!(ss, (inoculum=5.0, virulence=0.3))
+        set_state!(ss, (inoculum = 5.0, virulence = 0.3))
         @test get_inoculum(ss) ≈ 5.0
         @test get_virulence(ss) ≈ 0.3
-        @test snapshot(ss) == (inoculum=5.0, virulence=0.3)
+        @test snapshot(ss) == (inoculum = 5.0, virulence = 0.3)
 
         # With auto-update
-        ss2 = SoilState(:decay; inoculum=100.0, virulence=0.1,
-            update=(inoc, vir, sys, w, day, p) -> (inoc * 0.99, vir))
+        ss2 = SoilState(
+            :decay; inoculum = 100.0, virulence = 0.1,
+            update = (inoc, vir, sys, w, day, p) -> (inoc * 0.99, vir)
+        )
         @test has_auto_update(ss2)
     end
 
@@ -879,9 +942,11 @@
         @test grid[:p2] === sys2
 
         # DispersalRule
-        dr = DispersalRule(:pest;
-            emigration_fn=(N, phi, w, day, p) -> N > 80.0 ? 0.1 : 0.0,
-            patch_finding=0.8)
+        dr = DispersalRule(
+            :pest;
+            emigration_fn = (N, phi, w, day, p) -> N > 80.0 ? 0.1 : 0.0,
+            patch_finding = 0.8
+        )
         w = DailyWeather(25.0)
         result = apply_dispersal!(dr, grid, w, 1, nothing)
         @test result.total_emigrants > 0
@@ -889,21 +954,23 @@
     end
 
     @testset "EnsemblePBDMProblem" begin
-        bp = BulkPopulation(:pop, 10.0; growth_fn=(N, w, d, p) -> N * (1 + p.r))
+        bp = BulkPopulation(:pop, 10.0; growth_fn = (N, w, d, p) -> N * (1 + p.r))
         sys = PopulationSystem(:pop => bp)
         wx = WeatherSeries([DailyWeather(25.0) for _ in 1:30])
-        prob = PBDMProblem(sys, wx, (1, 30); p=(r=0.05,))
+        prob = PBDMProblem(sys, wx, (1, 30); p = (r = 0.05,))
 
-        ens = EnsemblePBDMProblem(prob;
+        ens = EnsemblePBDMProblem(
+            prob;
             prob_func = (prob, i, _) -> begin
                 r_val = 0.01 * i
-                bp_new = BulkPopulation(:pop, 10.0; growth_fn=(N, w, d, p) -> N * (1 + p.r))
+                bp_new = BulkPopulation(:pop, 10.0; growth_fn = (N, w, d, p) -> N * (1 + p.r))
                 sys_new = PopulationSystem(:pop => bp_new)
-                PBDMProblem(sys_new, prob.weather, prob.tspan; p=(r=r_val,))
+                PBDMProblem(sys_new, prob.weather, prob.tspan; p = (r = r_val,))
             end,
-            output_func = (sol, i) -> (sol[:pop][end], false))
+            output_func = (sol, i) -> (sol[:pop][end], false)
+        )
 
-        results = solve(ens, DirectIteration(); trajectories=5)
+        results = solve(ens, DirectIteration(); trajectories = 5)
         @test length(results) == 5
         @test results[1] < results[5]  # higher r → higher final pop
         @test !results.converged
@@ -1028,7 +1095,8 @@
             @test_throws ArgumentError apply_event!(spray, sys, w, 2, nothing)
             wx = WeatherSeries([DailyWeather(25.0) for _ in 1:3])
             @test_throws ArgumentError solve(
-                PBDMProblem(sys, wx, (1, 3); events = [spray]), DirectIteration())
+                PBDMProblem(sys, wx, (1, 3); events = [spray]), DirectIteration()
+            )
         end
 
         @testset "rules" begin
@@ -1039,8 +1107,10 @@
             rr = ReproductionRule(:dst, 2, (sys, w, day, p) -> -3.0)
             @test (rr.target, rr.stage) == (:dst, 2)
 
-            sys = PopulationSystem(:src => make_test_pop(:src, 100.0, 50.0),
-                                   :dst => make_test_pop(:dst, 10.0, 5.0))
+            sys = PopulationSystem(
+                :src => make_test_pop(:src, 100.0, 50.0),
+                :dst => make_test_pop(:dst, 10.0, 5.0)
+            )
             src_adults = delay_total(sys[:src].population.stages[2].delay)
             dst_juv = delay_total(sys[:dst].population.stages[1].delay)
             @test apply_rule!(tr, sys, w, 1, nothing).transferred ≈ src_adults / 2
@@ -1064,8 +1134,10 @@
         end
 
         @testset "log keys are unchanged" begin
-            sys = PopulationSystem(:a => make_test_pop(:a, 100.0, 50.0),
-                                   :b => make_test_pop(:b, 10.0, 5.0))
+            sys = PopulationSystem(
+                :a => make_test_pop(:a, 100.0, 50.0),
+                :b => make_test_pop(:b, 10.0, 5.0)
+            )
             wx = WeatherSeries([DailyWeather(25.0, 20.0, 30.0) for _ in 1:4])
             rules = AbstractInteractionRule[
                 ReproductionRule(:a, (sys, w, day, p) -> 1.0),
@@ -1085,8 +1157,10 @@
             @test Set(keys(sol.rule_log)) ==
                 Set([:ReproductionRule, :MortalityRule, :TransferRule, :mine, :ReproductionRule_5])
             @test all(length(v) == 4 for v in values(sol.rule_log))
-            @test sol.event_log == [(1, :PulseRelease), (1, :ConditionalRelease), (2, :SingleDayRelease),
-                                    (3, :PulseRelease), (3, :SprayEvent), (4, :ConditionalRelease), (4, :warm)]
+            @test sol.event_log == [
+                (1, :PulseRelease), (1, :ConditionalRelease), (2, :SingleDayRelease),
+                (3, :PulseRelease), (3, :SprayEvent), (4, :ConditionalRelease), (4, :warm),
+            ]
         end
 
         @testset "remake is SciMLBase.remake" begin

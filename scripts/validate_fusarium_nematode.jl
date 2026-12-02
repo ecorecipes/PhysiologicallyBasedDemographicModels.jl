@@ -3,7 +3,7 @@
 include(joinpath(@__DIR__, "runtime_validation_utils.jl"))
 
 println("Running runtime validation for 37_fusarium_nematode.qmd")
-info = run_vignette_runtime("37_fusarium_nematode.qmd"; min_figures=0)
+info = run_vignette_runtime("37_fusarium_nematode.qmd"; min_figures = 0)
 
 @testset "Fusarium-nematode runtime validation" begin
     @test info.fig_count >= 0

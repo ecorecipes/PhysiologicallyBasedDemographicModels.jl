@@ -32,7 +32,7 @@ discrete-time optimal control formulation.
 - `intrinsic_rate::T` — intrinsic growth rate (only for basal resource; 0 otherwise)
 - `carrying_capacity::T` — carrying capacity (only for basal resource; Inf otherwise)
 """
-struct TrophicLevel{T<:Real}
+struct TrophicLevel{T <: Real}
     name::Symbol
     demand_rate::T
     fr::AbstractFunctionalResponse
@@ -42,15 +42,19 @@ struct TrophicLevel{T<:Real}
     carrying_capacity::T
 end
 
-function TrophicLevel(name::Symbol; demand_rate::Real,
-                      fr::AbstractFunctionalResponse, resp::Q10Respiration,
-                      conversion_efficiency::Real=1.0,
-                      intrinsic_rate::Real=0.0,
-                      carrying_capacity::Real=Inf)
+function TrophicLevel(
+        name::Symbol; demand_rate::Real,
+        fr::AbstractFunctionalResponse, resp::Q10Respiration,
+        conversion_efficiency::Real = 1.0,
+        intrinsic_rate::Real = 0.0,
+        carrying_capacity::Real = Inf
+    )
     T = Float64
-    TrophicLevel{T}(name, T(demand_rate), fr, resp,
-                    T(conversion_efficiency), T(intrinsic_rate),
-                    T(carrying_capacity))
+    return TrophicLevel{T}(
+        name, T(demand_rate), fr, resp,
+        T(conversion_efficiency), T(intrinsic_rate),
+        T(carrying_capacity)
+    )
 end
 
 # ================================================================
@@ -88,10 +92,14 @@ struct PesticideControl <: AbstractManagementAction
     cost_weight::Float64
 end
 
-function PesticideControl(; name::Symbol, target::Int, max_rate::Real,
-                          efficacy::Real=1.0, cost_weight::Real=1.0)
-    PesticideControl(name, target, Float64(max_rate), Float64(efficacy),
-                     Float64(cost_weight))
+function PesticideControl(;
+        name::Symbol, target::Int, max_rate::Real,
+        efficacy::Real = 1.0, cost_weight::Real = 1.0
+    )
+    return PesticideControl(
+        name, target, Float64(max_rate), Float64(efficacy),
+        Float64(cost_weight)
+    )
 end
 
 """
@@ -116,9 +124,11 @@ struct BiologicalReleaseControl <: AbstractManagementAction
     cost_weight::Float64
 end
 
-function BiologicalReleaseControl(; name::Symbol, target::Int, max_rate::Real,
-                                  cost_weight::Real=1.0)
-    BiologicalReleaseControl(name, target, Float64(max_rate), Float64(cost_weight))
+function BiologicalReleaseControl(;
+        name::Symbol, target::Int, max_rate::Real,
+        cost_weight::Real = 1.0
+    )
+    return BiologicalReleaseControl(name, target, Float64(max_rate), Float64(cost_weight))
 end
 
 """
@@ -142,10 +152,14 @@ struct HarvestControl <: AbstractManagementAction
     cost_weight::Float64
 end
 
-function HarvestControl(; name::Symbol, target::Int, max_rate::Real,
-                        revenue_per_unit::Real=0.0, cost_weight::Real=1.0)
-    HarvestControl(name, target, Float64(max_rate), Float64(revenue_per_unit),
-                   Float64(cost_weight))
+function HarvestControl(;
+        name::Symbol, target::Int, max_rate::Real,
+        revenue_per_unit::Real = 0.0, cost_weight::Real = 1.0
+    )
+    return HarvestControl(
+        name, target, Float64(max_rate), Float64(revenue_per_unit),
+        Float64(cost_weight)
+    )
 end
 
 # ================================================================
@@ -179,9 +193,11 @@ struct MinimizeDamage <: AbstractManagementObjective
     control_cost_weight::Float64
 end
 
-function MinimizeDamage(; damage_weights::Vector{<:Real},
-                        control_cost_weight::Real=1.0)
-    MinimizeDamage(Float64.(damage_weights), Float64(control_cost_weight))
+function MinimizeDamage(;
+        damage_weights::Vector{<:Real},
+        control_cost_weight::Real = 1.0
+    )
+    return MinimizeDamage(Float64.(damage_weights), Float64(control_cost_weight))
 end
 
 """
@@ -205,10 +221,14 @@ struct MaximizeProfit <: AbstractManagementObjective
     discount_rate::Float64
 end
 
-function MaximizeProfit(; resource_level::Int, price_per_unit::Real,
-                        control_cost_weight::Real=1.0, discount_rate::Real=0.0)
-    MaximizeProfit(resource_level, Float64(price_per_unit),
-                   Float64(control_cost_weight), Float64(discount_rate))
+function MaximizeProfit(;
+        resource_level::Int, price_per_unit::Real,
+        control_cost_weight::Real = 1.0, discount_rate::Real = 0.0
+    )
+    return MaximizeProfit(
+        resource_level, Float64(price_per_unit),
+        Float64(control_cost_weight), Float64(discount_rate)
+    )
 end
 
 # ================================================================
@@ -266,26 +286,29 @@ prob = PBDMControlProblem(
 # sol = optimize_management(prob)
 ```
 """
-struct PBDMControlProblem{T<:Real}
+struct PBDMControlProblem{T <: Real}
     levels::Vector{TrophicLevel{T}}
     controls::Vector{<:AbstractManagementAction}
     objective::AbstractManagementObjective
     u0::Vector{T}
-    tspan::Tuple{T,T}
+    tspan::Tuple{T, T}
     dt::T
     T_celsius::T
 end
 
-function PBDMControlProblem(; levels::Vector{<:TrophicLevel},
-                            controls::Vector{<:AbstractManagementAction},
-                            objective::AbstractManagementObjective,
-                            u0::Vector{<:Real},
-                            tspan::Tuple{<:Real,<:Real},
-                            dt::Real, T_celsius::Real)
+function PBDMControlProblem(;
+        levels::Vector{<:TrophicLevel},
+        controls::Vector{<:AbstractManagementAction},
+        objective::AbstractManagementObjective,
+        u0::Vector{<:Real},
+        tspan::Tuple{<:Real, <:Real},
+        dt::Real, T_celsius::Real
+    )
     T = Float64
-    PBDMControlProblem{T}(
+    return PBDMControlProblem{T}(
         levels, controls, objective, T.(u0),
-        (T(tspan[1]), T(tspan[2])), T(dt), T(T_celsius))
+        (T(tspan[1]), T(tspan[2])), T(dt), T(T_celsius)
+    )
 end
 
 # ================================================================
@@ -306,7 +329,7 @@ Result of an optimal management computation.
 - `control_labels::Vector{Symbol}` — labels for control variables
 - `termination_status::Symbol` — solver status
 """
-struct ManagementSolution{T<:Real}
+struct ManagementSolution{T <: Real}
     t::Vector{T}
     state::Matrix{T}
     controls::Matrix{T}

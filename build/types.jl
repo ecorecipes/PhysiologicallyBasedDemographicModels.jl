@@ -40,19 +40,19 @@ abstract type AbstractDevelopmentRate end
 Linear development rate: `r(T) = max(0, min(1, (T - T_lower) / (T_upper - T_lower)))`.
 Degree-day accumulation above `T_lower`, capped at `T_upper`.
 """
-struct LinearDevelopmentRate{T<:Real} <: AbstractDevelopmentRate
+struct LinearDevelopmentRate{T <: Real} <: AbstractDevelopmentRate
     T_lower::T
     T_upper::T
 
-    function LinearDevelopmentRate(T_lower::T, T_upper::T) where {T<:Real}
+    function LinearDevelopmentRate(T_lower::T, T_upper::T) where {T <: Real}
         T_lower < T_upper || throw(ArgumentError("T_lower must be < T_upper"))
-        new{T}(T_lower, T_upper)
+        return new{T}(T_lower, T_upper)
     end
 end
 
 function LinearDevelopmentRate(T_lower::Real, T_upper::Real)
     T = promote_type(typeof(T_lower), typeof(T_upper))
-    LinearDevelopmentRate(T(T_lower), T(T_upper))
+    return LinearDevelopmentRate(T(T_lower), T(T_upper))
 end
 
 """
@@ -61,21 +61,21 @@ end
 Brière nonlinear development rate:
 `r(T) = a * T * (T - T_lower) * sqrt(max(0, T_upper - T))` for T_lower ≤ T ≤ T_upper.
 """
-struct BriereDevelopmentRate{T<:Real} <: AbstractDevelopmentRate
+struct BriereDevelopmentRate{T <: Real} <: AbstractDevelopmentRate
     a::T
     T_lower::T
     T_upper::T
 
-    function BriereDevelopmentRate(a::T, T_lower::T, T_upper::T) where {T<:Real}
+    function BriereDevelopmentRate(a::T, T_lower::T, T_upper::T) where {T <: Real}
         T_lower < T_upper || throw(ArgumentError("T_lower must be < T_upper"))
         a > 0 || throw(ArgumentError("a must be positive"))
-        new{T}(a, T_lower, T_upper)
+        return new{T}(a, T_lower, T_upper)
     end
 end
 
 function BriereDevelopmentRate(a::Real, T_lower::Real, T_upper::Real)
     T = promote_type(typeof(a), typeof(T_lower), typeof(T_upper))
-    BriereDevelopmentRate(T(a), T(T_lower), T(T_upper))
+    return BriereDevelopmentRate(T(a), T(T_lower), T(T_upper))
 end
 
 """
@@ -84,7 +84,7 @@ end
 Logan Type III development rate:
 `r(T) = ψ * (exp(ρ * T) - exp(ρ * T_upper - (T_upper - T) / ΔT))`.
 """
-struct LoganDevelopmentRate{T<:Real} <: AbstractDevelopmentRate
+struct LoganDevelopmentRate{T <: Real} <: AbstractDevelopmentRate
     ψ::T
     ρ::T
     T_upper::T
@@ -143,23 +143,23 @@ and variance `σ² = τ²/k`. The flow rate from substage `i` is `r_i = (k/τ) *
 - `τ::T`: Mean developmental time in degree-days
 - `W::Vector{T}`: Substage state vector (mass, numbers, or other quantity)
 """
-struct DistributedDelay{T<:Real}
+struct DistributedDelay{T <: Real}
     k::Int
     τ::T
     W::Vector{T}
 
-    function DistributedDelay(k::Int, τ::T, W::Vector{T}) where {T<:Real}
+    function DistributedDelay(k::Int, τ::T, W::Vector{T}) where {T <: Real}
         k > 0 || throw(ArgumentError("k must be positive"))
         τ > 0 || throw(ArgumentError("τ must be positive"))
         length(W) == k || throw(DimensionMismatch("W must have length k=$k"))
-        new{T}(k, τ, W)
+        return new{T}(k, τ, W)
     end
 end
 
-function DistributedDelay(k::Int, τ::Real; W0::Real=zero(τ))
+function DistributedDelay(k::Int, τ::Real; W0::Real = zero(τ))
     T = typeof(float(τ))
     W = fill(T(W0), k)
-    DistributedDelay(k, T(τ), W)
+    return DistributedDelay(k, T(τ), W)
 end
 
 """Variance of developmental times."""
@@ -189,12 +189,12 @@ Frazer-Gilbert demand-driven functional response:
 Used for photosynthesis, nutrient uptake, and herbivore consumption.
 Parameter `a` is the search/interception rate.
 """
-struct FraserGilbertResponse{T<:Real} <: AbstractFunctionalResponse
+struct FraserGilbertResponse{T <: Real} <: AbstractFunctionalResponse
     a::T
 
-    function FraserGilbertResponse(a::T) where {T<:Real}
+    function FraserGilbertResponse(a::T) where {T <: Real}
         a > 0 || throw(ArgumentError("a must be positive"))
-        new{T}(a)
+        return new{T}(a)
     end
 end
 
@@ -232,21 +232,21 @@ Metabolic pool representing resource allocation with priority-based demand.
 - `demands::Vector{T}`: Demands in priority order (highest priority first)
 - `labels::Vector{Symbol}`: Labels for each demand component
 """
-struct MetabolicPool{T<:Real}
+struct MetabolicPool{T <: Real}
     supply::T
     demands::Vector{T}
     labels::Vector{Symbol}
 
-    function MetabolicPool(supply::T, demands::Vector{T}, labels::Vector{Symbol}) where {T<:Real}
+    function MetabolicPool(supply::T, demands::Vector{T}, labels::Vector{Symbol}) where {T <: Real}
         length(demands) == length(labels) ||
             throw(DimensionMismatch("demands and labels must have same length"))
-        new{T}(supply, demands, labels)
+        return new{T}(supply, demands, labels)
     end
 end
 
 function MetabolicPool(supply::Real, demands::Vector{<:Real}, labels::Vector{Symbol})
     T = promote_type(typeof(supply), eltype(demands))
-    MetabolicPool(T(supply), T.(demands), labels)
+    return MetabolicPool(T(supply), T.(demands), labels)
 end
 
 """
@@ -292,21 +292,21 @@ Temperature-dependent respiration rate using Q₁₀ scaling.
 - `Q10::T`: Q₁₀ factor (typically 2.0–2.5)
 - `T_ref::T`: Reference temperature (°C)
 """
-struct Q10Respiration{T<:Real}
+struct Q10Respiration{T <: Real}
     R_ref::T
     Q10::T
     T_ref::T
 
-    function Q10Respiration(R_ref::T, Q10::T, T_ref::T) where {T<:Real}
+    function Q10Respiration(R_ref::T, Q10::T, T_ref::T) where {T <: Real}
         R_ref >= 0 || throw(ArgumentError("R_ref must be non-negative"))
         Q10 > 0 || throw(ArgumentError("Q10 must be positive"))
-        new{T}(R_ref, Q10, T_ref)
+        return new{T}(R_ref, Q10, T_ref)
     end
 end
 
 function Q10Respiration(R_ref::Real, Q10::Real, T_ref::Real)
     T = promote_type(typeof(R_ref), typeof(Q10), typeof(T_ref))
-    Q10Respiration(T(R_ref), T(Q10), T(T_ref))
+    return Q10Respiration(T(R_ref), T(Q10), T(T_ref))
 end
 
 """
@@ -332,22 +332,26 @@ modeled with a distributed delay and optional attrition.
 - `dev_rate::AbstractDevelopmentRate`: Temperature-dependent development rate
 - `μ::T`: Background mortality rate (per degree-day)
 """
-struct LifeStage{T<:Real, D<:AbstractDevelopmentRate}
+struct LifeStage{T <: Real, D <: AbstractDevelopmentRate}
     name::Symbol
     delay::DistributedDelay{T}
     dev_rate::D
     μ::T
 
-    function LifeStage(name::Symbol, delay::DistributedDelay{T},
-                       dev_rate::D, μ::T) where {T<:Real, D<:AbstractDevelopmentRate}
+    function LifeStage(
+            name::Symbol, delay::DistributedDelay{T},
+            dev_rate::D, μ::T
+        ) where {T <: Real, D <: AbstractDevelopmentRate}
         μ >= 0 || throw(ArgumentError("μ must be non-negative"))
-        new{T,D}(name, delay, dev_rate, μ)
+        return new{T, D}(name, delay, dev_rate, μ)
     end
 end
 
-function LifeStage(name::Symbol, delay::DistributedDelay{T},
-                   dev_rate::AbstractDevelopmentRate, μ::Real) where {T}
-    LifeStage(name, delay, dev_rate, T(μ))
+function LifeStage(
+        name::Symbol, delay::DistributedDelay{T},
+        dev_rate::AbstractDevelopmentRate, μ::Real
+    ) where {T}
+    return LifeStage(name, delay, dev_rate, T(μ))
 end
 
 # --- Population (collection of life stages) ---
@@ -362,13 +366,13 @@ connected by maturation flows.
 - `name::Symbol`: Species/population name
 - `stages::Vector{LifeStage{T}}`: Life stages in developmental order
 """
-struct Population{T<:Real}
+struct Population{T <: Real}
     name::Symbol
     stages::Vector{<:LifeStage{T}}
 
-    function Population(name::Symbol, stages::Vector{<:LifeStage{T}}) where {T<:Real}
+    function Population(name::Symbol, stages::Vector{<:LifeStage{T}}) where {T <: Real}
         length(stages) > 0 || throw(ArgumentError("must have at least one life stage"))
-        new{T}(name, stages)
+        return new{T}(name, stages)
     end
 end
 

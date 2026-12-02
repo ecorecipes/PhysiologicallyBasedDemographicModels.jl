@@ -7,8 +7,12 @@ This keeps the validation surface easy to inspect even though some script names
 do not exactly mirror vignette slugs.
 """
 
-validation_scripts() = sort(filter(name -> startswith(name, "validate_") && endswith(name, ".jl"),
-                                   readdir(@__DIR__)))
+validation_scripts() = sort(
+    filter(
+        name -> startswith(name, "validate_") && endswith(name, ".jl"),
+        readdir(@__DIR__)
+    )
+)
 
 const NEW_RUNTIME_VALIDATORS = [
     "validate_apple_tree.jl",

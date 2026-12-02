@@ -46,11 +46,11 @@ struct LogLinearSurrogate
     label::String
 end
 
-LogLinearSurrogate(intercept, main, interactions; label="") =
+LogLinearSurrogate(intercept, main, interactions; label = "") =
     LogLinearSurrogate(Float64(intercept), main, interactions, String(label))
 
-LogLinearSurrogate(intercept, main; label="") =
-    LogLinearSurrogate(intercept, main, Dict{Tuple,Float64}(); label)
+LogLinearSurrogate(intercept, main; label = "") =
+    LogLinearSurrogate(intercept, main, Dict{Tuple, Float64}(); label)
 
 """
     variables(s::LogLinearSurrogate) -> Vector{Symbol}
@@ -126,11 +126,11 @@ function enumerate_strategies(vars::AbstractVector{Symbol})
     return (
         let on = Set{Symbol}()
             for i in 1:n
-                (mask >> (i-1)) & 1 == 1 && push!(on, vars[i])
+                (mask >> (i - 1)) & 1 == 1 && push!(on, vars[i])
             end
             on
         end
-        for mask in 0:(2^n - 1)
+            for mask in 0:(2^n - 1)
     )
 end
 

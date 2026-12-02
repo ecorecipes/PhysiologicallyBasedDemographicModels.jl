@@ -123,8 +123,12 @@ function full_state_labels(sys::PopulationSystem)
         pop = sys[name].population
         sub = full_state_labels(pop)
         pop isa BulkPopulation ? push!(labels, string(name)) :
-            append!(labels, [string(name, chopprefix(l, string(pop.name)))
-                             for l in sub])
+            append!(
+                labels, [
+                    string(name, chopprefix(l, string(pop.name)))
+                    for l in sub
+                ]
+            )
     end
     for name in _state_variable_names(sys)
         sv = sys.state[name]
@@ -170,7 +174,7 @@ state between days, or a replay will not be exact.
 `solve(prob)` steps `prob.populations` in place, so `init` a problem before solving it, or
 `remake` it, if the integrator should start from the original state.
 """
-mutable struct PBDMIntegrator{P<:PBDMProblem, S, A}
+mutable struct PBDMIntegrator{P <: PBDMProblem, S, A}
     prob::P
     sys::S
     alg::A
@@ -193,16 +197,19 @@ function Base.setproperty!(integ::PBDMIntegrator, name::Symbol, value)
 end
 
 function Base.show(io::IO, integ::PBDMIntegrator)
-    print(io, "PBDMIntegrator(day $(integ.t), $(length(integ.u)) state entries, $(integ.retcode))")
+    return print(io, "PBDMIntegrator(day $(integ.t), $(length(integ.u)) state entries, $(integ.retcode))")
 end
 
 _check_integrable(prob::PBDMProblem) = _check_integrable(prob.structure, prob.density, prob.stochasticity, prob.populations)
 _check_integrable(::SingleSpeciesPBDM, ::AbstractDensityDependence, ::Deterministic, ::Population) = nothing
 _check_integrable(::MultiPopulationPBDM, ::DensityDependent, ::Deterministic, ::PopulationSystem) = nothing
-_check_integrable(structure, density, stochasticity, populations) = throw(ArgumentError(
-    "an integrator is available for deterministic single-species problems with a Population and for coupled " *
-    "PopulationSystem problems; got $(nameof(typeof(structure))), $(nameof(typeof(density))), " *
-    "$(nameof(typeof(stochasticity))) with $(typeof(populations))"))
+_check_integrable(structure, density, stochasticity, populations) = throw(
+    ArgumentError(
+        "an integrator is available for deterministic single-species problems with a Population and for coupled " *
+            "PopulationSystem problems; got $(nameof(typeof(structure))), $(nameof(typeof(density))), " *
+            "$(nameof(typeof(stochasticity))) with $(typeof(populations))"
+    )
+)
 
 """
     init(prob::PBDMProblem, alg = DirectIteration(); reproduction_fn = nothing, seed = nothing) -> PBDMIntegrator
@@ -211,15 +218,19 @@ An integrator over the days of `prob`, starting from a copy of `prob.populations
 [`PBDMIntegrator`](@ref)). `seed` is accepted for compatibility with stochastic SciML problems
 and ignored: the problem types covered are deterministic.
 """
-function CommonSolve.init(prob::PBDMProblem, alg::DirectIteration = DirectIteration();
-                          reproduction_fn = nothing, seed = nothing, kwargs...)
+function CommonSolve.init(
+        prob::PBDMProblem, alg::DirectIteration = DirectIteration();
+        reproduction_fn = nothing, seed = nothing, kwargs...
+    )
     _check_integrable(prob)
     sys = deepcopy(prob.populations)
     coupled = sys isa PopulationSystem
     parts = coupled ? _coupled_parts(prob.p) : nothing
     names = coupled ? _check_coupled_components(sys) : Symbol[]
-    return PBDMIntegrator(prob, sys, alg, first(prob.tspan) - 1, full_state(sys), prob.p, reproduction_fn,
-                          parts, names, SciMLBase.ReturnCode.Default)
+    return PBDMIntegrator(
+        prob, sys, alg, first(prob.tspan) - 1, full_state(sys), prob.p, reproduction_fn,
+        parts, names, SciMLBase.ReturnCode.Default
+    )
 end
 
 function _step_day!(integ::PBDMIntegrator)
@@ -242,7 +253,7 @@ function _step_day!(integ::PBDMIntegrator)
 end
 
 _running(integ::PBDMIntegrator) = integ.retcode != SciMLBase.ReturnCode.Failure &&
-                                  integ.retcode != SciMLBase.ReturnCode.Terminated
+    integ.retcode != SciMLBase.ReturnCode.Terminated
 
 function CommonSolve.step!(integ::PBDMIntegrator)
     _running(integ) && _step_day!(integ)
@@ -251,8 +262,11 @@ end
 
 function CommonSolve.step!(integ::PBDMIntegrator, dt::Real, stop_at_tdt::Bool = false)
     n = round(Int, dt)
-    (abs(dt - n) <= 1e-9 && n >= 0) || throw(ArgumentError(
-        "a PBDM steps whole days: dt must be a non-negative whole number, got $dt"))
+    (abs(dt - n) <= 1.0e-9 && n >= 0) || throw(
+        ArgumentError(
+            "a PBDM steps whole days: dt must be a non-negative whole number, got $dt"
+        )
+    )
     for _ in 1:n
         _running(integ) || break
         _step_day!(integ)
@@ -304,8 +318,10 @@ periodic in the day (`SinusoidalWeather`, or a `WeatherSeries` built from a peri
 its fixed point is the model's annual cycle. Scheduled events fire on their calendar days in
 every evaluation, so a one-off event (a single release) becomes an annual one.
 """
-function annual_map(prob::PBDMProblem; period::Integer = 365, t0::Integer = first(prob.tspan),
-                    reproduction_fn = nothing)
+function annual_map(
+        prob::PBDMProblem; period::Integer = 365, t0::Integer = first(prob.tspan),
+        reproduction_fn = nothing
+    )
     period > 0 || throw(ArgumentError("period must be positive"))
     base = remake(prob; tspan = (Int(t0), Int(t0) + Int(period) - 1))
     return function F(u)
@@ -340,9 +356,11 @@ so the cycle resists invasion when it is below one.
 Newton converges to the cycle near its starting point whether it is stable or not; a model that
 runs away (unbounded growth) has no cycle to find.
 """
-function annual_fixed_point(prob::PBDMProblem; period::Integer = 365, u0::AbstractVector = full_state(prob),
-                            spinup::Integer = 0, method::Symbol = :finite_differences, h::Real = 1e-6,
-                            tol::Real = 1e-9, maxiters::Integer = 50, reproduction_fn = nothing)
+function annual_fixed_point(
+        prob::PBDMProblem; period::Integer = 365, u0::AbstractVector = full_state(prob),
+        spinup::Integer = 0, method::Symbol = :finite_differences, h::Real = 1.0e-6,
+        tol::Real = 1.0e-9, maxiters::Integer = 50, reproduction_fn = nothing
+    )
     F = annual_map(prob; period, reproduction_fn)
     u = Vector{Float64}(u0)
     for _ in 1:spinup
@@ -351,8 +369,10 @@ function annual_fixed_point(prob::PBDMProblem; period::Integer = 365, u0::Abstra
     fp = DynamicalResilience.fixed_point(F, u; method, h, tol, maxiters)
     method === :finite_differences || return fp
     J = _annual_jacobian(F, fp.u, h)
-    return (u = fp.u, multipliers = eigvals(J), jacobian = ResilienceCore.DiscreteJacobian(J, fp.u),
-            converged = fp.converged, iterations = fp.iterations)
+    return (
+        u = fp.u, multipliers = eigvals(J), jacobian = ResilienceCore.DiscreteJacobian(J, fp.u),
+        converged = fp.converged, iterations = fp.iterations,
+    )
 end
 
 # Finite-difference Jacobian of `F` at `u`: central, or forward where a central step would make
@@ -385,9 +405,12 @@ per year: `resilience` is `−log ρ`, with `ρ` the leading Floquet multiplier'
 """
 function ResilienceCore.linearise(prob::PBDMProblem; period::Integer = 365, check::Bool = true, kwargs...)
     fp = annual_fixed_point(prob; period, kwargs...)
-    check && !fp.converged && throw(ArgumentError(
-        "no annual cycle found: Newton's method did not converge in $(fp.iterations) steps; " *
-        "try `spinup` years of plain iteration first, or check that the model neither runs away nor dies out"))
+    check && !fp.converged && throw(
+        ArgumentError(
+            "no annual cycle found: Newton's method did not converge in $(fp.iterations) steps; " *
+                "try `spinup` years of plain iteration first, or check that the model neither runs away nor dies out"
+        )
+    )
     return fp.jacobian
 end
 
@@ -404,8 +427,11 @@ The Jacobian of the consumer–resource model at the interior equilibrium found 
 equilibrium (the consumer cannot persist).
 """
 function ResilienceCore.linearise(r::EquilibriumResult)
-    (isfinite(r.M1_star) && isfinite(r.M2_star) && all(isfinite, r.jacobian)) || throw(ArgumentError(
-        "no interior equilibrium: the consumer cannot persist (metabolic compensation point ≥ 1, or M₁* ≤ 0)"))
+    (isfinite(r.M1_star) && isfinite(r.M2_star) && all(isfinite, r.jacobian)) || throw(
+        ArgumentError(
+            "no interior equilibrium: the consumer cannot persist (metabolic compensation point ≥ 1, or M₁* ≤ 0)"
+        )
+    )
     return ResilienceCore.ContinuousJacobian(r.jacobian, [r.M1_star, r.M2_star])
 end
 
@@ -413,8 +439,10 @@ function _consumer_resource_rhs(u, p, t)
     M1, M2 = u[1], u[2]
     acquired = M2 > 0 ? 1 - exp(-p.a * M1 / (p.d2 * M2)) : one(M1)   # fraction of demand met
     R2 = respiration_rate(p.resp, p.T)
-    return [p.r * M1 * (1 - M1 / p.K) - p.d2 * M2 * acquired,
-            (p.eps * p.d2 * acquired - R2) * M2]
+    return [
+        p.r * M1 * (1 - M1 / p.K) - p.d2 * M2 * acquired,
+        (p.eps * p.d2 * acquired - R2) * M2,
+    ]
 end
 
 """
@@ -433,14 +461,20 @@ with `R₂(T)` the consumer's `Q10Respiration` at temperature `T`. The parameter
 `resilience_along(prob, (p, T) -> merge(p, (T = T,)), temperatures)` follows the equilibrium
 along temperature. `u0` defaults to the equilibrium from `find_equilibrium` when it exists.
 """
-function consumer_resource_problem(fr::FraserGilbertResponse, resp::Q10Respiration, T::Real;
-                                   intrinsic_rate::Real, carrying_capacity::Real, consumer_demand_rate::Real,
-                                   conversion_efficiency::Real = 1.0, u0 = nothing, tspan = (0.0, 100.0))
-    p = (a = Float64(fr.a), r = Float64(intrinsic_rate), K = Float64(carrying_capacity),
-         d2 = Float64(consumer_demand_rate), eps = Float64(conversion_efficiency), resp = resp, T = Float64(T))
+function consumer_resource_problem(
+        fr::FraserGilbertResponse, resp::Q10Respiration, T::Real;
+        intrinsic_rate::Real, carrying_capacity::Real, consumer_demand_rate::Real,
+        conversion_efficiency::Real = 1.0, u0 = nothing, tspan = (0.0, 100.0)
+    )
+    p = (
+        a = Float64(fr.a), r = Float64(intrinsic_rate), K = Float64(carrying_capacity),
+        d2 = Float64(consumer_demand_rate), eps = Float64(conversion_efficiency), resp = resp, T = Float64(T),
+    )
     if u0 === nothing
-        eq = find_equilibrium(fr, resp, T; intrinsic_rate, carrying_capacity, consumer_demand_rate,
-                              conversion_efficiency)
+        eq = find_equilibrium(
+            fr, resp, T; intrinsic_rate, carrying_capacity, consumer_demand_rate,
+            conversion_efficiency
+        )
         u0 = isfinite(eq.M1_star) ? [eq.M1_star, eq.M2_star] : [Float64(carrying_capacity), 1.0]
     end
     return SciMLBase.ODEProblem(_consumer_resource_rhs, Vector{Float64}(u0), tspan, p)

@@ -31,8 +31,10 @@ end
 end
 
 @testset "marginal_effects ranking" begin
-    s = LogLinearSurrogate(0.0,
-        Dict(:big => -2.0, :small => -0.1, :mid => -1.0))
+    s = LogLinearSurrogate(
+        0.0,
+        Dict(:big => -2.0, :small => -0.1, :mid => -1.0)
+    )
     me = marginal_effects(s)
     @test first(me).first == :big          # most negative β → smallest A
     @test last(me).first == :small         # least effect → largest A
@@ -68,8 +70,10 @@ end
 
 @testset "pareto_frontier — minimize value (cost vs damage)" begin
     pts = [(1, 10.0), (2, 8.0), (3, 9.0), (4, 5.0), (5, 6.0)]
-    frontier = pareto_frontier(pts;
-        cost = first, value = last, maximize_value = false)
+    frontier = pareto_frontier(
+        pts;
+        cost = first, value = last, maximize_value = false
+    )
     @test frontier == [(1, 10.0), (2, 8.0), (4, 5.0)]
 end
 
@@ -77,11 +81,13 @@ end
     # Subset of the published Colombia coefficients (Cure et al. 2020 Table 5).
     s = LogLinearSurrogate(
         11.0481,
-        Dict(:H    => -1.5835, :CU => -0.6228,
-             :Bb   => -0.3178, :Pc => -0.3751,
-             :Het  => -0.1388, :Stei => -0.1215,
-             :C    => -0.1381, :Ma => -0.0420,
-             :Cs   => -0.0257, :Pn => -0.0286),
+        Dict(
+            :H => -1.5835, :CU => -0.6228,
+            :Bb => -0.3178, :Pc => -0.3751,
+            :Het => -0.1388, :Stei => -0.1215,
+            :C => -0.1381, :Ma => -0.042,
+            :Cs => -0.0257, :Pn => -0.0286
+        ),
         Dict(Tuple(sort([:H, :Pc])) => 0.1864),
         "Colombia"
     )

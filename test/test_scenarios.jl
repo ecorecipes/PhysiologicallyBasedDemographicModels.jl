@@ -6,8 +6,10 @@ using PhysiologicallyBasedDemographicModels
     simulator = s -> (; yield = s.dose * 10.0, pest = 100.0 - s.dose * 5.0)
 
     @testset "Dict of scenarios" begin
-        scenarios = Dict("low" => (; dose = 1.0),
-                         "high" => (; dose = 5.0))
+        scenarios = Dict(
+            "low" => (; dose = 1.0),
+            "high" => (; dose = 5.0)
+        )
         results = run_scenarios(simulator, scenarios)
         @test results isa AbstractDict
         @test length(results) == 2
@@ -24,8 +26,10 @@ using PhysiologicallyBasedDemographicModels
 
     @testset "post hook adds derived metrics" begin
         scenarios = Dict("s1" => (; dose = 2.0))
-        results = run_scenarios(simulator, scenarios;
-            post = r -> merge(r, (; profit = r.yield - 5.0)))
+        results = run_scenarios(
+            simulator, scenarios;
+            post = r -> merge(r, (; profit = r.yield - 5.0))
+        )
         @test results["s1"].profit ≈ 15.0
         @test results["s1"].yield ≈ 20.0
     end
@@ -45,9 +49,13 @@ using PhysiologicallyBasedDemographicModels
     @testset "compare_metrics — extractor pairs" begin
         scenarios = Dict("s1" => (; dose = 4.0))
         results = run_scenarios(simulator, scenarios)
-        rows = compare_metrics(results,
-            [:yield => r -> r.yield,
-             :net   => r -> r.yield - 2 * r.pest])
+        rows = compare_metrics(
+            results,
+            [
+                :yield => r -> r.yield,
+                :net => r -> r.yield - 2 * r.pest,
+            ]
+        )
         @test length(rows) == 1
         @test rows[1].yield ≈ 40.0
         @test rows[1].net ≈ 40.0 - 2 * 80.0

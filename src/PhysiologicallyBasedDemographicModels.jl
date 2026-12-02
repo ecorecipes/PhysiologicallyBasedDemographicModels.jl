@@ -27,14 +27,14 @@ using DynamicalResilience: DynamicalResilience
 # functions live in StructuredPopulationCore, which does not export them: they are imported
 # here, extended for the PBDM population carriers and state variables, and exported below.
 import StructuredPopulationCore: AbstractStateVariable, AbstractInteractionRule,
-                                 AbstractScheduledEvent
+    AbstractScheduledEvent
 import StructuredPopulationCore: PopulationComponent, PopulationSystem, Observable
 import StructuredPopulationCore: PulseRelease, SingleDayRelease, SprayEvent
 import StructuredPopulationCore: TransferRule, ReproductionRule, MortalityRule, CustomRule
 import StructuredPopulationCore: get_state, set_state!, has_state, total_population,
-                                 component_total, component_totals, by_species, by_type,
-                                 by_patch, inject!,
-                                 remove_fraction!, apply_event!
+    component_total, component_totals, by_species, by_type,
+    by_patch, inject!,
+    remove_fraction!, apply_event!
 import StructuredPopulationCore: n_stages, allocate, supply_demand_index, as_component
 # The fixed-mesh upwind discretization is shared with ContinuousStatePopulationDynamics.jl.
 import StructuredPopulationCore: AbstractTransportDiscretization, FixedMeshUpwind
@@ -52,7 +52,7 @@ export biodemography, allocation_model
 export AbstractProjectionStructure
 export AbstractDensityDependence, DensityIndependent, DensityDependent
 export AbstractStochasticity, Deterministic, StochasticKernelResampled,
-       StochasticParameterResampled
+    StochasticParameterResampled
 export DirectIteration
 
 # Development rates

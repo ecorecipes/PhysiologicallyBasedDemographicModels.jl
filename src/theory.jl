@@ -81,8 +81,10 @@ biomass.
 
 See also: [`consumer_isocline`](@ref), [`food_web_assembly`](@ref)
 """
-function compensation_point(resp::Q10Respiration, T::Real, demand_rate::Real;
-                            conversion_efficiency::Real=1.0)
+function compensation_point(
+        resp::Q10Respiration, T::Real, demand_rate::Real;
+        conversion_efficiency::Real = 1.0
+    )
     demand_rate > 0 || throw(ArgumentError("demand_rate must be positive"))
     conversion_efficiency > 0 || throw(ArgumentError("conversion_efficiency must be positive"))
     return respiration_rate(resp, T) / (conversion_efficiency * demand_rate)
@@ -94,10 +96,14 @@ end
 
 Compute the MCP from a BDF composite's respiration component.
 """
-function compensation_point(bdf::BiodemographicFunctions, T::Real;
-                            demand_rate::Real, conversion_efficiency::Real=1.0)
-    return compensation_point(respiration_component(bdf), T, demand_rate;
-                              conversion_efficiency=conversion_efficiency)
+function compensation_point(
+        bdf::BiodemographicFunctions, T::Real;
+        demand_rate::Real, conversion_efficiency::Real = 1.0
+    )
+    return compensation_point(
+        respiration_component(bdf), T, demand_rate;
+        conversion_efficiency = conversion_efficiency
+    )
 end
 
 # ================================================================
@@ -149,7 +155,7 @@ Result of a zero-growth isocline computation in (M₁, M₂) phase space.
 - `slope::Union{T, Nothing}` — slope if the isocline is linear
   (consumer isocline with Fraser-Gilbert is always a line through the origin)
 """
-struct IsoclineResult{T<:Real}
+struct IsoclineResult{T <: Real}
     resource_biomass::Vector{T}
     consumer_biomass::Vector{T}
     isocline_type::Symbol
@@ -175,11 +181,15 @@ not on its biomass.
 Returns an `IsoclineResult` with `NaN` values if φ* ≥ 1 (population
 cannot persist at this temperature).
 """
-function consumer_isocline(fr::FraserGilbertResponse, resp::Q10Respiration, T::Real;
-                           demand_rate::Real, conversion_efficiency::Real=1.0,
-                           M1_range::AbstractVector)
-    φ_star = compensation_point(resp, T, demand_rate;
-                                conversion_efficiency=conversion_efficiency)
+function consumer_isocline(
+        fr::FraserGilbertResponse, resp::Q10Respiration, T::Real;
+        demand_rate::Real, conversion_efficiency::Real = 1.0,
+        M1_range::AbstractVector
+    )
+    φ_star = compensation_point(
+        resp, T, demand_rate;
+        conversion_efficiency = conversion_efficiency
+    )
     M1 = collect(Float64, M1_range)
     if φ_star >= 1.0
         return IsoclineResult(M1, fill(NaN, length(M1)), :consumer, nothing)
@@ -208,10 +218,12 @@ points below represent net resource growth.
 
 Solves implicitly via bisection for each M₁ in `M1_range`.
 """
-function resource_isocline(fr::FraserGilbertResponse;
-                           intrinsic_rate::Real, carrying_capacity::Real,
-                           consumer_demand_rate::Real,
-                           M1_range::AbstractVector)
+function resource_isocline(
+        fr::FraserGilbertResponse;
+        intrinsic_rate::Real, carrying_capacity::Real,
+        consumer_demand_rate::Real,
+        M1_range::AbstractVector
+    )
     M1_out = Float64[]
     M2_out = Float64[]
 
@@ -228,8 +240,8 @@ function resource_isocline(fr::FraserGilbertResponse;
         end
 
         # Bisection
-        lo = 1e-12
-        hi = max(1e8, 100.0 * carrying_capacity)
+        lo = 1.0e-12
+        hi = max(1.0e8, 100.0 * carrying_capacity)
         for _ in 1:200
             mid = (lo + hi) / 2
             D = consumer_demand_rate * mid
@@ -239,7 +251,7 @@ function resource_isocline(fr::FraserGilbertResponse;
             else
                 hi = mid
             end
-            (hi - lo) < 1e-10 * hi && break
+            (hi - lo) < 1.0e-10 * hi && break
         end
         push!(M1_out, Float64(M1))
         push!(M2_out, (lo + hi) / 2)
@@ -265,7 +277,7 @@ Result of a trophic equilibrium analysis.
   `:saddle`, `:center`, or `:degenerate`
 - `jacobian::Matrix{T}` — the 2×2 Jacobian at equilibrium
 """
-struct EquilibriumResult{T<:Real}
+struct EquilibriumResult{T <: Real}
     M1_star::T
     M2_star::T
     eigenvalues::Vector{Complex{T}}
@@ -289,7 +301,7 @@ Returns one of:
 - `:degenerate` — at least one zero eigenvalue
 """
 function classify_equilibrium(eigenvalues::AbstractVector{<:Complex})
-    tol = 1e-10
+    tol = 1.0e-10
     re = real.(eigenvalues)
     im_parts = imag.(eigenvalues)
 
@@ -331,17 +343,19 @@ Then computes the Jacobian analytically and classifies via eigenvalues
 Returns `EquilibriumResult` with `NaN` values if no interior equilibrium
 exists (MCP ≥ 1 or M₁* ≤ 0).
 """
-function find_equilibrium(fr::FraserGilbertResponse, resp::Q10Respiration, T::Real;
-                          intrinsic_rate::Real, carrying_capacity::Real,
-                          consumer_demand_rate::Real,
-                          conversion_efficiency::Real=1.0)
+function find_equilibrium(
+        fr::FraserGilbertResponse, resp::Q10Respiration, T::Real;
+        intrinsic_rate::Real, carrying_capacity::Real,
+        consumer_demand_rate::Real,
+        conversion_efficiency::Real = 1.0
+    )
     r = Float64(intrinsic_rate)
     K = Float64(carrying_capacity)
     d₂ = Float64(consumer_demand_rate)
     a = Float64(fr.a)
     ε = Float64(conversion_efficiency)
 
-    φ_star = compensation_point(resp, T, d₂; conversion_efficiency=ε)
+    φ_star = compensation_point(resp, T, d₂; conversion_efficiency = ε)
 
     if φ_star >= 1.0
         nan_J = fill(NaN, 2, 2)
@@ -396,7 +410,7 @@ Parameters for a species in a food-web assembly analysis.
 - `fr::AbstractFunctionalResponse` — functional response (for resource acquisition)
 - `conversion_efficiency::T` — assimilation efficiency
 """
-struct SpeciesProfile{T<:Real}
+struct SpeciesProfile{T <: Real}
     name::Symbol
     demand_rate::T
     resp::Q10Respiration{T}
@@ -404,10 +418,12 @@ struct SpeciesProfile{T<:Real}
     conversion_efficiency::T
 end
 
-function SpeciesProfile(name::Symbol; demand_rate::Real, resp::Q10Respiration,
-                        fr::AbstractFunctionalResponse, conversion_efficiency::Real=1.0)
+function SpeciesProfile(
+        name::Symbol; demand_rate::Real, resp::Q10Respiration,
+        fr::AbstractFunctionalResponse, conversion_efficiency::Real = 1.0
+    )
     T = Float64
-    SpeciesProfile{T}(name, T(demand_rate), resp, fr, T(conversion_efficiency))
+    return SpeciesProfile{T}(name, T(demand_rate), resp, fr, T(conversion_efficiency))
 end
 
 """
@@ -421,7 +437,7 @@ Result of a food-web assembly analysis (Schreiber & Gutierrez 1998).
 - `invasion_order::Vector{Int}` — indices into original species list
 - `can_persist::BitVector` — whether each species can persist (MCP < 1)
 """
-struct AssemblyResult{T<:Real}
+struct AssemblyResult{T <: Real}
     species::Vector{Symbol}
     mcps::Vector{T}
     invasion_order::Vector{Int}
@@ -450,9 +466,11 @@ Species with MCP ≥ 1 cannot persist at the given temperature.
 function food_web_assembly(profiles::Vector{<:SpeciesProfile}, T_celsius::Real)
     n = length(profiles)
     mcps = Float64[
-        compensation_point(sp.resp, T_celsius, sp.demand_rate;
-                           conversion_efficiency=sp.conversion_efficiency)
-        for sp in profiles
+        compensation_point(
+            sp.resp, T_celsius, sp.demand_rate;
+            conversion_efficiency = sp.conversion_efficiency
+        )
+            for sp in profiles
     ]
     order = sortperm(mcps)
     can_persist = mcps .< 1.0
@@ -464,5 +482,3 @@ function food_web_assembly(profiles::Vector{<:SpeciesProfile}, T_celsius::Real)
         can_persist[order]
     )
 end
-
-

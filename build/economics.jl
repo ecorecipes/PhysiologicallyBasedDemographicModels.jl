@@ -18,7 +18,7 @@ abstract type AbstractDamageFunction end
 
 A fixed per-hectare cost (e.g., land rent, equipment).
 """
-struct FixedCost{T<:Real} <: AbstractCostFunction
+struct FixedCost{T <: Real} <: AbstractCostFunction
     amount::T
     label::Symbol
 end
@@ -28,7 +28,7 @@ end
 
 A cost that scales with an input quantity (e.g., \$/kg pesticide applied).
 """
-struct VariableCost{T<:Real} <: AbstractCostFunction
+struct VariableCost{T <: Real} <: AbstractCostFunction
     rate::T
     label::Symbol
 end
@@ -38,7 +38,7 @@ end
 
 A bundle of input costs for a production system (seed, pesticide, fertilizer, labor).
 """
-struct InputCostBundle{T<:Real}
+struct InputCostBundle{T <: Real}
     costs::Vector{Pair{Symbol, T}}
 end
 
@@ -48,7 +48,7 @@ function InputCostBundle(; kwargs...)
     for (k, v) in kwargs
         push!(pairs, k => T(v))
     end
-    InputCostBundle{T}(pairs)
+    return InputCostBundle{T}(pairs)
 end
 
 """
@@ -65,8 +65,10 @@ end
 
 Compute total cost given cost functions and input quantities.
 """
-function total_cost(costs::Vector{<:AbstractCostFunction},
-                    quantities::Dict{Symbol, <:Real}=Dict{Symbol,Float64}())
+function total_cost(
+        costs::Vector{<:AbstractCostFunction},
+        quantities::Dict{Symbol, <:Real} = Dict{Symbol, Float64}()
+    )
     total = 0.0
     for c in costs
         if c isa FixedCost
@@ -86,7 +88,7 @@ end
 
 Revenue from crop sales at a given market price.
 """
-struct CropRevenue{T<:Real} <: AbstractRevenueFunction
+struct CropRevenue{T <: Real} <: AbstractRevenueFunction
     price_per_unit::T
     unit_label::Symbol
 end
@@ -107,7 +109,7 @@ end
 
 Yield loss proportional to pest density: `loss = loss_per_pest × pest_density`.
 """
-struct LinearDamageFunction{T<:Real} <: AbstractDamageFunction
+struct LinearDamageFunction{T <: Real} <: AbstractDamageFunction
     loss_per_pest::T
 end
 
@@ -116,7 +118,7 @@ end
 
 Yield loss as fraction: `damage_fraction = 1 - exp(-a × pest_density)`.
 """
-struct ExponentialDamageFunction{T<:Real} <: AbstractDamageFunction
+struct ExponentialDamageFunction{T <: Real} <: AbstractDamageFunction
     a::T
 end
 
@@ -169,7 +171,7 @@ end
 
 Convert annual profit to daily income.
 """
-function daily_income(annual_profit::Real; days::Int=365)
+function daily_income(annual_profit::Real; days::Int = 365)
     return annual_profit / days
 end
 
@@ -206,7 +208,7 @@ end
 
 Quadratic rainfall-yield model: `yield = a × mm² + b × mm + c`.
 """
-struct RainfallYieldModel{T<:Real}
+struct RainfallYieldModel{T <: Real}
     a::T
     b::T
     c::T
@@ -221,7 +223,7 @@ end
 
 Weather-driven yield model: `yield = intercept + β_dd × dd + β_rain × rain + β_int × dd × rain`.
 """
-struct WeatherYieldModel{T<:Real}
+struct WeatherYieldModel{T <: Real}
     β_dd::T
     β_rain::T
     β_interaction::T
@@ -230,5 +232,5 @@ end
 
 function predict_yield(m::WeatherYieldModel, degree_days::Real, rainfall_mm::Real)
     return m.intercept + m.β_dd * degree_days + m.β_rain * rainfall_mm +
-           m.β_interaction * degree_days * rainfall_mm
+        m.β_interaction * degree_days * rainfall_mm
 end

@@ -17,7 +17,7 @@ extended with PBDM-specific outputs (degree-day accumulation, supply/demand).
 - `stage_totals`: matrix (n_stages × n_days) of per-stage populations
 - `maturation`: per-day maturation output from the final stage
 """
-struct PBDMSolution{T<:Real} <: AbstractProjectionSolution
+struct PBDMSolution{T <: Real} <: AbstractProjectionSolution
     t::Vector{Int}
     u::Vector{Vector{T}}
     kernel_matrices::Nothing
@@ -32,20 +32,24 @@ end
 function Base.show(io::IO, sol::PBDMSolution)
     nt = length(sol.t)
     ns = size(sol.stage_totals, 1)
-    print(io, "PBDMSolution($nt days, $ns stages, retcode=$(sol.retcode))")
+    return print(io, "PBDMSolution($nt days, $ns stages, retcode=$(sol.retcode))")
 end
 
 # --- Main solve dispatch ---
 
-function CommonSolve.solve(prob::PBDMProblem, alg::DirectIteration=DirectIteration();
-                           kwargs...)
-    _solve(prob.structure, prob.density, prob.stochasticity, prob, alg; kwargs...)
+function CommonSolve.solve(
+        prob::PBDMProblem, alg::DirectIteration = DirectIteration();
+        kwargs...
+    )
+    return _solve(prob.structure, prob.density, prob.stochasticity, prob, alg; kwargs...)
 end
 
 # --- Single-species, density-independent, deterministic ---
 
-function _solve(::SingleSpeciesPBDM, ::DensityIndependent, ::Deterministic,
-                prob::PBDMProblem, ::DirectIteration; kwargs...)
+function _solve(
+        ::SingleSpeciesPBDM, ::DensityIndependent, ::Deterministic,
+        prob::PBDMProblem, ::DirectIteration; kwargs...
+    )
     pop = prob.populations
     weather = prob.weather
     t0, tf = prob.tspan
@@ -88,15 +92,19 @@ function _solve(::SingleSpeciesPBDM, ::DensityIndependent, ::Deterministic,
     end
 
     ts = collect(t0:tf)
-    return PBDMSolution(ts, u, nothing, nothing, :Success,
-                        lambdas, dd_accum, stage_tots, matur)
+    return PBDMSolution(
+        ts, u, nothing, nothing, :Success,
+        lambdas, dd_accum, stage_tots, matur
+    )
 end
 
 # --- Single-species, density-dependent, deterministic ---
 
-function _solve(::SingleSpeciesPBDM, ::DensityDependent, ::Deterministic,
-                prob::PBDMProblem, ::DirectIteration;
-                reproduction_fn=nothing, kwargs...)
+function _solve(
+        ::SingleSpeciesPBDM, ::DensityDependent, ::Deterministic,
+        prob::PBDMProblem, ::DirectIteration;
+        reproduction_fn = nothing, kwargs...
+    )
     pop = prob.populations
     weather = prob.weather
     t0, tf = prob.tspan
@@ -143,6 +151,8 @@ function _solve(::SingleSpeciesPBDM, ::DensityDependent, ::Deterministic,
     end
 
     ts = collect(t0:tf)
-    return PBDMSolution(ts, u, nothing, nothing, :Success,
-                        lambdas, dd_accum, stage_tots, matur)
+    return PBDMSolution(
+        ts, u, nothing, nothing, :Success,
+        lambdas, dd_accum, stage_tots, matur
+    )
 end

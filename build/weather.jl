@@ -24,7 +24,7 @@ A single day of weather data.
 - `radiation::T`: Solar radiation (MJ/m²/day)
 - `photoperiod::T`: Day length (hours)
 """
-struct DailyWeather{T<:Real}
+struct DailyWeather{T <: Real}
     T_mean::T
     T_min::T
     T_max::T
@@ -32,16 +32,20 @@ struct DailyWeather{T<:Real}
     photoperiod::T
 end
 
-function DailyWeather(T_mean::Real, T_min::Real, T_max::Real;
-                      radiation::Real=0.0, photoperiod::Real=12.0)
-    T = promote_type(typeof(T_mean), typeof(T_min), typeof(T_max),
-                     typeof(radiation), typeof(photoperiod))
-    DailyWeather(T(T_mean), T(T_min), T(T_max), T(radiation), T(photoperiod))
+function DailyWeather(
+        T_mean::Real, T_min::Real, T_max::Real;
+        radiation::Real = 0.0, photoperiod::Real = 12.0
+    )
+    T = promote_type(
+        typeof(T_mean), typeof(T_min), typeof(T_max),
+        typeof(radiation), typeof(photoperiod)
+    )
+    return DailyWeather(T(T_mean), T(T_min), T(T_max), T(radiation), T(photoperiod))
 end
 
 # Convenience: mean temp only
 function DailyWeather(T_mean::Real)
-    DailyWeather(T_mean, T_mean, T_mean)
+    return DailyWeather(T_mean, T_mean, T_mean)
 end
 
 """
@@ -53,19 +57,19 @@ Time series of daily weather data indexed by calendar day.
 - `days::Vector{DailyWeather{T}}`: Weather data for each day
 - `day_offset::Int`: Calendar day corresponding to index 1
 """
-struct WeatherSeries{T<:Real} <: AbstractWeather
+struct WeatherSeries{T <: Real} <: AbstractWeather
     days::Vector{DailyWeather{T}}
     day_offset::Int
 end
 
-function WeatherSeries(days::Vector{DailyWeather{T}}; day_offset::Int=1) where {T}
-    WeatherSeries{T}(days, day_offset)
+function WeatherSeries(days::Vector{DailyWeather{T}}; day_offset::Int = 1) where {T}
+    return WeatherSeries{T}(days, day_offset)
 end
 
 """Construct WeatherSeries from a vector of mean temperatures."""
-function WeatherSeries(temps::AbstractVector{<:Real}; day_offset::Int=1)
+function WeatherSeries(temps::AbstractVector{<:Real}; day_offset::Int = 1)
     days = [DailyWeather(t) for t in temps]
-    WeatherSeries(days; day_offset=day_offset)
+    return WeatherSeries(days; day_offset = day_offset)
 end
 
 """Get weather for calendar day `d`."""
@@ -85,25 +89,29 @@ Useful for testing.
 
 `T(d) = T_mean + amplitude * sin(2π(d - phase) / 365)`
 """
-struct SinusoidalWeather{T<:Real} <: AbstractWeather
+struct SinusoidalWeather{T <: Real} <: AbstractWeather
     T_mean::T
     amplitude::T
     phase::T       # day of year for peak temperature
     radiation::T   # constant daily radiation
 
-    function SinusoidalWeather(T_mean::T, amplitude::T, phase::T, radiation::T) where {T<:Real}
-        new{T}(T_mean, amplitude, phase, radiation)
+    function SinusoidalWeather(T_mean::T, amplitude::T, phase::T, radiation::T) where {T <: Real}
+        return new{T}(T_mean, amplitude, phase, radiation)
     end
 end
 
-function SinusoidalWeather(T_mean::Real, amplitude::Real;
-                           phase::Real=200.0, radiation::Real=20.0)
+function SinusoidalWeather(
+        T_mean::Real, amplitude::Real;
+        phase::Real = 200.0, radiation::Real = 20.0
+    )
     T = promote_type(typeof(T_mean), typeof(amplitude), typeof(phase), typeof(radiation))
-    SinusoidalWeather(T(T_mean), T(amplitude), T(phase), T(radiation))
+    return SinusoidalWeather(T(T_mean), T(amplitude), T(phase), T(radiation))
 end
 
 function get_weather(sw::SinusoidalWeather, d::Int)
     temp = sw.T_mean + sw.amplitude * sin(2π * (d - sw.phase) / 365)
-    return DailyWeather(temp, temp - 3, temp + 3;
-                        radiation=sw.radiation, photoperiod=12.0)
+    return DailyWeather(
+        temp, temp - 3, temp + 3;
+        radiation = sw.radiation, photoperiod = 12.0
+    )
 end

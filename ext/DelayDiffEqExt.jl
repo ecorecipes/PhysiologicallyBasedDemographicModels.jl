@@ -128,8 +128,8 @@ function _build_dde_rhs(prob::DelayPBDMProblem)
                 aggregate_rate = g_j > 0 ? g_j / sp.τ[j] : 0.0
 
                 # Lag in calendar days for this stage
-                lag_days = g_j > 0 ? sp.τ[j] / g_j : 1e6
-                lag_days = min(lag_days, 1e4)
+                lag_days = g_j > 0 ? sp.τ[j] / g_j : 1.0e6
+                lag_days = min(lag_days, 1.0e4)
 
                 # Maturation outflow — only for non-terminal stages
                 if j < sp.n_stages
@@ -156,14 +156,14 @@ function _build_dde_rhs(prob::DelayPBDMProblem)
                     end
                 else
                     # Delayed maturation from previous stage
-                    prev_si = stage_indices[i][j-1]
-                    prev_g = development_rate(sp.dev_rate[j-1], T_c)
-                    prev_lag = prev_g > 0 ? sp.τ[j-1] / prev_g : 1e6
-                    prev_lag = min(prev_lag, 1e4)
+                    prev_si = stage_indices[i][j - 1]
+                    prev_g = development_rate(sp.dev_rate[j - 1], T_c)
+                    prev_lag = prev_g > 0 ? sp.τ[j - 1] / prev_g : 1.0e6
+                    prev_lag = min(prev_lag, 1.0e4)
 
                     h_val = h(p, t - prev_lag)
                     W_prev_delayed = max(0.0, h_val[prev_si])
-                    prev_agg_rate = prev_g > 0 ? prev_g / sp.τ[j-1] : 0.0
+                    prev_agg_rate = prev_g > 0 ? prev_g / sp.τ[j - 1] : 0.0
                     inflow = prev_agg_rate * W_prev_delayed
                 end
 
@@ -171,6 +171,7 @@ function _build_dde_rhs(prob::DelayPBDMProblem)
                 du[si] = inflow - mat_out - sp.μ[j] * g_j * W - pred_rate * W - R_i * W
             end
         end
+        return
     end
 
     # Collect all distinct lags needed
@@ -179,8 +180,8 @@ function _build_dde_rhs(prob::DelayPBDMProblem)
         for sp in species
             for j in 1:sp.n_stages
                 g_j = development_rate(sp.dev_rate[j], T_c)
-                lag = g_j > 0 ? sp.τ[j] / g_j : 1e6
-                push!(lags, min(lag, 1e4))
+                lag = g_j > 0 ? sp.τ[j] / g_j : 1.0e6
+                push!(lags, min(lag, 1.0e4))
             end
         end
         return unique(sort(lags))
@@ -213,7 +214,8 @@ Solve a delay-differential-equation PBDM problem.
 `ContinuousPBDMSolution` with time series and species trajectories.
 """
 function PhysiologicallyBasedDemographicModels.solve_delay(
-        prob::DelayPBDMProblem; alg=nothing, kwargs...)
+        prob::DelayPBDMProblem; alg = nothing, kwargs...
+    )
 
     dde_rhs!, compute_lags = _build_dde_rhs(prob)
 
@@ -222,12 +224,14 @@ function PhysiologicallyBasedDemographicModels.solve_delay(
     lags = compute_lags(T_ref)
 
     # Filter out extremely large lags (non-developing stages)
-    lags = filter(l -> l < 1e4, lags)
+    lags = filter(l -> l < 1.0e4, lags)
 
     # Build DDE problem
     h_fn = prob.h0
-    dde_prob = DDEProblem(dde_rhs!, prob.u0, h_fn, prob.tspan, prob.p;
-                          constant_lags=lags)
+    dde_prob = DDEProblem(
+        dde_rhs!, prob.u0, h_fn, prob.tspan, prob.p;
+        constant_lags = lags
+    )
 
     if alg === nothing
         alg = MethodOfSteps(Tsit5())
@@ -257,7 +261,8 @@ function PhysiologicallyBasedDemographicModels.solve_delay(
     retcode = Symbol(string(sol.retcode))
 
     return ContinuousPBDMSolution{Float64, typeof(sol)}(
-        t_vec, u_mat, sp_names, sp_ranges, retcode, sol)
+        t_vec, u_mat, sp_names, sp_ranges, retcode, sol
+    )
 end
 
 end # module DelayDiffEqExt

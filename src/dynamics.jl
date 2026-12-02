@@ -23,8 +23,10 @@ Named tuple `(outflow, attrition)`:
 - `outflow`: quantity flowing out of the last substage (maturation)
 - `attrition`: total quantity lost to mortality and stress
 """
-function step_delay!(delay::DistributedDelay{T}, dd::Real, inflow::Real;
-                     μ::Real=zero(T), stress::Real=zero(T)) where {T}
+function step_delay!(
+        delay::DistributedDelay{T}, dd::Real, inflow::Real;
+        μ::Real = zero(T), stress::Real = zero(T)
+    ) where {T}
     dd >= 0 || throw(ArgumentError("dd must be non-negative"))
     inflow >= 0 || throw(ArgumentError("inflow must be non-negative"))
     μ >= 0 || throw(ArgumentError("μ must be non-negative"))
@@ -77,7 +79,7 @@ function step_delay!(delay::DistributedDelay{T}, dd::Real, inflow::Real;
         total_outflow += prev_flow
     end
 
-    return (outflow=total_outflow, attrition=total_attrition)
+    return (outflow = total_outflow, attrition = total_attrition)
 end
 
 """
@@ -96,9 +98,11 @@ Named tuple with fields:
 - `total_attrition`: total mortality across all stages
 - `stage_totals`: vector of total population per stage
 """
-function step_population!(pop::Population{T}, weather_day::DailyWeather;
-                          inflow::Real=zero(T),
-                          stage_stress=nothing) where {T}
+function step_population!(
+        pop::Population{T}, weather_day::DailyWeather;
+        inflow::Real = zero(T),
+        stage_stress = nothing
+    ) where {T}
     ns = n_stages(pop)
 
     total_attrition = zero(T)
@@ -119,8 +123,10 @@ function step_population!(pop::Population{T}, weather_day::DailyWeather;
         dd = degree_days(stage.dev_rate, weather_day.T_mean)
         stage_dds[j] = dd
 
-        result = step_delay!(stage.delay, dd, stage_inflow;
-                             μ=stage.μ, stress=stress_vec[j])
+        result = step_delay!(
+            stage.delay, dd, stage_inflow;
+            μ = stage.μ, stress = stress_vec[j]
+        )
 
         total_attrition += result.attrition
         stage_inflow = result.outflow  # Maturation feeds into next stage
@@ -129,10 +135,12 @@ function step_population!(pop::Population{T}, weather_day::DailyWeather;
 
     maturation = stage_inflow  # Outflow from last stage
 
-    return (degree_days=stage_dds[1], stage_degree_days=stage_dds,
-            maturation=maturation,
-            total_attrition=total_attrition, stage_totals=stage_totals,
-            stage_stress=stress_vec)
+    return (
+        degree_days = stage_dds[1], stage_degree_days = stage_dds,
+        maturation = maturation,
+        total_attrition = total_attrition, stage_totals = stage_totals,
+        stage_stress = stress_vec,
+    )
 end
 
 """
@@ -142,11 +150,13 @@ Advance a population using an explicit approach layer. Legacy stepping uses the
 plain distributed-delay update; BDF/MP/hybrid approaches can inject stress or
 resource-allocation effects before the stage update.
 """
-function step_system!(pop::Population{T}, weather_day::DailyWeather,
-                      ::Nothing=nothing; inflow::Real=zero(T),
-                      stage_stress=nothing, kwargs...) where {T}
-    result = step_population!(pop, weather_day; inflow=inflow, stage_stress=stage_stress)
-    return (; result..., approach_family=:legacy)
+function step_system!(
+        pop::Population{T}, weather_day::DailyWeather,
+        ::Nothing = nothing; inflow::Real = zero(T),
+        stage_stress = nothing, kwargs...
+    ) where {T}
+    result = step_population!(pop, weather_day; inflow = inflow, stage_stress = stage_stress)
+    return (; result..., approach_family = :legacy)
 end
 
 function _merge_stage_stress(pop::Population{T}, stage_stress, computed_stress) where {T}
@@ -161,11 +171,11 @@ function _merge_stage_stress(pop::Population{T}, stage_stress, computed_stress) 
 end
 
 function _population_demands(pop::Population{T}) where {T}
-    T[delay_total(stage.delay) for stage in pop.stages]
+    return T[delay_total(stage.delay) for stage in pop.stages]
 end
 
 function _population_labels(pop::Population)
-    [stage.name for stage in pop.stages]
+    return [stage.name for stage in pop.stages]
 end
 
 function _allocation_stress(pool::MetabolicPool{T}) where {T}
@@ -178,33 +188,43 @@ function _allocation_stress(pool::MetabolicPool{T}) where {T}
     return alloc, stress
 end
 
-function _bdf_budget(pop::Population{T}, weather_day::DailyWeather,
-                     model::BiodemographicFunctions) where {T}
+function _bdf_budget(
+        pop::Population{T}, weather_day::DailyWeather,
+        model::BiodemographicFunctions
+    ) where {T}
     stage_demands = _population_demands(pop)
     total_demand = sum(stage_demands)
     gross_supply = acquire(model.acquisition, weather_day.radiation, total_demand)
     resp = respiration_rate(model.respiration, weather_day.T_mean) * total_demand
     net_supply = max(zero(T), T(gross_supply - resp))
-    return (gross_supply=T(gross_supply), respiration=T(resp),
-            net_supply=net_supply, demand=total_demand)
+    return (
+        gross_supply = T(gross_supply), respiration = T(resp),
+        net_supply = net_supply, demand = total_demand,
+    )
 end
 
-function step_system!(pop::Population{T}, weather_day::DailyWeather,
-                      model::BiodemographicFunctions;
-                      inflow::Real=zero(T), stage_stress=nothing, kwargs...) where {T}
+function step_system!(
+        pop::Population{T}, weather_day::DailyWeather,
+        model::BiodemographicFunctions;
+        inflow::Real = zero(T), stage_stress = nothing, kwargs...
+    ) where {T}
     budget = _bdf_budget(pop, weather_day, model)
     deficit = budget.demand > 0 ? max(zero(T), one(T) - budget.net_supply / budget.demand) : zero(T)
     ratio = budget.demand > 0 ? min(one(T), budget.net_supply / budget.demand) : one(T)
     combined_stress = _merge_stage_stress(pop, stage_stress, fill(deficit, n_stages(pop)))
-    result = step_population!(pop, weather_day; inflow=inflow, stage_stress=combined_stress)
-    return (; result..., gross_supply=budget.gross_supply, respiration=budget.respiration,
-            net_supply=budget.net_supply, demand=budget.demand,
-            supply_demand=ratio, supply_demand_ratio=ratio,
-            approach_family=:bdf, approach_label=model.label)
+    result = step_population!(pop, weather_day; inflow = inflow, stage_stress = combined_stress)
+    return (;
+        result..., gross_supply = budget.gross_supply, respiration = budget.respiration,
+        net_supply = budget.net_supply, demand = budget.demand,
+        supply_demand = ratio, supply_demand_ratio = ratio,
+        approach_family = :bdf, approach_label = model.label,
+    )
 end
 
-function _instantiate_pool(template::MetabolicPool{T}, pop::Population{T};
-                           supply::Real=template.supply) where {T}
+function _instantiate_pool(
+        template::MetabolicPool{T}, pop::Population{T};
+        supply::Real = template.supply
+    ) where {T}
     stage_totals = _population_demands(pop)
     if length(template.demands) == length(stage_totals)
         demands = T.(template.demands) .* stage_totals
@@ -216,44 +236,56 @@ function _instantiate_pool(template::MetabolicPool{T}, pop::Population{T};
     return MetabolicPool(T(supply), demands, labels)
 end
 
-function step_system!(pop::Population{T}, weather_day::DailyWeather,
-                      pool::MetabolicPool{T};
-                      inflow::Real=zero(T), stage_stress=nothing, kwargs...) where {T}
+function step_system!(
+        pop::Population{T}, weather_day::DailyWeather,
+        pool::MetabolicPool{T};
+        inflow::Real = zero(T), stage_stress = nothing, kwargs...
+    ) where {T}
     realized_pool = _instantiate_pool(pool, pop)
     alloc, stress = _allocation_stress(realized_pool)
     ratio = supply_demand_index(realized_pool)
     combined_stress = _merge_stage_stress(pop, stage_stress, stress)
-    result = step_population!(pop, weather_day; inflow=inflow, stage_stress=combined_stress)
-    return (; result..., allocations=alloc, demand=sum(realized_pool.demands),
-            supply=realized_pool.supply,
-            supply_demand=ratio, supply_demand_ratio=ratio,
-            approach_family=:mp)
+    result = step_population!(pop, weather_day; inflow = inflow, stage_stress = combined_stress)
+    return (;
+        result..., allocations = alloc, demand = sum(realized_pool.demands),
+        supply = realized_pool.supply,
+        supply_demand = ratio, supply_demand_ratio = ratio,
+        approach_family = :mp,
+    )
 end
 
-function step_system!(pop::Population{T}, weather_day::DailyWeather,
-                      model::CoupledPBDMModel;
-                      inflow::Real=zero(T), stage_stress=nothing, kwargs...) where {T}
+function step_system!(
+        pop::Population{T}, weather_day::DailyWeather,
+        model::CoupledPBDMModel;
+        inflow::Real = zero(T), stage_stress = nothing, kwargs...
+    ) where {T}
     budget = _bdf_budget(pop, weather_day, biodemography(model))
-    realized_pool = _instantiate_pool(allocation_model(model), pop; supply=budget.net_supply)
+    realized_pool = _instantiate_pool(allocation_model(model), pop; supply = budget.net_supply)
     alloc, stress = _allocation_stress(realized_pool)
     ratio = supply_demand_index(realized_pool)
     combined_stress = _merge_stage_stress(pop, stage_stress, stress)
-    result = step_population!(pop, weather_day; inflow=inflow, stage_stress=combined_stress)
-    return (; result..., gross_supply=budget.gross_supply, respiration=budget.respiration,
-            net_supply=budget.net_supply, demand=sum(realized_pool.demands),
-            allocations=alloc,
-            supply_demand=ratio, supply_demand_ratio=ratio,
-            approach_family=:hybrid, approach_label=model.label)
+    result = step_population!(pop, weather_day; inflow = inflow, stage_stress = combined_stress)
+    return (;
+        result..., gross_supply = budget.gross_supply, respiration = budget.respiration,
+        net_supply = budget.net_supply, demand = sum(realized_pool.demands),
+        allocations = alloc,
+        supply_demand = ratio, supply_demand_ratio = ratio,
+        approach_family = :hybrid, approach_label = model.label,
+    )
 end
 
-function step_system!(pop::Population{T}, weather_day::DailyWeather,
-                      ::AbstractBiodemographicApproach;
-                      inflow::Real=zero(T), kwargs...) where {T}
+function step_system!(
+        pop::Population{T}, weather_day::DailyWeather,
+        ::AbstractBiodemographicApproach;
+        inflow::Real = zero(T), kwargs...
+    ) where {T}
     throw(ArgumentError("No step_system! implementation exists for this biodemographic approach type. Define a specialized method for $(typeof(pop)) and the concrete approach subtype."))
 end
 
-function step_system!(pop::Population{T}, weather_day::DailyWeather,
-                      ::AbstractAllocationApproach;
-                      inflow::Real=zero(T), kwargs...) where {T}
+function step_system!(
+        pop::Population{T}, weather_day::DailyWeather,
+        ::AbstractAllocationApproach;
+        inflow::Real = zero(T), kwargs...
+    ) where {T}
     throw(ArgumentError("No step_system! implementation exists for this allocation approach type. Define a specialized method for $(typeof(pop)) and the concrete approach subtype."))
 end

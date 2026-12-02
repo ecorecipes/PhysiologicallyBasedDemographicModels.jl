@@ -63,14 +63,14 @@ A single mutable scalar value.
 `update` signature: `(current_value, system, weather_day, day, p) -> new_value`.
 If `nothing`, the variable is only modified manually by rules/events.
 """
-struct ScalarState{T<:Real, F} <: AbstractStateVariable
+struct ScalarState{T <: Real, F} <: AbstractStateVariable
     name::Symbol
     value::Ref{T}
     update_fn::F
 end
 
-function ScalarState(name::Symbol, init::T; update=nothing) where {T<:Real}
-    ScalarState{T, typeof(update)}(name, Ref(init), update)
+function ScalarState(name::Symbol, init::T; update = nothing) where {T <: Real}
+    return ScalarState{T, typeof(update)}(name, Ref(init), update)
 end
 
 """
@@ -80,14 +80,14 @@ A mutable vector of values (e.g., per-stage carbon pools, per-patch water).
 
 `update` signature: `(vec, system, weather_day, day, p) -> nothing` (mutate in-place).
 """
-struct ArrayState{T<:Real, F} <: AbstractStateVariable
+struct ArrayState{T <: Real, F} <: AbstractStateVariable
     name::Symbol
     value::Vector{T}
     update_fn::F
 end
 
-function ArrayState(name::Symbol, init::Vector{T}; update=nothing) where {T<:Real}
-    ArrayState{T, typeof(update)}(name, copy(init), update)
+function ArrayState(name::Symbol, init::Vector{T}; update = nothing) where {T <: Real}
+    return ArrayState{T, typeof(update)}(name, copy(init), update)
 end
 
 """
@@ -103,8 +103,8 @@ struct DictState{K, V, F} <: AbstractStateVariable
     update_fn::F
 end
 
-function DictState(name::Symbol, init::Dict{K,V}; update=nothing) where {K, V}
-    DictState{K, V, typeof(update)}(name, copy(init), update)
+function DictState(name::Symbol, init::Dict{K, V}; update = nothing) where {K, V}
+    return DictState{K, V, typeof(update)}(name, copy(init), update)
 end
 
 """Get the current value of a state variable."""
@@ -125,17 +125,17 @@ Call the state variable's automatic update function (no-op if `update_fn` is not
 """
 function update_state!(sv::ScalarState, sys, w, day::Int, p)
     sv.update_fn === nothing && return
-    sv.value[] = sv.update_fn(sv.value[], sys, w, day, p)
+    return sv.value[] = sv.update_fn(sv.value[], sys, w, day, p)
 end
 
 function update_state!(sv::ArrayState, sys, w, day::Int, p)
     sv.update_fn === nothing && return
-    sv.update_fn(sv.value, sys, w, day, p)
+    return sv.update_fn(sv.value, sys, w, day, p)
 end
 
 function update_state!(sv::DictState, sys, w, day::Int, p)
     sv.update_fn === nothing && return
-    sv.update_fn(sv.value, sys, w, day, p)
+    return sv.update_fn(sv.value, sys, w, day, p)
 end
 
 """Snapshot the current value for history recording."""
@@ -150,13 +150,13 @@ snapshot(x) = deepcopy(x)
 
 
 function Base.show(io::IO, sv::ScalarState)
-    print(io, "ScalarState(:$(sv.name), $(sv.value[]))")
+    return print(io, "ScalarState(:$(sv.name), $(sv.value[]))")
 end
 function Base.show(io::IO, sv::ArrayState)
-    print(io, "ArrayState(:$(sv.name), $(length(sv.value))-element)")
+    return print(io, "ArrayState(:$(sv.name), $(length(sv.value))-element)")
 end
 function Base.show(io::IO, sv::DictState)
-    print(io, "DictState(:$(sv.name), $(length(sv.value)) entries)")
+    return print(io, "DictState(:$(sv.name), $(length(sv.value)) entries)")
 end
 
 # ============================================================================
@@ -179,16 +179,16 @@ phytoplankton density, or any quantity that doesn't need substage tracking.
 - `growth_fn`: `(N, weather_day, day, p) -> N_new`; `nothing` = rule-managed only
 - `K::T`: carrying capacity (`Inf` = unlimited)
 """
-struct BulkPopulation{T<:Real, F}
+struct BulkPopulation{T <: Real, F}
     name::Symbol
     value::Ref{T}
     growth_fn::F
     K::T
 end
 
-function BulkPopulation(name::Symbol, init::Real; growth_fn=nothing, K::Real=Inf)
+function BulkPopulation(name::Symbol, init::Real; growth_fn = nothing, K::Real = Inf)
     T = Float64
-    BulkPopulation{T, typeof(growth_fn)}(name, Ref(T(init)), growth_fn, T(K))
+    return BulkPopulation{T, typeof(growth_fn)}(name, Ref(T(init)), growth_fn, T(K))
 end
 
 total_population(bp::BulkPopulation) = max(bp.value[], 0.0)
@@ -203,24 +203,24 @@ n_stages(::BulkPopulation) = 1
 
 """Set the absolute value of a BulkPopulation."""
 function set_value!(bp::BulkPopulation, val::Real)
-    bp.value[] = clamp(val, 0.0, bp.K)
+    return bp.value[] = clamp(val, 0.0, bp.K)
 end
 
 function inject!(bp::BulkPopulation, amount::Real)
-    bp.value[] = min(bp.value[] + amount, bp.K)
+    return bp.value[] = min(bp.value[] + amount, bp.K)
 end
 
 function inject!(bp::BulkPopulation, ::Int, amount::Real)
-    inject!(bp, amount)
+    return inject!(bp, amount)
 end
 
 function remove_fraction!(bp::BulkPopulation, frac::Real)
     0 <= frac <= 1 || throw(ArgumentError("fraction must be in [0, 1]"))
-    bp.value[] *= (1.0 - frac)
+    return bp.value[] *= (1.0 - frac)
 end
 
 function remove_fraction!(bp::BulkPopulation, ::Int, frac::Real)
-    remove_fraction!(bp, frac)
+    return remove_fraction!(bp, frac)
 end
 
 """
@@ -231,11 +231,11 @@ No-op if `growth_fn` is `nothing`.
 """
 function step_bulk!(bp::BulkPopulation, w, day::Int, p)
     bp.growth_fn === nothing && return
-    bp.value[] = clamp(bp.growth_fn(bp.value[], w, day, p), 0.0, bp.K)
+    return bp.value[] = clamp(bp.growth_fn(bp.value[], w, day, p), 0.0, bp.K)
 end
 
 function Base.show(io::IO, bp::BulkPopulation)
-    print(io, "BulkPopulation(:$(bp.name), $(bp.value[]))")
+    return print(io, "BulkPopulation(:$(bp.name), $(bp.value[]))")
 end
 
 # ============================================================================
@@ -257,20 +257,26 @@ Wrap a stage-structured [`Population`](@ref) or a scalar [`BulkPopulation`](@ref
 named component of a `PopulationSystem`, with grouping labels. The population is held by
 reference: the solver steps it in place.
 """
-function PopulationComponent(pop::Population{T};
-                             species::Symbol=pop.name,
-                             type::Symbol=:default,
-                             patch::Symbol=:default) where {T}
-    PopulationComponent{T, Nothing, typeof(pop)}(
-        nothing, pop, Symbol[s.name for s in pop.stages], species, type, patch)
+function PopulationComponent(
+        pop::Population{T};
+        species::Symbol = pop.name,
+        type::Symbol = :default,
+        patch::Symbol = :default
+    ) where {T}
+    return PopulationComponent{T, Nothing, typeof(pop)}(
+        nothing, pop, Symbol[s.name for s in pop.stages], species, type, patch
+    )
 end
 
-function PopulationComponent(pop::BulkPopulation{T};
-                             species::Symbol=pop.name,
-                             type::Symbol=:default,
-                             patch::Symbol=:default) where {T}
-    PopulationComponent{T, Nothing, typeof(pop)}(
-        nothing, pop, Symbol[pop.name], species, type, patch)
+function PopulationComponent(
+        pop::BulkPopulation{T};
+        species::Symbol = pop.name,
+        type::Symbol = :default,
+        patch::Symbol = :default
+    ) where {T}
+    return PopulationComponent{T, Nothing, typeof(pop)}(
+        nothing, pop, Symbol[pop.name], species, type, patch
+    )
 end
 
 as_component(pop::Population) = PopulationComponent(pop)
@@ -337,10 +343,12 @@ struct ConditionalRelease{F} <: AbstractScheduledEvent
     end_day::Int
 end
 
-function ConditionalRelease(target::Symbol, amount_fn, interval::Int;
-                            stage_idx::Int=1, start_day::Int=1,
-                            end_day::Int=typemax(Int))
-    ConditionalRelease(target, stage_idx, amount_fn, interval, start_day, end_day)
+function ConditionalRelease(
+        target::Symbol, amount_fn, interval::Int;
+        stage_idx::Int = 1, start_day::Int = 1,
+        end_day::Int = typemax(Int)
+    )
+    return ConditionalRelease(target, stage_idx, amount_fn, interval, start_day, end_day)
 end
 
 function apply_event!(ev::ConditionalRelease, sys::PopulationSystem, w, day::Int, p)
@@ -417,13 +425,13 @@ function apply_rule!(rule::TransferRule, sys::PopulationSystem, w, day::Int, p)
     amount = delay_total(source_pop.stages[rule.source_stage].delay) * frac
     remove_fraction!(sys, rule.source, rule.source_stage, frac)
     inject!(sys, rule.target, rule.target_stage, amount)
-    return (transferred=amount,)
+    return (transferred = amount,)
 end
 
 function apply_rule!(rule::ReproductionRule, sys::PopulationSystem, w, day::Int, p)
     offspring = max(0.0, rule.reproduction_fn(sys, w, day, p))
     inject!(sys, rule.target, rule.stage, offspring)
-    return (offspring=offspring,)
+    return (offspring = offspring,)
 end
 
 function apply_rule!(rule::MortalityRule, sys::PopulationSystem, w, day::Int, p)
@@ -433,7 +441,7 @@ function apply_rule!(rule::MortalityRule, sys::PopulationSystem, w, day::Int, p)
     else
         remove_fraction!(sys, rule.target, rule.stage, frac)
     end
-    return (mortality=frac,)
+    return (mortality = frac,)
 end
 
 
@@ -444,7 +452,7 @@ Holling-style predation/parasitism: predator adults attack prey,
 removing prey and optionally injecting converted biomass back into
 the predator.
 """
-struct PredationRule{FR<:AbstractFunctionalResponse} <: AbstractInteractionRule
+struct PredationRule{FR <: AbstractFunctionalResponse} <: AbstractInteractionRule
     predator::Symbol
     predator_stage::Int
     prey::Symbol
@@ -453,11 +461,13 @@ struct PredationRule{FR<:AbstractFunctionalResponse} <: AbstractInteractionRule
     conversion::Float64
 end
 
-function PredationRule(predator::Symbol, prey::Symbol, response::AbstractFunctionalResponse;
-                       conversion::Float64=0.0,
-                       predator_stage::Int=-1,  # -1 means last (adult)
-                       prey_stage::Int=0)       # 0 means all stages
-    PredationRule(predator, predator_stage, prey, prey_stage, response, conversion)
+function PredationRule(
+        predator::Symbol, prey::Symbol, response::AbstractFunctionalResponse;
+        conversion::Float64 = 0.0,
+        predator_stage::Int = -1,  # -1 means last (adult)
+        prey_stage::Int = 0
+    )       # 0 means all stages
+    return PredationRule(predator, predator_stage, prey, prey_stage, response, conversion)
 end
 
 function apply_rule!(rule::PredationRule, sys::PopulationSystem, w, day::Int, p)
@@ -473,18 +483,18 @@ function apply_rule!(rule::PredationRule, sys::PopulationSystem, w, day::Int, p)
         n_prey = delay_total(prey_pop.stages[rule.prey_stage].delay)
     end
 
-    n_predators <= 0 && return (consumed=0.0,)
-    n_prey <= 0 && return (consumed=0.0,)
+    n_predators <= 0 && return (consumed = 0.0,)
+    n_prey <= 0 && return (consumed = 0.0,)
 
     per_capita = functional_response(rule.response, n_prey)
     consumed = min(per_capita * n_predators, n_prey * 0.9)
 
     # Remove consumed prey
     if rule.prey_stage == 0
-        frac = consumed / max(n_prey, 1e-10)
+        frac = consumed / max(n_prey, 1.0e-10)
         remove_fraction!(sys, rule.prey, clamp(frac, 0.0, 1.0))
     else
-        frac = consumed / max(n_prey, 1e-10)
+        frac = consumed / max(n_prey, 1.0e-10)
         remove_fraction!(sys, rule.prey, rule.prey_stage, clamp(frac, 0.0, 1.0))
     end
 
@@ -493,7 +503,7 @@ function apply_rule!(rule::PredationRule, sys::PopulationSystem, w, day::Int, p)
         inject!(sys, rule.predator, 1, consumed * rule.conversion)
     end
 
-    return (consumed=consumed,)
+    return (consumed = consumed,)
 end
 
 """
@@ -511,7 +521,7 @@ end
 function apply_rule!(rule::CompetitionRule, sys::PopulationSystem, w, day::Int, p)
     resource = rule.resource_fn(sys, w, day, p)
     stresses = rule.allocation_fn(sys, rule.competitors, resource, w, day, p)
-    return (resource=resource, stresses=stresses)
+    return (resource = resource, stresses = stresses)
 end
 
 function apply_rule!(rule::CustomRule, sys::PopulationSystem, w, day::Int, p)
@@ -609,7 +619,7 @@ Result of solving a coupled (multi-population) PBDMProblem.
 - `rule_log`: Dict of rule_name => Vector{NamedTuple} per-day outputs
 - `retcode`: :Success or :Failure
 """
-struct CoupledPBDMSolution{T<:Real}
+struct CoupledPBDMSolution{T <: Real}
     t::Vector{Int}
     component_names::Vector{Symbol}
     component_totals::Dict{Symbol, Vector{T}}
@@ -627,7 +637,7 @@ function Base.show(io::IO, sol::CoupledPBDMSolution)
     ns = length(sol.state_history)
     no = length(sol.observables)
     state_str = ns > 0 ? ", $ns state vars" : ""
-    print(io, "CoupledPBDMSolution($nt days, $nc components$state_str, $no observables, retcode=$(sol.retcode))")
+    return print(io, "CoupledPBDMSolution($nt days, $nc components$state_str, $no observables, retcode=$(sol.retcode))")
 end
 
 """Get daily total trajectory for a component."""
@@ -657,8 +667,8 @@ struct GenomeState{F} <: AbstractStateVariable
     update_fn::F
 end
 
-function GenomeState(name::Symbol, locus::DialleleicLocus; update=nothing)
-    GenomeState{typeof(update)}(name, locus, update)
+function GenomeState(name::Symbol, locus::DialleleicLocus; update = nothing)
+    return GenomeState{typeof(update)}(name, locus, update)
 end
 
 get_state(gs::GenomeState) = gs.locus.R
@@ -671,7 +681,7 @@ function update_state!(gs::GenomeState, sys, w, day, p)
         gs.update_fn(gs.locus, sys, w, day, p)
         gs.locus.R = clamp(gs.locus.R, 0.0, 1.0)
     end
-    nothing
+    return nothing
 end
 
 """Return (fRR, fRS, fSS) genotype frequencies from Hardy-Weinberg."""
@@ -698,20 +708,31 @@ struct SelectionRule{F} <: AbstractInteractionRule
     fitness_fn::F
 end
 
-function SelectionRule(genome_state::Symbol, fitness_fn;
-        name::Symbol = Symbol("selection_", genome_state))
+function SelectionRule(
+        genome_state::Symbol, fitness_fn;
+        name::Symbol = Symbol("selection_", genome_state)
+    )
     return SelectionRule(name, genome_state, fitness_fn)
 end
 
 function apply_rule!(rule::SelectionRule, sys::PopulationSystem, w, day::Int, p)
-    has_state(sys, rule.genome_state) || throw(ArgumentError(
-        "SelectionRule: no GenomeState named :$(rule.genome_state) in system"))
+    has_state(sys, rule.genome_state) || throw(
+        ArgumentError(
+            "SelectionRule: no GenomeState named :$(rule.genome_state) in system"
+        )
+    )
     gs = sys.state[rule.genome_state]
-    gs isa GenomeState || throw(ArgumentError(
-        "SelectionRule: state :$(rule.genome_state) is not a GenomeState"))
+    gs isa GenomeState || throw(
+        ArgumentError(
+            "SelectionRule: state :$(rule.genome_state) is not a GenomeState"
+        )
+    )
     fitness = rule.fitness_fn(sys, w, day, p)
-    fitness isa GenotypeFitness || throw(ArgumentError(
-        "SelectionRule fitness_fn must return a GenotypeFitness, got $(typeof(fitness))"))
+    fitness isa GenotypeFitness || throw(
+        ArgumentError(
+            "SelectionRule fitness_fn must return a GenotypeFitness, got $(typeof(fitness))"
+        )
+    )
 
     R_before = gs.locus.R
     freq = genotype_frequencies(gs.locus)
@@ -742,22 +763,26 @@ struct DiapauseState{F1, F2, F3} <: AbstractStateVariable
     cold_survival_fn::F3
 end
 
-function DiapauseState(name::Symbol, pool::Real=0.0;
-                       cold_dd::Real=0.0,
-                       induction_fn=(dl, T) -> 0.0,
-                       emergence_fn=(dd) -> 0.0,
-                       cold_survival_fn=(cdd) -> 1.0)
-    DiapauseState(name, Ref(Float64(pool)), Ref(Float64(cold_dd)),
-                  induction_fn, emergence_fn, cold_survival_fn)
+function DiapauseState(
+        name::Symbol, pool::Real = 0.0;
+        cold_dd::Real = 0.0,
+        induction_fn = (dl, T) -> 0.0,
+        emergence_fn = (dd) -> 0.0,
+        cold_survival_fn = (cdd) -> 1.0
+    )
+    return DiapauseState(
+        name, Ref(Float64(pool)), Ref(Float64(cold_dd)),
+        induction_fn, emergence_fn, cold_survival_fn
+    )
 end
 
 get_state(ds::DiapauseState) = ds.pool[]
 set_state!(ds::DiapauseState, v) = (ds.pool[] = v)
 has_auto_update(::DiapauseState) = false
-snapshot(ds::DiapauseState) = (pool=ds.pool[], cold_dd=ds.cold_dd[])
+snapshot(ds::DiapauseState) = (pool = ds.pool[], cold_dd = ds.cold_dd[])
 
 function update_state!(::DiapauseState, sys, w, day, p)
-    nothing  # Managed by DiapauseRule
+    return nothing  # Managed by DiapauseRule
 end
 
 """
@@ -776,8 +801,8 @@ struct DiapauseRule <: AbstractInteractionRule
     T_cold_base::Float64
 end
 
-function DiapauseRule(source::Symbol, diapause_state::Symbol; T_cold_base::Float64=10.0)
-    DiapauseRule(source, diapause_state, T_cold_base)
+function DiapauseRule(source::Symbol, diapause_state::Symbol; T_cold_base::Float64 = 10.0)
+    return DiapauseRule(source, diapause_state, T_cold_base)
 end
 
 function apply_rule!(rule::DiapauseRule, sys::PopulationSystem, w, day::Int, p)
@@ -813,8 +838,10 @@ function apply_rule!(rule::DiapauseRule, sys::PopulationSystem, w, day::Int, p)
     ds.pool[] -= emerged
     inject!(sys, rule.source, emerged)
 
-    return (pool=ds.pool[], cold_dd=ds.cold_dd[], induction=induction_frac,
-            entering=entering, emerged=emerged, survival=lx)
+    return (
+        pool = ds.pool[], cold_dd = ds.cold_dd[], induction = induction_frac,
+        entering = entering, emerged = emerged, survival = lx,
+    )
 end
 
 # ============================================================================
@@ -843,25 +870,29 @@ struct PhenologyState{F} <: AbstractStateVariable
     dd_fn::F
 end
 
-function PhenologyState(name::Symbol, milestones::Vector;
-                        base_temp::Float64=10.0, init_dd::Float64=0.0,
-                        dd_fn=nothing)
+function PhenologyState(
+        name::Symbol, milestones::Vector;
+        base_temp::Float64 = 10.0, init_dd::Float64 = 0.0,
+        dd_fn = nothing
+    )
     ms = [(Symbol(n), Float64(t)) for (n, t) in milestones]
-    sort!(ms, by=last)
+    sort!(ms, by = last)
     initial_phase = :pre
     for (mname, mdd) in ms
         if init_dd >= mdd
             initial_phase = mname
         end
     end
-    PhenologyState{typeof(dd_fn)}(name, Ref(init_dd), ms, Ref(initial_phase),
-                                  base_temp, dd_fn)
+    return PhenologyState{typeof(dd_fn)}(
+        name, Ref(init_dd), ms, Ref(initial_phase),
+        base_temp, dd_fn
+    )
 end
 
 get_state(ps::PhenologyState) = ps.cum_dd[]
 set_state!(ps::PhenologyState, v) = (ps.cum_dd[] = v)
 has_auto_update(::PhenologyState) = true
-snapshot(ps::PhenologyState) = (cum_dd=ps.cum_dd[], phase=ps.current_phase[])
+snapshot(ps::PhenologyState) = (cum_dd = ps.cum_dd[], phase = ps.current_phase[])
 
 function update_state!(ps::PhenologyState, sys, w, day, p)
     # `dd_fn(w, day, p) -> Float64` overrides the default linear rule if
@@ -879,7 +910,7 @@ function update_state!(ps::PhenologyState, sys, w, day, p)
             ps.current_phase[] = mname
         end
     end
-    nothing
+    return nothing
 end
 
 """Get the current phenological phase symbol."""
@@ -891,7 +922,7 @@ past_milestone(ps::PhenologyState, milestone::Symbol) =
     any(m -> m[1] == milestone && ps.cum_dd[] >= m[2], ps.milestones)
 
 """Get availability index (0–1) for a named resource (linear ramp from milestone DD)."""
-function resource_availability(ps::PhenologyState, milestone::Symbol; ramp_dd::Float64=100.0)
+function resource_availability(ps::PhenologyState, milestone::Symbol; ramp_dd::Float64 = 100.0)
     for (mname, mdd) in ps.milestones
         if mname == milestone
             return clamp((ps.cum_dd[] - mdd) / ramp_dd, 0.0, 1.0)
@@ -918,15 +949,15 @@ struct SoilState{F} <: AbstractStateVariable
     update_fn::F
 end
 
-function SoilState(name::Symbol; inoculum::Real=0.0, virulence::Real=0.0, update=nothing)
-    SoilState{typeof(update)}(name, Ref(Float64(inoculum)), Ref(Float64(virulence)), update)
+function SoilState(name::Symbol; inoculum::Real = 0.0, virulence::Real = 0.0, update = nothing)
+    return SoilState{typeof(update)}(name, Ref(Float64(inoculum)), Ref(Float64(virulence)), update)
 end
 
-get_state(ss::SoilState) = (inoculum=ss.inoculum[], virulence=ss.virulence[])
+get_state(ss::SoilState) = (inoculum = ss.inoculum[], virulence = ss.virulence[])
 set_state!(ss::SoilState, v::Tuple) = (ss.inoculum[] = v[1]; ss.virulence[] = v[2])
 set_state!(ss::SoilState, v::NamedTuple) = (ss.inoculum[] = v.inoculum; ss.virulence[] = v.virulence)
 has_auto_update(ss::SoilState) = ss.update_fn !== nothing
-snapshot(ss::SoilState) = (inoculum=ss.inoculum[], virulence=ss.virulence[])
+snapshot(ss::SoilState) = (inoculum = ss.inoculum[], virulence = ss.virulence[])
 
 function update_state!(ss::SoilState, sys, w, day, p)
     if ss.update_fn !== nothing
@@ -934,7 +965,7 @@ function update_state!(ss::SoilState, sys, w, day, p)
         ss.inoculum[] = new_inoc
         ss.virulence[] = new_vir
     end
-    nothing
+    return nothing
 end
 
 """Get inoculum density from a SoilState."""
@@ -965,20 +996,20 @@ struct SpatialGrid{T}
     connectivity::Matrix{Float64}
 end
 
-function SpatialGrid(patches::Vector{<:Pair}; connectivity=nothing)
+function SpatialGrid(patches::Vector{<:Pair}; connectivity = nothing)
     names = [first(p) for p in patches]
     systems = [last(p) for p in patches]
     n = length(patches)
     conn = connectivity === nothing ? ones(n, n) - I : connectivity
     T = Float64
-    SpatialGrid{T}(systems, names, conn)
+    return SpatialGrid{T}(systems, names, conn)
 end
 
-function SpatialGrid(patches::Vector{PopulationSystem{T}}; connectivity=nothing) where T
+function SpatialGrid(patches::Vector{PopulationSystem{T}}; connectivity = nothing) where {T}
     names = [Symbol("patch_", i) for i in eachindex(patches)]
     n = length(patches)
     conn = connectivity === nothing ? ones(n, n) - I : connectivity
-    SpatialGrid{T}(patches, names, conn)
+    return SpatialGrid{T}(patches, names, conn)
 end
 
 Base.length(sg::SpatialGrid) = length(sg.patches)
@@ -1000,9 +1031,11 @@ struct DispersalRule{F} <: AbstractInteractionRule
     patch_finding::Float64
 end
 
-function DispersalRule(species::Symbol; emigration_fn=(N, phi, w, day, p) -> 0.0,
-                       patch_finding::Float64=0.5)
-    DispersalRule{typeof(emigration_fn)}(species, emigration_fn, patch_finding)
+function DispersalRule(
+        species::Symbol; emigration_fn = (N, phi, w, day, p) -> 0.0,
+        patch_finding::Float64 = 0.5
+    )
+    return DispersalRule{typeof(emigration_fn)}(species, emigration_fn, patch_finding)
 end
 
 """
@@ -1035,13 +1068,15 @@ function apply_dispersal!(rule::DispersalRule, grid::SpatialGrid, w, day, p)
         for j in 1:n
             weight_sum = sum(grid.connectivity[i, j] for i in 1:n if i != j)
             weight_sum <= 0 && continue
-            incoming = sum(emigrants[i] * grid.connectivity[i, j] / weight_sum
-                          for i in 1:n if i != j) * rule.patch_finding
+            incoming = sum(
+                emigrants[i] * grid.connectivity[i, j] / weight_sum
+                    for i in 1:n if i != j
+            ) * rule.patch_finding
             inject!(grid.patches[j], species, incoming)
         end
     end
 
-    return (total_emigrants=total_em, survivors=survivors)
+    return (total_emigrants = total_em, survivors = survivors)
 end
 
 # ============================================================================
@@ -1076,12 +1111,14 @@ struct EnsemblePBDMProblem{P, PF, OF, RF, U}
     u_init::U
 end
 
-function EnsemblePBDMProblem(prob;
-    prob_func = (prob, i, repeat) -> prob,
-    output_func = (sol, i) -> (sol, false),
-    reduction = (u, data, I) -> (append!(u, data), false),
-    u_init = [])
-    EnsemblePBDMProblem(prob, prob_func, output_func, reduction, u_init)
+function EnsemblePBDMProblem(
+        prob;
+        prob_func = (prob, i, repeat) -> prob,
+        output_func = (sol, i) -> (sol, false),
+        reduction = (u, data, I) -> (append!(u, data), false),
+        u_init = []
+    )
+    return EnsemblePBDMProblem(prob, prob_func, output_func, reduction, u_init)
 end
 
 """
@@ -1099,10 +1136,10 @@ Base.getindex(es::EnsemblePBDMSolution, i) = es.u[i]
 Base.iterate(es::EnsemblePBDMSolution, args...) = iterate(es.u, args...)
 
 function Base.show(io::IO, es::EnsemblePBDMSolution)
-    print(io, "EnsemblePBDMSolution($(length(es.u)) trajectories, converged=$(es.converged))")
+    return print(io, "EnsemblePBDMSolution($(length(es.u)) trajectories, converged=$(es.converged))")
 end
 
-function CommonSolve.solve(ep::EnsemblePBDMProblem, alg=DirectIteration(); trajectories::Int, kwargs...)
+function CommonSolve.solve(ep::EnsemblePBDMProblem, alg = DirectIteration(); trajectories::Int, kwargs...)
     u = deepcopy(ep.u_init)
     converged = false
     batch_data = []
@@ -1129,14 +1166,16 @@ end
 # PBDMProblem convenience constructors for coupled systems
 # ============================================================================
 
-function PBDMProblem(structure::MultiPopulationPBDM,
-                     system::PopulationSystem, weather, tspan::Tuple{Int,Int};
-                     approach=nothing, p=nothing,
-                     rules::Vector=AbstractInteractionRule[],
-                     events::Vector=AbstractScheduledEvent[],
-                     observables::Vector=Observable[],
-                     stress_rules::Vector=AbstractStressRule[],
-                     callbacks::Vector=PhaseCallback[])
+function PBDMProblem(
+        structure::MultiPopulationPBDM,
+        system::PopulationSystem, weather, tspan::Tuple{Int, Int};
+        approach = nothing, p = nothing,
+        rules::Vector = AbstractInteractionRule[],
+        events::Vector = AbstractScheduledEvent[],
+        observables::Vector = Observable[],
+        stress_rules::Vector = AbstractStressRule[],
+        callbacks::Vector = PhaseCallback[]
+    )
     t0, tf = tspan
     t0 <= tf || throw(ArgumentError("tspan must satisfy start <= end, got $(tspan)"))
     combined_p = (;
@@ -1145,15 +1184,17 @@ function PBDMProblem(structure::MultiPopulationPBDM,
         events = events,
         observables = observables,
         stress_rules = stress_rules,
-        callbacks = callbacks
+        callbacks = callbacks,
     )
-    PBDMProblem(structure, DensityDependent(), Deterministic(),
-                approach, system, weather, tspan, combined_p)
+    return PBDMProblem(
+        structure, DensityDependent(), Deterministic(),
+        approach, system, weather, tspan, combined_p
+    )
 end
 
 # Convenience: infer MultiTypePBDM when not specified
-function PBDMProblem(system::PopulationSystem, weather, tspan::Tuple{Int,Int}; kwargs...)
-    PBDMProblem(MultiTypePBDM(), system, weather, tspan; kwargs...)
+function PBDMProblem(system::PopulationSystem, weather, tspan::Tuple{Int, Int}; kwargs...)
+    return PBDMProblem(MultiTypePBDM(), system, weather, tspan; kwargs...)
 end
 
 # ============================================================================
@@ -1180,20 +1221,25 @@ function _coupled_parts(cp)
     stress_rules = hasfield(typeof(cp), :stress_rules) ? cp.stress_rules : AbstractStressRule[]
     callbacks = hasfield(typeof(cp), :callbacks) ? cp.callbacks : PhaseCallback[]
     user_p = hasfield(typeof(cp), :user_p) ? cp.user_p : nothing
-    return (; rules, events, observables, stress_rules, user_p,
-            cb_pre_event = [cb for cb in callbacks if cb.phase == PRE_EVENT],
-            cb_post_event = [cb for cb in callbacks if cb.phase == POST_EVENT],
-            cb_pre_step = [cb for cb in callbacks if cb.phase == PRE_STEP],
-            cb_post_step = [cb for cb in callbacks if cb.phase == POST_STEP],
-            cb_end_of_day = [cb for cb in callbacks if cb.phase == END_OF_DAY])
+    return (;
+        rules, events, observables, stress_rules, user_p,
+        cb_pre_event = [cb for cb in callbacks if cb.phase == PRE_EVENT],
+        cb_post_event = [cb for cb in callbacks if cb.phase == POST_EVENT],
+        cb_pre_step = [cb for cb in callbacks if cb.phase == PRE_STEP],
+        cb_post_step = [cb for cb in callbacks if cb.phase == POST_STEP],
+        cb_end_of_day = [cb for cb in callbacks if cb.phase == END_OF_DAY],
+    )
 end
 
 function _check_coupled_components(sys::PopulationSystem)
     comp_names = collect(keys(sys))
     for name in comp_names
-        sys[name].population isa Union{Population, BulkPopulation} || throw(ArgumentError(
-            "component :$name carries its population in a $(typeof(sys[name].population)); " *
-            "a coupled PBDM needs a Population or a BulkPopulation"))
+        sys[name].population isa Union{Population, BulkPopulation} || throw(
+            ArgumentError(
+                "component :$name carries its population in a $(typeof(sys[name].population)); " *
+                    "a coupled PBDM needs a Population or a BulkPopulation"
+            )
+        )
     end
     return comp_names
 end
@@ -1252,10 +1298,10 @@ function _coupled_day!(sys::PopulationSystem, w, day::Int, approach, parts, comp
             step_bulk!(pop, w, day, user_p)
         elseif approach === nothing
             ss = get(component_stress, name, nothing)
-            step_population!(pop, w; stage_stress=ss)
+            step_population!(pop, w; stage_stress = ss)
         else
             ss = get(component_stress, name, nothing)
-            step_system!(pop, w, approach; stage_stress=ss)
+            step_system!(pop, w, approach; stage_stress = ss)
         end
     end
 
@@ -1269,13 +1315,18 @@ function _coupled_day!(sys::PopulationSystem, w, day::Int, approach, parts, comp
     return fired, results
 end
 
-function _solve(::S, ::DensityDependent, ::Deterministic,
-                approach,
-                prob::PBDMProblem, ::DirectIteration;
-                kwargs...) where {S<:MultiPopulationPBDM}
+function _solve(
+        ::S, ::DensityDependent, ::Deterministic,
+        approach,
+        prob::PBDMProblem, ::DirectIteration;
+        kwargs...
+    ) where {S <: MultiPopulationPBDM}
     sys = prob.populations
-    sys isa PopulationSystem || throw(ArgumentError(
-        "MultiPopulationPBDM solve requires a PopulationSystem, got $(typeof(sys))"))
+    sys isa PopulationSystem || throw(
+        ArgumentError(
+            "MultiPopulationPBDM solve requires a PopulationSystem, got $(typeof(sys))"
+        )
+    )
 
     weather = prob.weather
     t0, tf = prob.tspan
@@ -1290,18 +1341,22 @@ function _solve(::S, ::DensityDependent, ::Deterministic,
 
     # Pre-allocate per-component outputs
     comp_totals = Dict{Symbol, Vector{T}}(
-        n => zeros(T, n_days) for n in comp_names)
+        n => zeros(T, n_days) for n in comp_names
+    )
     comp_stage_tots = Dict{Symbol, Matrix{T}}(
-        n => zeros(T, n_stages(sys[n].population), n_days) for n in comp_names)
+        n => zeros(T, n_stages(sys[n].population), n_days) for n in comp_names
+    )
 
     # Observable storage
     obs_storage = Dict{Symbol, Vector{T}}(
-        o.name => zeros(T, n_days) for o in observables)
+        o.name => zeros(T, n_days) for o in observables
+    )
 
     # State variable history storage
     state_names = collect(Base.keys(sys.state))
     state_history = Dict{Symbol, Vector}(
-        sn => Vector{Any}(undef, n_days) for sn in state_names)
+        sn => Vector{Any}(undef, n_days) for sn in state_names
+    )
 
     # Event log
     event_log = Tuple{Int, Symbol}[]
@@ -1364,5 +1419,6 @@ function _solve(::S, ::DensityDependent, ::Deterministic,
     ts = collect(t0:tf)
     return CoupledPBDMSolution{T}(
         ts, comp_names, comp_totals, comp_stage_tots,
-        state_history, obs_storage, event_log, rule_log, :Success)
+        state_history, obs_storage, event_log, rule_log, :Success
+    )
 end

@@ -12,11 +12,13 @@ const PBDM = PhysiologicallyBasedDemographicModels
 
 function resilience_test_population()
     dev = LinearDevelopmentRate(10.0, 35.0)
-    return Population(:pest, [
-        LifeStage(:egg, DistributedDelay(4, 60.0; W0 = 10.0), dev, 0.01),
-        LifeStage(:larva, DistributedDelay(6, 120.0; W0 = 5.0), dev, 0.005),
-        LifeStage(:adult, DistributedDelay(3, 80.0; W0 = 2.0), dev, 0.02),
-    ])
+    return Population(
+        :pest, [
+            LifeStage(:egg, DistributedDelay(4, 60.0; W0 = 10.0), dev, 0.01),
+            LifeStage(:larva, DistributedDelay(6, 120.0; W0 = 5.0), dev, 0.005),
+            LifeStage(:adult, DistributedDelay(3, 80.0; W0 = 2.0), dev, 0.02),
+        ]
+    )
 end
 
 # Oleander scale and Aphytis chilensis, after vignette 32 (Gutierrez & Pizzamiglio 2007), but
@@ -29,29 +31,35 @@ function rt_scale_fecundity(T)
     return 4.0 * max(0.0, 1 - ((T - 23.0) / 11.0)^2)
 end
 function rt_scale_problem(weather; tspan = (1, 365), scale0 = 50.0, par0 = 1.0)
-    scale_bp = BulkPopulation(:scale, scale0; K = 500.0, growth_fn = (N, w, day, p) -> begin
-        T = w.T_mean
-        N + N * rt_scale_fecundity(T) * 0.1 * (1 - N / 500) - RT_SCALE_MU * max(0.0, T - RT_SCALE_TL) * N
-    end)
-    par_bp = BulkPopulation(:parasitoid, par0)
-    parasitism = CustomRule(:parasitism, (sys, w, day, p) -> begin
-        dd_par = max(0.0, w.T_mean - p.par_TL)
-        S = total_population(sys[:scale].population)
-        P = total_population(sys[:parasitoid].population)
-        attacked = 0.0
-        if dd_par > 0 && P > 0
-            attacked = min(p.par_search * (1 - exp(-0.5 * S / max(P, 0.1))) * P, 0.5 * S)
-            remove_fraction!(sys, :scale, clamp(attacked / max(S, 1e-10), 0.0, 1.0))
-            sys[:parasitoid].population.value[] = max(0.0, P + attacked * 0.3 * dd_par / p.par_dd - 0.003 * dd_par * P)
-        else
-            sys[:parasitoid].population.value[] = max(0.0, P * 0.999)
+    scale_bp = BulkPopulation(
+        :scale, scale0; K = 500.0, growth_fn = (N, w, day, p) -> begin
+            T = w.T_mean
+            N + N * rt_scale_fecundity(T) * 0.1 * (1 - N / 500) - RT_SCALE_MU * max(0.0, T - RT_SCALE_TL) * N
         end
-        return (attacked = attacked,)
-    end)
+    )
+    par_bp = BulkPopulation(:parasitoid, par0)
+    parasitism = CustomRule(
+        :parasitism, (sys, w, day, p) -> begin
+            dd_par = max(0.0, w.T_mean - p.par_TL)
+            S = total_population(sys[:scale].population)
+            P = total_population(sys[:parasitoid].population)
+            attacked = 0.0
+            if dd_par > 0 && P > 0
+                attacked = min(p.par_search * (1 - exp(-0.5 * S / max(P, 0.1))) * P, 0.5 * S)
+                remove_fraction!(sys, :scale, clamp(attacked / max(S, 1.0e-10), 0.0, 1.0))
+                sys[:parasitoid].population.value[] = max(0.0, P + attacked * 0.3 * dd_par / p.par_dd - 0.003 * dd_par * P)
+            else
+                sys[:parasitoid].population.value[] = max(0.0, P * 0.999)
+            end
+            return (attacked = attacked,)
+        end
+    )
     system = PopulationSystem(:scale => scale_bp, :parasitoid => par_bp)
-    return PBDMProblem(MultiSpeciesPBDMNew(), system, weather, tspan;
-                       p = (par_TL = 11.0, par_search = 0.15, par_dd = 200.0),
-                       rules = AbstractInteractionRule[parasitism])
+    return PBDMProblem(
+        MultiSpeciesPBDMNew(), system, weather, tspan;
+        p = (par_TL = 11.0, par_search = 0.15, par_dd = 200.0),
+        rules = AbstractInteractionRule[parasitism]
+    )
 end
 
 @testset "Resilience interop" begin
@@ -65,10 +73,14 @@ end
         @test full_state(pop) == 2 .* u
         @test_throws DimensionMismatch set_full_state!(pop, u[1:5])
 
-        sys = PopulationSystem(:pest => PopulationComponent(resilience_test_population()),
-                               :enemy => PopulationComponent(BulkPopulation(:enemy, 3.0));
-                               state = (heat = ScalarState(:heat, 1.5), pools = ArrayState(:pools, [1.0, 2.0]),
-                                        notes = DictState(:notes, Dict(:a => 1))))
+        sys = PopulationSystem(
+            :pest => PopulationComponent(resilience_test_population()),
+            :enemy => PopulationComponent(BulkPopulation(:enemy, 3.0));
+            state = (
+                heat = ScalarState(:heat, 1.5), pools = ArrayState(:pools, [1.0, 2.0]),
+                notes = DictState(:notes, Dict(:a => 1)),
+            )
+        )
         v = full_state(sys)
         @test length(v) == 13 + 1 + 1 + 2          # substages, bulk, scalar, array; DictState excluded
         labels = full_state_labels(sys)
@@ -145,8 +157,12 @@ end
         @test full_state(r) == [80.0, 3.0]
         @test full_state(prob) == [50.0, 1.0]
 
-        @test_throws ArgumentError init(PBDMProblem([resilience_test_population(), resilience_test_population()],
-                                                    SinusoidalWeather(20.0, 5.0), (1, 10)))
+        @test_throws ArgumentError init(
+            PBDMProblem(
+                [resilience_test_population(), resilience_test_population()],
+                SinusoidalWeather(20.0, 5.0), (1, 10)
+            )
+        )
     end
 
     @testset "annual map, annual cycle and Floquet multipliers" begin
@@ -164,35 +180,35 @@ end
 
         fp = annual_fixed_point(prob; spinup = 30)
         @test fp.converged
-        @test norm(F(fp.u) - fp.u, Inf) <= 1e-8 * max(1.0, norm(fp.u, Inf))
-        @test fp.u[1] > 0 && abs(fp.u[2]) < 1e-10  # scale-only cycle (the parasitoid is extinct)
+        @test norm(F(fp.u) - fp.u, Inf) <= 1.0e-8 * max(1.0, norm(fp.u, Inf))
+        @test fp.u[1] > 0 && abs(fp.u[2]) < 1.0e-10  # scale-only cycle (the parasitoid is extinct)
         J = linearise(prob; spinup = 30)
         @test J isa ResilienceCore.DiscreteJacobian
         @test sort(abs.(eigvals(J.J))) ≈ sort(abs.(fp.multipliers))
-        @test abs(J.J[2, 1]) < 1e-12               # with no parasitoid, next year's has no S-dependence
+        @test abs(J.J[2, 1]) < 1.0e-12               # with no parasitoid, next year's has no S-dependence
 
         # the absent parasitoid is differentiated from above: its multiplier is the growth of a
         # rare invader, twice what a central difference across the clip at zero would give
-        h = 1e-7
+        h = 1.0e-7
         invasion = F(fp.u .+ [0.0, h])[2] / h
-        @test J.J[2, 2] ≈ invasion rtol = 1e-4
+        @test J.J[2, 2] ≈ invasion rtol = 1.0e-4
         @test 0 < invasion < 1                     # the parasitoid cannot invade
         central = (F(fp.u .+ [0.0, h])[2] - F(fp.u .- [0.0, h])[2]) / 2h
-        @test central ≈ invasion / 2 rtol = 1e-3
+        @test central ≈ invasion / 2 rtol = 1.0e-3
 
         # against an independent forward-difference Jacobian with a coarser step
         Jfd = similar(J.J)
         for j in eachindex(fp.u)
-            s = 1e-4 * max(abs(fp.u[j]), 1.0)
+            s = 1.0e-4 * max(abs(fp.u[j]), 1.0)
             e = zeros(length(fp.u)); e[j] = s
             Jfd[:, j] = (F(fp.u .+ e) .- F(fp.u)) ./ s
         end
-        @test J.J ≈ Jfd rtol = 1e-3 atol = 1e-8
+        @test J.J ≈ Jfd rtol = 1.0e-3 atol = 1.0e-8
 
         # iterating the map from near the cycle returns at the leading multiplier's rate
         ρ = maximum(abs, fp.multipliers)
-        @test ρ ≈ invasion rtol = 1e-4
-        x = fp.u .+ [1e-3 * fp.u[1], 1e-3]
+        @test ρ ≈ invasion rtol = 1.0e-4
+        x = fp.u .+ [1.0e-3 * fp.u[1], 1.0e-3]
         dist = Float64[]
         for _ in 1:8
             x = F(x)
@@ -209,8 +225,10 @@ end
     @testset "consumer–resource theory" begin
         fr = FraserGilbertResponse(0.8)
         resp = Q10Respiration(0.02, 2.0, 25.0)
-        kw = (intrinsic_rate = 1.0, carrying_capacity = 1000.0, consumer_demand_rate = 0.5,
-              conversion_efficiency = 0.4)
+        kw = (
+            intrinsic_rate = 1.0, carrying_capacity = 1000.0, consumer_demand_rate = 0.5,
+            conversion_efficiency = 0.4,
+        )
         eq = find_equilibrium(fr, resp, 25.0; kw...)
         J = linearise(eq)
         @test J isa ResilienceCore.ContinuousJacobian
@@ -221,8 +239,8 @@ end
         @test prob.u0 ≈ [eq.M1_star, eq.M2_star]
         ss = DynamicalResilience.steady_state(prob, prob.u0 .* 1.05)
         @test ss.converged
-        @test ss.u ≈ [eq.M1_star, eq.M2_star] rtol = 1e-8
-        @test linearise(prob, ss.u).J ≈ eq.jacobian rtol = 1e-6   # the ODE and the analytic Jacobian agree
+        @test ss.u ≈ [eq.M1_star, eq.M2_star] rtol = 1.0e-8
+        @test linearise(prob, ss.u).J ≈ eq.jacobian rtol = 1.0e-6   # the ODE and the analytic Jacobian agree
 
         bad = find_equilibrium(fr, Q10Respiration(5.0, 2.0, 25.0), 25.0; kw...)
         @test_throws ArgumentError linearise(bad)
@@ -233,15 +251,19 @@ end
         temps = [16.0 + 6.0 * sin(2π * (d - 100) / 365) + 2.0 * randn(rng) for d in 1:730]
         prob = rt_scale_problem(WeatherSeries(temps); tspan = (1, 730))
         spray = (u, rng) -> (v = copy(u); v[1] *= 0.5; v)
-        r = DynamicalResilience.recovery(prob, DirectIteration(); perturb = spray, t_pulse = 200, horizon = 400,
-                                         interval = 1)
+        r = DynamicalResilience.recovery(
+            prob, DirectIteration(); perturb = spray, t_pulse = 200, horizon = 400,
+            interval = 1
+        )
         @test r.retcode == :Success
         @test length(r.distance) == 401
         integ = init(prob)
         step!(integ, 200, true)
         @test r.distance[1] ≈ 0.5 * integ.u[1]
-        nothing_pulse = DynamicalResilience.recovery(prob, DirectIteration(); perturb = (u, rng) -> u,
-                                                     t_pulse = 200, horizon = 50, interval = 5)
+        nothing_pulse = DynamicalResilience.recovery(
+            prob, DirectIteration(); perturb = (u, rng) -> u,
+            t_pulse = 200, horizon = 50, interval = 5
+        )
         @test all(iszero, nothing_pulse.distance)  # paired runs replay exactly
     end
 

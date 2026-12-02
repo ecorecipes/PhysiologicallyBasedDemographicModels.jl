@@ -3,7 +3,7 @@
 include(joinpath(@__DIR__, "runtime_validation_utils.jl"))
 
 println("Running runtime validation for 41_china_bt_cotton.qmd")
-info = run_vignette_runtime("41_china_bt_cotton.qmd"; min_figures=0)
+info = run_vignette_runtime("41_china_bt_cotton.qmd"; min_figures = 0)
 
 @testset "China Bt cotton runtime validation" begin
     @test info.fig_count >= 0

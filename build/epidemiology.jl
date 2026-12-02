@@ -17,22 +17,22 @@ Simple SIR disease model with:
 - `γ`: recovery rate (per day)
 - `μ_d`: disease-induced mortality rate (per day)
 """
-struct SIRDisease{T<:Real} <: AbstractDiseaseModel
+struct SIRDisease{T <: Real} <: AbstractDiseaseModel
     β::T
     γ::T
     μ_d::T
 
-    function SIRDisease(β::T, γ::T, μ_d::T) where {T<:Real}
+    function SIRDisease(β::T, γ::T, μ_d::T) where {T <: Real}
         β >= 0 || throw(ArgumentError("β must be non-negative"))
         γ >= 0 || throw(ArgumentError("γ must be non-negative"))
         μ_d >= 0 || throw(ArgumentError("μ_d must be non-negative"))
-        new{T}(β, γ, μ_d)
+        return new{T}(β, γ, μ_d)
     end
 end
 
 function SIRDisease(β::Real, γ::Real, μ_d::Real)
     T = promote_type(typeof(β), typeof(γ), typeof(μ_d))
-    SIRDisease(T(β), T(γ), T(μ_d))
+    return SIRDisease(T(β), T(γ), T(μ_d))
 end
 
 """
@@ -40,7 +40,7 @@ end
 
 Compartmental disease state: Susceptible, Infected, Recovered, Dead-from-disease.
 """
-mutable struct DiseaseState{T<:Real}
+mutable struct DiseaseState{T <: Real}
     S::T
     I::T
     R::T
@@ -59,10 +59,12 @@ prevalence(ds::DiseaseState) = total_alive(ds) > 0 ? ds.I / total_alive(ds) : 0.
 Advance disease dynamics by one time step.
 Returns named tuple of new infections, recoveries, and deaths.
 """
-function step_disease!(state::DiseaseState, disease::SIRDisease,
-                       contact_rate::Real; dt::Real=1.0)
+function step_disease!(
+        state::DiseaseState, disease::SIRDisease,
+        contact_rate::Real; dt::Real = 1.0
+    )
     N = total_alive(state)
-    N <= 0 && return (new_infections=0.0, recoveries=0.0, deaths=0.0)
+    N <= 0 && return (new_infections = 0.0, recoveries = 0.0, deaths = 0.0)
 
     # Force of infection
     foi = disease.β * contact_rate * state.I / N
@@ -90,7 +92,7 @@ function step_disease!(state::DiseaseState, disease::SIRDisease,
     state.I = max(0.0, state.I)
     state.R = max(0.0, state.R)
 
-    return (new_infections=new_infections, recoveries=recoveries, deaths=deaths)
+    return (new_infections = new_infections, recoveries = recoveries, deaths = deaths)
 end
 
 # --- Vector-borne transmission ---
@@ -105,7 +107,7 @@ Vector-borne disease transmission model.
 - `μ_h`: host disease-induced mortality
 - `extrinsic_incubation`: days for pathogen to develop in vector
 """
-struct VectorBorneDisease{T<:Real} <: AbstractDiseaseModel
+struct VectorBorneDisease{T <: Real} <: AbstractDiseaseModel
     β_vh::T
     β_hv::T
     γ_h::T
@@ -118,7 +120,7 @@ end
 
 Vector (insect) disease state: Susceptible, Exposed (incubating), Infectious.
 """
-mutable struct VectorState{T<:Real}
+mutable struct VectorState{T <: Real}
     S::T
     E::T
     I::T
@@ -132,12 +134,14 @@ total_vectors(vs::VectorState) = vs.S + vs.E + vs.I
 
 Advance vector-borne disease dynamics for one time step.
 """
-function step_vector_disease!(host::DiseaseState, vector::VectorState,
-                              disease::VectorBorneDisease, bite_rate::Real;
-                              dt::Real=1.0)
+function step_vector_disease!(
+        host::DiseaseState, vector::VectorState,
+        disease::VectorBorneDisease, bite_rate::Real;
+        dt::Real = 1.0
+    )
     N_h = total_alive(host)
     N_v = total_vectors(vector)
-    (N_h <= 0 || N_v <= 0) && return (host_infections=0.0, vector_infections=0.0)
+    (N_h <= 0 || N_v <= 0) && return (host_infections = 0.0, vector_infections = 0.0)
 
     # Vector → Host transmission
     infective_bites = bite_rate * vector.I * dt
@@ -170,7 +174,7 @@ function step_vector_disease!(host::DiseaseState, vector::VectorState,
     vector.S = max(0.0, vector.S)
     vector.E = max(0.0, vector.E)
 
-    return (host_infections=host_infections, vector_infections=vector_infections)
+    return (host_infections = host_infections, vector_infections = vector_infections)
 end
 
 # --- Basic reproduction number ---

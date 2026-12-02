@@ -4,7 +4,7 @@ include(joinpath(@__DIR__, "runtime_validation_utils.jl"))
 using Statistics
 
 println("Running runtime validation for 39_tropical_fruit_flies.qmd")
-info = run_vignette_runtime("39_tropical_fruit_flies.qmd"; min_figures=0)
+info = run_vignette_runtime("39_tropical_fruit_flies.qmd"; min_figures = 0)
 
 mean_current = mean(d.T_mean for d in Main.days_current)
 mean_rcp85 = mean(d.T_mean for d in Main.days_rcp85)

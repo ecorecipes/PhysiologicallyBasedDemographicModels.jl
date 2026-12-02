@@ -6,8 +6,10 @@ const ROOT = normpath(joinpath(@__DIR__, ".."))
 const VIGNETTE_ROOT = joinpath(ROOT, "vignettes")
 
 function vignette_sources()
-    dirs = filter(name -> isdir(joinpath(VIGNETTE_ROOT, name)) && occursin(r"^\d{2}_", name),
-                  readdir(VIGNETTE_ROOT))
+    dirs = filter(
+        name -> isdir(joinpath(VIGNETTE_ROOT, name)) && occursin(r"^\d{2}_", name),
+        readdir(VIGNETTE_ROOT)
+    )
     sort!(dirs)
     return [joinpath(VIGNETTE_ROOT, d, d * ".qmd") for d in dirs if isfile(joinpath(VIGNETTE_ROOT, d, d * ".qmd"))]
 end
@@ -15,7 +17,7 @@ end
 function render_vignette(qmd::String)
     quarto = Sys.which("quarto")
     quarto === nothing && error("quarto is required to render vignettes")
-    run(`$quarto render $qmd`)
+    return run(`$quarto render $qmd`)
 end
 
 function main()

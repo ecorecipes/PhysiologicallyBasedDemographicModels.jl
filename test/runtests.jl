@@ -24,4 +24,6 @@ using Statistics
     include("test_surrogates.jl")
     include("test_resilience.jl")
     include("test_decision_interface.jl")
+    include("test_aqua.jl")
+    include("test_jet.jl")
 end

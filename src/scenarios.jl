@@ -25,7 +25,7 @@ strategies = Dict(
 results = run_scenarios(s -> simulate_season(s), strategies)
 ```
 """
-function run_scenarios(simulator, scenarios::AbstractDict; post=identity)
+function run_scenarios(simulator, scenarios::AbstractDict; post = identity)
     K = keytype(scenarios)
     results = Dict{K, Any}()
     for (name, s) in scenarios
@@ -34,7 +34,7 @@ function run_scenarios(simulator, scenarios::AbstractDict; post=identity)
     return results
 end
 
-function run_scenarios(simulator, scenarios; post=identity)
+function run_scenarios(simulator, scenarios; post = identity)
     # Fallback for iterables of pairs
     pairs_vec = collect(scenarios)
     K = if isempty(pairs_vec)
@@ -69,19 +69,26 @@ rows = compare_metrics(results,
     [:final_yield, :peak_pest => r -> maximum(r.pest_density)])
 ```
 """
-function compare_metrics(results::AbstractDict,
-                         metrics::AbstractVector{<:Pair})
+function compare_metrics(
+        results::AbstractDict,
+        metrics::AbstractVector{<:Pair}
+    )
     rows = Vector{NamedTuple}(undef, 0)
     for (name, r) in results
         extracted = NamedTuple{Tuple(Symbol(m) for (m, _) in metrics)}(
-            Tuple(extractor(r) for (_, extractor) in metrics))
+            Tuple(extractor(r) for (_, extractor) in metrics)
+        )
         push!(rows, merge((; scenario = name), extracted))
     end
     return rows
 end
 
-function compare_metrics(results::AbstractDict,
-                         metrics::AbstractVector{Symbol})
-    return compare_metrics(results,
-        [m => r -> getproperty(r, m) for m in metrics])
+function compare_metrics(
+        results::AbstractDict,
+        metrics::AbstractVector{Symbol}
+    )
+    return compare_metrics(
+        results,
+        [m => r -> getproperty(r, m) for m in metrics]
+    )
 end

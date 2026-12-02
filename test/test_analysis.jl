@@ -2,12 +2,12 @@
     # Build and solve a simple model for analysis tests
     dr = LinearDevelopmentRate(10.0, 35.0)
     stages = [
-        LifeStage(:egg, DistributedDelay(10, 80.0; W0=500.0), dr, 0.005),
+        LifeStage(:egg, DistributedDelay(10, 80.0; W0 = 500.0), dr, 0.005),
         LifeStage(:larva, DistributedDelay(15, 200.0), dr, 0.01),
         LifeStage(:adult, DistributedDelay(5, 100.0), dr, 0.02),
     ]
     pop = Population(:moth, stages)
-    weather = WeatherSeries(fill(25.0, 100); day_offset=1)
+    weather = WeatherSeries(fill(25.0, 100); day_offset = 1)
     initial_total = total_population(pop)
     prob = PBDMProblem(pop, weather, (1, 100))
     sol = solve(prob, DirectIteration())
@@ -45,7 +45,7 @@
     end
 
     @testset "phenology" begin
-        day = phenology(sol; threshold=0.5)
+        day = phenology(sol; threshold = 0.5)
         # With 100 days of warm weather, maturation should occur
         if !isnothing(day)
             @test day isa Int

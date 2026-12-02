@@ -14,7 +14,7 @@
     end
 
     @testset "BriereDevelopmentRate" begin
-        bdr = BriereDevelopmentRate(1e-4, 6.0, 35.0)
+        bdr = BriereDevelopmentRate(1.0e-4, 6.0, 35.0)
         @test development_rate(bdr, 5.0) == 0.0
         @test development_rate(bdr, 36.0) == 0.0
         @test development_rate(bdr, 20.0) > 0.0
@@ -41,7 +41,7 @@
         @test delay_total(dd) == 0.0
 
         # With initial value
-        dd2 = DistributedDelay(5, 100.0; W0=10.0)
+        dd2 = DistributedDelay(5, 100.0; W0 = 10.0)
         @test delay_total(dd2) == 50.0
 
         @test_throws ArgumentError DistributedDelay(0, 100.0)
@@ -54,7 +54,7 @@
 
         # When supply >> demand, acquisition ≈ demand
         acq = acquire(fr, 1000.0, 10.0)
-        @test acq ≈ 10.0 atol=0.01
+        @test acq ≈ 10.0 atol = 0.01
 
         # When supply << demand, acquisition ≈ a * supply (approximately)
         acq2 = acquire(fr, 1.0, 1000.0)
@@ -72,9 +72,11 @@
     end
 
     @testset "MetabolicPool" begin
-        pool = MetabolicPool(100.0,
-                             [30.0, 40.0, 50.0],
-                             [:respiration, :growth, :reserves])
+        pool = MetabolicPool(
+            100.0,
+            [30.0, 40.0, 50.0],
+            [:respiration, :growth, :reserves]
+        )
 
         alloc = allocate(pool)
         @test alloc[1] == 30.0   # Full respiration
@@ -84,9 +86,11 @@
         @test supply_demand_index(pool) ≈ 100.0 / 120.0
 
         # Deficit scenario
-        pool2 = MetabolicPool(20.0,
-                              [30.0, 40.0],
-                              [:resp, :growth])
+        pool2 = MetabolicPool(
+            20.0,
+            [30.0, 40.0],
+            [:resp, :growth]
+        )
         alloc2 = allocate(pool2)
         @test alloc2[1] == 20.0
         @test alloc2[2] == 0.0
@@ -105,8 +109,8 @@
         resp = Q10Respiration(0.03, 2.3, 25.0)
         pool = MetabolicPool(100.0, [40.0, 20.0], [:growth, :reserves])
 
-        bdf = BiodemographicFunctions(dev, acq, resp; label=:cotton_bdf)
-        hybrid = CoupledPBDMModel(bdf, pool; label=:cotton_hybrid)
+        bdf = BiodemographicFunctions(dev, acq, resp; label = :cotton_bdf)
+        hybrid = CoupledPBDMModel(bdf, pool; label = :cotton_hybrid)
 
         @test dev isa AbstractBiodemographicFunction
         @test acq isa AbstractBiodemographicFunction
@@ -129,7 +133,7 @@
     end
 
     @testset "LifeStage" begin
-        delay = DistributedDelay(20, 500.0; W0=1.0)
+        delay = DistributedDelay(20, 500.0; W0 = 1.0)
         dr = LinearDevelopmentRate(10.0, 35.0)
         stage = LifeStage(:larva, delay, dr, 0.01)
         @test stage.name == :larva
@@ -140,10 +144,10 @@
     @testset "Population" begin
         dr = LinearDevelopmentRate(10.0, 35.0)
         stages = [
-            LifeStage(:egg, DistributedDelay(10, 60.0; W0=100.0), dr, 0.01),
+            LifeStage(:egg, DistributedDelay(10, 60.0; W0 = 100.0), dr, 0.01),
             LifeStage(:larva, DistributedDelay(20, 140.0), dr, 0.02),
             LifeStage(:pupa, DistributedDelay(10, 70.0), dr, 0.005),
-            LifeStage(:adult, DistributedDelay(5, 200.0), dr, 0.05)
+            LifeStage(:adult, DistributedDelay(5, 200.0), dr, 0.05),
         ]
         pop = Population(:pest, stages)
         @test n_stages(pop) == 4

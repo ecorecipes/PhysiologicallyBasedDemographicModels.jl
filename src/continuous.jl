@@ -54,7 +54,7 @@ Subtypes:
 - `StagedPSPMSpecies`: multiple sequentially-coupled PDEs representing
   distinct life stages (e.g., egg → larva → pupa → adult).
 """
-abstract type AbstractPSPMSpecies{T<:Real} end
+abstract type AbstractPSPMSpecies{T <: Real} end
 
 # ============================================================================
 # Trophic species specification (shared across all continuous formulations)
@@ -82,7 +82,7 @@ development rate, functional response, respiration, and life-stage structure.
 - `intrinsic_rate::T` — intrinsic growth rate (basal resources only; 0 otherwise)
 - `carrying_capacity::T` — carrying capacity (basal resources only; Inf otherwise)
 """
-struct ContinuousSpecies{T<:Real}
+struct ContinuousSpecies{T <: Real}
     name::Symbol
     n_stages::Int
     k::Vector{Int}
@@ -105,21 +105,25 @@ end
 Construct a `ContinuousSpecies` from an existing discrete `Population`,
 extracting stage structure automatically.
 """
-function ContinuousSpecies(pop::Population{T};
-                           fr::AbstractFunctionalResponse,
-                           resp::Q10Respiration,
-                           demand_rate::Real,
-                           conversion_efficiency::Real=1.0,
-                           intrinsic_rate::Real=0.0,
-                           carrying_capacity::Real=Inf) where {T}
+function ContinuousSpecies(
+        pop::Population{T};
+        fr::AbstractFunctionalResponse,
+        resp::Q10Respiration,
+        demand_rate::Real,
+        conversion_efficiency::Real = 1.0,
+        intrinsic_rate::Real = 0.0,
+        carrying_capacity::Real = Inf
+    ) where {T}
     ns = n_stages(pop)
     ks = [s.delay.k for s in pop.stages]
     τs = T[s.delay.τ for s in pop.stages]
     μs = T[s.μ for s in pop.stages]
     devs = [s.dev_rate for s in pop.stages]
-    return ContinuousSpecies{T}(pop.name, ns, ks, τs, μs, devs,
-                                fr, resp, T(demand_rate), T(conversion_efficiency),
-                                T(intrinsic_rate), T(carrying_capacity))
+    return ContinuousSpecies{T}(
+        pop.name, ns, ks, τs, μs, devs,
+        fr, resp, T(demand_rate), T(conversion_efficiency),
+        T(intrinsic_rate), T(carrying_capacity)
+    )
 end
 
 """
@@ -129,25 +133,29 @@ end
 
 Construct a `ContinuousSpecies` directly from parameter vectors.
 """
-function ContinuousSpecies(name::Symbol;
-                           k::Vector{Int},
-                           τ::Vector{<:Real},
-                           μ::Vector{<:Real},
-                           dev_rate::Vector{<:AbstractDevelopmentRate},
-                           fr::AbstractFunctionalResponse,
-                           resp::Q10Respiration,
-                           demand_rate::Real,
-                           conversion_efficiency::Real=1.0,
-                           intrinsic_rate::Real=0.0,
-                           carrying_capacity::Real=Inf)
+function ContinuousSpecies(
+        name::Symbol;
+        k::Vector{Int},
+        τ::Vector{<:Real},
+        μ::Vector{<:Real},
+        dev_rate::Vector{<:AbstractDevelopmentRate},
+        fr::AbstractFunctionalResponse,
+        resp::Q10Respiration,
+        demand_rate::Real,
+        conversion_efficiency::Real = 1.0,
+        intrinsic_rate::Real = 0.0,
+        carrying_capacity::Real = Inf
+    )
     T = Float64
     ns = length(k)
     length(τ) == ns || throw(DimensionMismatch("τ must have length $(ns)"))
     length(μ) == ns || throw(DimensionMismatch("μ must have length $(ns)"))
     length(dev_rate) == ns || throw(DimensionMismatch("dev_rate must have length $(ns)"))
-    return ContinuousSpecies{T}(name, ns, k, T.(τ), T.(μ), dev_rate,
-                                fr, resp, T(demand_rate), T(conversion_efficiency),
-                                T(intrinsic_rate), T(carrying_capacity))
+    return ContinuousSpecies{T}(
+        name, ns, k, T.(τ), T.(μ), dev_rate,
+        fr, resp, T(demand_rate), T(conversion_efficiency),
+        T(intrinsic_rate), T(carrying_capacity)
+    )
 end
 
 """
@@ -207,22 +215,23 @@ For basal resources, logistic growth replaces trophic acquisition.
 # Requires
 OrdinaryDiffEq.jl package extension for `solve()`.
 """
-struct ContinuousPBDMProblem{T<:Real,TF} <: AbstractContinuousPBDM
+struct ContinuousPBDMProblem{T <: Real, TF} <: AbstractContinuousPBDM
     species::Vector{ContinuousSpecies{T}}
     links::Vector{ContinuousTrophicLink}
     u0::Vector{T}
-    tspan::Tuple{T,T}
+    tspan::Tuple{T, T}
     T_forcing::TF
     p::Any
 end
 
 function ContinuousPBDMProblem(;
-                               species::Vector{<:ContinuousSpecies},
-                               links::Vector{ContinuousTrophicLink}=ContinuousTrophicLink[],
-                               u0::Union{Nothing,Vector{<:Real}}=nothing,
-                               tspan::Tuple{<:Real,<:Real},
-                               T_forcing=25.0,
-                               p=nothing)
+        species::Vector{<:ContinuousSpecies},
+        links::Vector{ContinuousTrophicLink} = ContinuousTrophicLink[],
+        u0::Union{Nothing, Vector{<:Real}} = nothing,
+        tspan::Tuple{<:Real, <:Real},
+        T_forcing = 25.0,
+        p = nothing
+    )
     T = Float64
 
     # Build initial state vector from species' substage masses if not provided
@@ -243,9 +252,11 @@ function ContinuousPBDMProblem(;
     length(u0_vec) == n_expected ||
         throw(DimensionMismatch("u0 has length $(length(u0_vec)), expected $(n_expected) (sum of all substages)"))
 
-    return ContinuousPBDMProblem{T,typeof(T_forcing)}(species, links, u0_vec,
-                                                      (T(tspan[1]), T(tspan[2])), T_forcing,
-                                                      p)
+    return ContinuousPBDMProblem{T, typeof(T_forcing)}(
+        species, links, u0_vec,
+        (T(tspan[1]), T(tspan[2])), T_forcing,
+        p
+    )
 end
 
 """
@@ -255,7 +266,7 @@ Return a vector of `(species_name, stage_index, UnitRange)` tuples mapping
 each life stage to its indices in the flattened state vector.
 """
 function species_state_ranges(prob::ContinuousPBDMProblem)
-    ranges = Tuple{Symbol,Int,UnitRange{Int}}[]
+    ranges = Tuple{Symbol, Int, UnitRange{Int}}[]
     idx = 1
     for sp in prob.species
         for j in 1:sp.n_stages
@@ -274,7 +285,7 @@ Return a Dict mapping each species name to the full range of indices
 in the state vector for that species.
 """
 function species_total_ranges(prob::ContinuousPBDMProblem)
-    result = Dict{Symbol,UnitRange{Int}}()
+    result = Dict{Symbol, UnitRange{Int}}()
     idx = 1
     for sp in prob.species
         n = _total_substages(sp)
@@ -358,24 +369,25 @@ and the distributed delay is either:
 # Requires
 DelayDiffEq.jl package extension for `solve()`.
 """
-struct DelayPBDMProblem{T<:Real,TF,H} <: AbstractContinuousPBDM
+struct DelayPBDMProblem{T <: Real, TF, H} <: AbstractContinuousPBDM
     species::Vector{ContinuousSpecies{T}}
     links::Vector{ContinuousTrophicLink}
     u0::Vector{T}
     h0::H
-    tspan::Tuple{T,T}
+    tspan::Tuple{T, T}
     T_forcing::TF
     p::Any
 end
 
 function DelayPBDMProblem(;
-                          species::Vector{<:ContinuousSpecies},
-                          links::Vector{ContinuousTrophicLink}=ContinuousTrophicLink[],
-                          u0::Vector{<:Real},
-                          h0=nothing,
-                          tspan::Tuple{<:Real,<:Real},
-                          T_forcing=25.0,
-                          p=nothing)
+        species::Vector{<:ContinuousSpecies},
+        links::Vector{ContinuousTrophicLink} = ContinuousTrophicLink[],
+        u0::Vector{<:Real},
+        h0 = nothing,
+        tspan::Tuple{<:Real, <:Real},
+        T_forcing = 25.0,
+        p = nothing
+    )
     T = Float64
 
     # One state variable per species per stage
@@ -391,10 +403,12 @@ function DelayPBDMProblem(;
         h0_fn = h0
     end
 
-    return DelayPBDMProblem{T,typeof(T_forcing),typeof(h0_fn)}(species, links, T.(u0),
-                                                               h0_fn,
-                                                               (T(tspan[1]), T(tspan[2])),
-                                                               T_forcing, p)
+    return DelayPBDMProblem{T, typeof(T_forcing), typeof(h0_fn)}(
+        species, links, T.(u0),
+        h0_fn,
+        (T(tspan[1]), T(tspan[2])),
+        T_forcing, p
+    )
 end
 
 """
@@ -428,7 +442,7 @@ struct EscalatorBoxcarTrain <: AbstractPSPMMethod
     max_cohorts::Int
     cohort_interval::Float64
 end
-function EscalatorBoxcarTrain(; max_cohorts::Int=200, cohort_interval::Float64=1.0)
+function EscalatorBoxcarTrain(; max_cohorts::Int = 200, cohort_interval::Float64 = 1.0)
     return EscalatorBoxcarTrain(max_cohorts, cohort_interval)
 end
 
@@ -444,7 +458,7 @@ tracking for smooth growth functions. From Joshi et al. (2023).
 struct CharacteristicMethod <: AbstractPSPMMethod
     max_cohorts::Int
 end
-CharacteristicMethod(; max_cohorts::Int=200) = CharacteristicMethod(max_cohorts)
+CharacteristicMethod(; max_cohorts::Int = 200) = CharacteristicMethod(max_cohorts)
 
 """
     ImplicitFixedMeshUpwind <: AbstractPSPMMethod
@@ -457,7 +471,7 @@ stiff ODE solver. From Zhang et al. (2017), Joshi et al. (2023).
 struct ImplicitFixedMeshUpwind <: AbstractPSPMMethod
     n_mesh::Int
 end
-ImplicitFixedMeshUpwind(; n_mesh::Int=100) = ImplicitFixedMeshUpwind(n_mesh)
+ImplicitFixedMeshUpwind(; n_mesh::Int = 100) = ImplicitFixedMeshUpwind(n_mesh)
 
 """
     ImplicitEscalatorBoxcarTrain <: AbstractPSPMMethod
@@ -471,7 +485,7 @@ struct ImplicitEscalatorBoxcarTrain <: AbstractPSPMMethod
     max_cohorts::Int
     cohort_interval::Float64
 end
-function ImplicitEscalatorBoxcarTrain(; max_cohorts::Int=200, cohort_interval::Float64=1.0)
+function ImplicitEscalatorBoxcarTrain(; max_cohorts::Int = 200, cohort_interval::Float64 = 1.0)
     return ImplicitEscalatorBoxcarTrain(max_cohorts, cohort_interval)
 end
 
@@ -485,7 +499,7 @@ From Joshi et al. (2023).
 struct ImplicitCharacteristicMethod <: AbstractPSPMMethod
     max_cohorts::Int
 end
-function ImplicitCharacteristicMethod(; max_cohorts::Int=200)
+function ImplicitCharacteristicMethod(; max_cohorts::Int = 200)
     return ImplicitCharacteristicMethod(max_cohorts)
 end
 
@@ -502,7 +516,7 @@ From Joshi et al. (2023).
 struct LaxFriedrichsUpwind <: AbstractPSPMMethod
     n_mesh::Int
 end
-LaxFriedrichsUpwind(; n_mesh::Int=100) = LaxFriedrichsUpwind(n_mesh)
+LaxFriedrichsUpwind(; n_mesh::Int = 100) = LaxFriedrichsUpwind(n_mesh)
 
 """
     ImplicitLaxFriedrichsUpwind <: AbstractPSPMMethod
@@ -515,7 +529,7 @@ From Joshi et al. (2023).
 struct ImplicitLaxFriedrichsUpwind <: AbstractPSPMMethod
     n_mesh::Int
 end
-ImplicitLaxFriedrichsUpwind(; n_mesh::Int=100) = ImplicitLaxFriedrichsUpwind(n_mesh)
+ImplicitLaxFriedrichsUpwind(; n_mesh::Int = 100) = ImplicitLaxFriedrichsUpwind(n_mesh)
 
 """
     PSPMSpecies{T<:Real}
@@ -543,7 +557,7 @@ where β is the fecundity rate.
 - `fecundity_rate` — `β(x, E, t)` → fecundity at size x
 - `init_density` — `n₀(x)` → initial size distribution
 """
-struct PSPMSpecies{T<:Real,G,M,F,I} <: AbstractPSPMSpecies{T}
+struct PSPMSpecies{T <: Real, G, M, F, I} <: AbstractPSPMSpecies{T}
     name::Symbol
     x_birth::T
     x_max::T
@@ -553,18 +567,24 @@ struct PSPMSpecies{T<:Real,G,M,F,I} <: AbstractPSPMSpecies{T}
     init_density::I
 end
 
-function PSPMSpecies(name::Symbol;
-                     x_birth::Real, x_max::Real,
-                     growth_rate, mortality_rate, fecundity_rate,
-                     init_density)
+function PSPMSpecies(
+        name::Symbol;
+        x_birth::Real, x_max::Real,
+        growth_rate, mortality_rate, fecundity_rate,
+        init_density
+    )
     T = Float64
-    return PSPMSpecies{T,typeof(growth_rate),typeof(mortality_rate),
-                       typeof(fecundity_rate),typeof(init_density)}(name, T(x_birth),
-                                                                    T(x_max),
-                                                                    growth_rate,
-                                                                    mortality_rate,
-                                                                    fecundity_rate,
-                                                                    init_density)
+    return PSPMSpecies{
+        T, typeof(growth_rate), typeof(mortality_rate),
+        typeof(fecundity_rate), typeof(init_density),
+    }(
+        name, T(x_birth),
+        T(x_max),
+        growth_rate,
+        mortality_rate,
+        fecundity_rate,
+        init_density
+    )
 end
 
 # ============================================================================
@@ -588,7 +608,7 @@ Inter-stage boundary conditions are handled automatically by
 - `growth_rate` — `g(x, E, t)` → development (advection) rate
 - `mortality_rate` — `μ(x, E, t)` → mortality rate
 """
-struct PSPMStage{G,M}
+struct PSPMStage{G, M}
     name::Symbol
     x_birth::Float64
     x_max::Float64
@@ -596,12 +616,16 @@ struct PSPMStage{G,M}
     mortality_rate::M
 end
 
-function PSPMStage(name::Symbol; x_birth::Real=0.0, x_max::Real=1.0,
-                   growth_rate, mortality_rate)
-    return PSPMStage{typeof(growth_rate),typeof(mortality_rate)}(name, Float64(x_birth),
-                                                                 Float64(x_max),
-                                                                 growth_rate,
-                                                                 mortality_rate)
+function PSPMStage(
+        name::Symbol; x_birth::Real = 0.0, x_max::Real = 1.0,
+        growth_rate, mortality_rate
+    )
+    return PSPMStage{typeof(growth_rate), typeof(mortality_rate)}(
+        name, Float64(x_birth),
+        Float64(x_max),
+        growth_rate,
+        mortality_rate
+    )
 end
 
 """
@@ -637,21 +661,25 @@ sp = StagedPSPMSpecies(:insect;
     init_density = (stage, x) -> stage == 3 ? 1.0 : 0.0)
 ```
 """
-struct StagedPSPMSpecies{T<:Real,R,I} <: AbstractPSPMSpecies{T}
+struct StagedPSPMSpecies{T <: Real, R, I} <: AbstractPSPMSpecies{T}
     name::Symbol
     stages::Vector{<:PSPMStage}
     reproduction_flux::R
     init_density::I
 end
 
-function StagedPSPMSpecies(name::Symbol;
-                           stages::Vector{<:PSPMStage},
-                           reproduction_flux,
-                           init_density)
+function StagedPSPMSpecies(
+        name::Symbol;
+        stages::Vector{<:PSPMStage},
+        reproduction_flux,
+        init_density
+    )
     T = Float64
-    return StagedPSPMSpecies{T,typeof(reproduction_flux),typeof(init_density)}(name, stages,
-                                                                               reproduction_flux,
-                                                                               init_density)
+    return StagedPSPMSpecies{T, typeof(reproduction_flux), typeof(init_density)}(
+        name, stages,
+        reproduction_flux,
+        init_density
+    )
 end
 
 """
@@ -682,23 +710,26 @@ Accepts both single-PDE species (`PSPMSpecies`) and multi-stage species
 # Requires
 OrdinaryDiffEq.jl package extension for `solve()`.
 """
-struct PSPMProblem{T<:Real,E} <: AbstractContinuousPBDM
+struct PSPMProblem{T <: Real, E} <: AbstractContinuousPBDM
     species::Vector{<:AbstractPSPMSpecies{T}}
     environment::E
     method::AbstractPSPMMethod
-    tspan::Tuple{T,T}
+    tspan::Tuple{T, T}
     p::Any
 end
 
 function PSPMProblem(;
-                     species::Vector{<:AbstractPSPMSpecies},
-                     environment=nothing,
-                     method::AbstractPSPMMethod=FixedMeshUpwind(),
-                     tspan::Tuple{<:Real,<:Real},
-                     p=nothing)
+        species::Vector{<:AbstractPSPMSpecies},
+        environment = nothing,
+        method::AbstractPSPMMethod = FixedMeshUpwind(),
+        tspan::Tuple{<:Real, <:Real},
+        p = nothing
+    )
     T = Float64
-    return PSPMProblem{T,typeof(environment)}(species, environment, method,
-                                              (T(tspan[1]), T(tspan[2])), p)
+    return PSPMProblem{T, typeof(environment)}(
+        species, environment, method,
+        (T(tspan[1]), T(tspan[2])), p
+    )
 end
 
 """
@@ -730,11 +761,11 @@ Wraps the raw SciML solution and adds species-aware accessors.
 - `retcode::Symbol` — solver return code
 - `raw_sol` — underlying SciML solution object (for interpolation etc.)
 """
-struct ContinuousPBDMSolution{T<:Real,S}
+struct ContinuousPBDMSolution{T <: Real, S}
     t::Vector{T}
     u::Matrix{T}
     species_names::Vector{Symbol}
-    species_ranges::Dict{Symbol,UnitRange{Int}}
+    species_ranges::Dict{Symbol, UnitRange{Int}}
     retcode::Symbol
     raw_sol::S
 end
@@ -750,7 +781,7 @@ function species_trajectory(sol::ContinuousPBDMSolution, name::Symbol)
     haskey(sol.species_ranges, name) ||
         throw(KeyError("species $name not found"))
     r = sol.species_ranges[name]
-    return vec(sum(sol.u[r, :]; dims=1))
+    return vec(sum(sol.u[r, :]; dims = 1))
 end
 
 function species_trajectory(sol::ContinuousPBDMSolution, idx::Integer)
@@ -784,7 +815,7 @@ function final_abundance(sol::ContinuousPBDMSolution, idx::Integer)
 end
 
 function final_abundance(sol::ContinuousPBDMSolution{T}) where {T}
-    return Dict{Symbol,T}(name => final_abundance(sol, name) for name in sol.species_names)
+    return Dict{Symbol, T}(name => final_abundance(sol, name) for name in sol.species_names)
 end
 
 """
@@ -793,12 +824,14 @@ end
 
 Extract the biomass trajectory for a specific stage of a named species.
 """
-function stage_trajectory(sol::ContinuousPBDMSolution, name::Symbol,
-                          stage_idx::Int, prob::ContinuousPBDMProblem)
+function stage_trajectory(
+        sol::ContinuousPBDMSolution, name::Symbol,
+        stage_idx::Int, prob::ContinuousPBDMProblem
+    )
     ranges = species_state_ranges(prob)
     for (sn, si, r) in ranges
         if sn == name && si == stage_idx
-            return vec(sum(sol.u[r, :]; dims=1))
+            return vec(sum(sol.u[r, :]; dims = 1))
         end
     end
     return throw(KeyError("stage $stage_idx of species $name not found"))
@@ -808,6 +841,8 @@ function Base.show(io::IO, sol::ContinuousPBDMSolution)
     nt = length(sol.t)
     ns = length(sol.species_names)
     nv = size(sol.u, 1)
-    return print(io,
-                 "ContinuousPBDMSolution($nt timepoints, $ns species, $nv state vars, retcode=$(sol.retcode))")
+    return print(
+        io,
+        "ContinuousPBDMSolution($nt timepoints, $ns species, $nv state vars, retcode=$(sol.retcode))"
+    )
 end

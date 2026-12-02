@@ -12,7 +12,7 @@ using Test
     ]
 
     rendered = String[]
-    for d in readdir(vdir; join=true)
+    for d in readdir(vdir; join = true)
         isdir(d) || continue
         basename(d) in ("_freeze", ".quarto", "figures") && continue
         name = basename(d)

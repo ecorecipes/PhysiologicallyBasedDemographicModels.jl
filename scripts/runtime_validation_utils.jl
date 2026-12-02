@@ -29,7 +29,7 @@ Extract a Quarto vignette into a temporary Julia script, execute it, and
 return a small summary. The vignette globals remain available in `Main` for
 additional assertions in the caller.
 """
-function run_vignette_runtime(qmd_name::AbstractString; min_figures::Int=0)
+function run_vignette_runtime(qmd_name::AbstractString; min_figures::Int = 0)
     qmd_path = vignette_source_path(qmd_name)
 
     return mktempdir() do tmpdir
@@ -45,6 +45,6 @@ function run_vignette_runtime(qmd_name::AbstractString; min_figures::Int=0)
         end
 
         fig_count >= min_figures || error("Expected at least $min_figures figures from $qmd_name, found $fig_count")
-        return (; qmd=qmd_name, fig_count=fig_count)
+        return (; qmd = qmd_name, fig_count = fig_count)
     end
 end

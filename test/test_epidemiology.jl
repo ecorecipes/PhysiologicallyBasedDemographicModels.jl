@@ -40,7 +40,7 @@
             step_disease!(state, disease, 1.0)
         end
 
-        @test total_alive(state) ≈ initial atol=1e-6
+        @test total_alive(state) ≈ initial atol = 1.0e-6
     end
 
     @testset "R0" begin

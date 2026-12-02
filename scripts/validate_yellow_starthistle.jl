@@ -25,22 +25,24 @@ weevil_pupa_dev = BriereDevelopmentRate(1.2e-4, 8.0, 35.0)
 weevil_adult_dev = LinearDevelopmentRate(8.0, 35.0)
 
 # --- Figure 1: Development rate curves ---
-temps = range(0.0, 42.0, length=200)
+temps = range(0.0, 42.0, length = 200)
 weed_r = [development_rate(weed_dev, T) for T in temps]
 wegg_r = [development_rate(weevil_egg_dev, T) for T in temps]
 wlarva_r = [development_rate(weevil_larva_dev, T) for T in temps]
 wpupa_r = [development_rate(weevil_pupa_dev, T) for T in temps]
 
-fig1 = Figure(size=(700, 400))
-ax1 = Axis(fig1[1, 1],
-    xlabel="Temperature (C)", ylabel="Development rate (1/day)",
-    title="Yellow Starthistle and Biocontrol Agent Development")
-lines!(ax1, collect(temps), weed_r, label="Starthistle", linewidth=2, color=:green, linestyle=:dash)
-lines!(ax1, collect(temps), wegg_r, label="Weevil egg", linewidth=2, color=:red)
-lines!(ax1, collect(temps), wlarva_r, label="Weevil larva", linewidth=2, color=:orange)
-lines!(ax1, collect(temps), wpupa_r, label="Weevil pupa", linewidth=2, color=:blue)
-axislegend(ax1, position=:lt)
-save(joinpath(outdir, "devrate_curves.png"), fig1, px_per_unit=2)
+fig1 = Figure(size = (700, 400))
+ax1 = Axis(
+    fig1[1, 1],
+    xlabel = "Temperature (C)", ylabel = "Development rate (1/day)",
+    title = "Yellow Starthistle and Biocontrol Agent Development"
+)
+lines!(ax1, collect(temps), weed_r, label = "Starthistle", linewidth = 2, color = :green, linestyle = :dash)
+lines!(ax1, collect(temps), wegg_r, label = "Weevil egg", linewidth = 2, color = :red)
+lines!(ax1, collect(temps), wlarva_r, label = "Weevil larva", linewidth = 2, color = :orange)
+lines!(ax1, collect(temps), wpupa_r, label = "Weevil pupa", linewidth = 2, color = :blue)
+axislegend(ax1, position = :lt)
+save(joinpath(outdir, "devrate_curves.png"), fig1, px_per_unit = 2)
 println("Saved devrate_curves.png")
 
 # --- Figure 2: Weed phenology (California annual cycle) ---
@@ -70,23 +72,25 @@ for d in 1:365
     end
 end
 
-fig2 = Figure(size=(700, 400))
-ax2 = Axis(fig2[1, 1], xlabel="Day of year", ylabel="Biomass (g/plant)",
-    title="Yellow Starthistle Annual Phenology - Central Valley CA")
-lines!(ax2, 1:365, weed_biomass, label="Starthistle biomass", linewidth=2, color=:green)
-lines!(ax2, 1:365, ca_temps ./ 3.0, label="Temperature/3", linewidth=1, color=:orange, linestyle=:dash)
-vlines!(ax2, [90], color=:blue, linestyle=:dot, label="Bolt")
-vlines!(ax2, [150], color=:red, linestyle=:dot, label="Flower start")
-vlines!(ax2, [270], color=:brown, linestyle=:dot, label="Senescence")
-axislegend(ax2, position=:lt)
-save(joinpath(outdir, "weed_phenology.png"), fig2, px_per_unit=2)
+fig2 = Figure(size = (700, 400))
+ax2 = Axis(
+    fig2[1, 1], xlabel = "Day of year", ylabel = "Biomass (g/plant)",
+    title = "Yellow Starthistle Annual Phenology - Central Valley CA"
+)
+lines!(ax2, 1:365, weed_biomass, label = "Starthistle biomass", linewidth = 2, color = :green)
+lines!(ax2, 1:365, ca_temps ./ 3.0, label = "Temperature/3", linewidth = 1, color = :orange, linestyle = :dash)
+vlines!(ax2, [90], color = :blue, linestyle = :dot, label = "Bolt")
+vlines!(ax2, [150], color = :red, linestyle = :dot, label = "Flower start")
+vlines!(ax2, [270], color = :brown, linestyle = :dot, label = "Senescence")
+axislegend(ax2, position = :lt)
+save(joinpath(outdir, "weed_phenology.png"), fig2, px_per_unit = 2)
 println("Saved weed_phenology.png")
 
 # --- Figure 3: Weevil cohort at 25C ---
-e = LifeStage(:egg, DistributedDelay(8, 70.0; W0=0.0), weevil_egg_dev, 0.02)
-l = LifeStage(:larva, DistributedDelay(15, 250.0; W0=0.0), weevil_larva_dev, 0.015)
-p = LifeStage(:pupa, DistributedDelay(8, 100.0; W0=0.0), weevil_pupa_dev, 0.01)
-a = LifeStage(:adult, DistributedDelay(5, 350.0; W0=0.0), weevil_adult_dev, 0.03)
+e = LifeStage(:egg, DistributedDelay(8, 70.0; W0 = 0.0), weevil_egg_dev, 0.02)
+l = LifeStage(:larva, DistributedDelay(15, 250.0; W0 = 0.0), weevil_larva_dev, 0.015)
+p = LifeStage(:pupa, DistributedDelay(8, 100.0; W0 = 0.0), weevil_pupa_dev, 0.01)
+a = LifeStage(:adult, DistributedDelay(5, 350.0; W0 = 0.0), weevil_adult_dev, 0.03)
 e.delay.W[1] = 300.0
 
 pop = Population(:e_villosus, [e, l, p, a])
@@ -95,20 +99,22 @@ prob = PBDMProblem(pop, weather, (1, 200))
 sol = solve(prob, DirectIteration())
 
 nd = size(sol.stage_totals, 2) - 1
-fig3 = Figure(size=(700, 400))
-ax3 = Axis(fig3[1, 1], xlabel="Day", ylabel="Population",
-    title="E. villosus Cohort at 25C")
-lines!(ax3, 1:nd, sol.stage_totals[1, 2:end], label="Egg", linewidth=2, color=:red)
-lines!(ax3, 1:nd, sol.stage_totals[2, 2:end], label="Larva", linewidth=2, color=:orange)
-lines!(ax3, 1:nd, sol.stage_totals[3, 2:end], label="Pupa", linewidth=2, color=:blue)
-lines!(ax3, 1:nd, sol.stage_totals[4, 2:end], label="Adult", linewidth=2, color=:black)
-axislegend(ax3, position=:rt)
-save(joinpath(outdir, "sim_constant_25C.png"), fig3, px_per_unit=2)
+fig3 = Figure(size = (700, 400))
+ax3 = Axis(
+    fig3[1, 1], xlabel = "Day", ylabel = "Population",
+    title = "E. villosus Cohort at 25C"
+)
+lines!(ax3, 1:nd, sol.stage_totals[1, 2:end], label = "Egg", linewidth = 2, color = :red)
+lines!(ax3, 1:nd, sol.stage_totals[2, 2:end], label = "Larva", linewidth = 2, color = :orange)
+lines!(ax3, 1:nd, sol.stage_totals[3, 2:end], label = "Pupa", linewidth = 2, color = :blue)
+lines!(ax3, 1:nd, sol.stage_totals[4, 2:end], label = "Adult", linewidth = 2, color = :black)
+axislegend(ax3, position = :rt)
+save(joinpath(outdir, "sim_constant_25C.png"), fig3, px_per_unit = 2)
 println("Saved sim_constant_25C.png")
 
 # --- Figure 4: Biocontrol impact (with vs without weevils) ---
 # Model seed production as inverse of weevil larval pressure on flower heads
-# No weevils: mortality 0.015; with weevils: mortality 0.015 (same pest, 
+# No weevils: mortality 0.015; with weevils: mortality 0.015 (same pest,
 # but we track seed reduction via weevil-driven flower head destruction)
 
 # Run weevils in CA climate during flowering season (May-Sep, days 120-270)
@@ -121,26 +127,28 @@ scenarios_bc = [
     ("E. villosus + B. orientalis", 0.045, :green),
 ]
 
-fig4 = Figure(size=(700, 400))
-ax4 = Axis(fig4[1, 1], xlabel="Day (flowering season)", ylabel="Total weevil/seed count",
-    title="Biocontrol Impact on Starthistle Seed Production")
+fig4 = Figure(size = (700, 400))
+ax4 = Axis(
+    fig4[1, 1], xlabel = "Day (flowering season)", ylabel = "Total weevil/seed count",
+    title = "Biocontrol Impact on Starthistle Seed Production"
+)
 
 for (label, mort, col) in scenarios_bc
-    e4 = LifeStage(:egg, DistributedDelay(8, 70.0; W0=0.0), weevil_egg_dev, 0.02)
-    l4 = LifeStage(:larva, DistributedDelay(15, 250.0; W0=0.0), weevil_larva_dev, mort)
-    p4 = LifeStage(:pupa, DistributedDelay(8, 100.0; W0=0.0), weevil_pupa_dev, 0.01)
-    a4 = LifeStage(:adult, DistributedDelay(5, 350.0; W0=0.0), weevil_adult_dev, 0.03)
+    e4 = LifeStage(:egg, DistributedDelay(8, 70.0; W0 = 0.0), weevil_egg_dev, 0.02)
+    l4 = LifeStage(:larva, DistributedDelay(15, 250.0; W0 = 0.0), weevil_larva_dev, mort)
+    p4 = LifeStage(:pupa, DistributedDelay(8, 100.0; W0 = 0.0), weevil_pupa_dev, 0.01)
+    a4 = LifeStage(:adult, DistributedDelay(5, 350.0; W0 = 0.0), weevil_adult_dev, 0.03)
     a4.delay.W[1] = 100.0
     pop4 = Population(:weevil, [e4, l4, p4, a4])
     w4 = WeatherSeries([DailyWeather(T) for T in flower_temps])
     prob4 = PBDMProblem(pop4, w4, (1, n_flower))
     sol4 = solve(prob4, DirectIteration())
     nd4 = size(sol4.stage_totals, 2) - 1
-    total4 = vec(sum(sol4.stage_totals[:, 2:end], dims=1))
-    lines!(ax4, 1:nd4, total4, label=label, linewidth=2, color=col)
+    total4 = vec(sum(sol4.stage_totals[:, 2:end], dims = 1))
+    lines!(ax4, 1:nd4, total4, label = label, linewidth = 2, color = col)
 end
-axislegend(ax4, position=:rt)
-save(joinpath(outdir, "biocontrol_impact.png"), fig4, px_per_unit=2)
+axislegend(ax4, position = :rt)
+save(joinpath(outdir, "biocontrol_impact.png"), fig4, px_per_unit = 2)
 println("Saved biocontrol_impact.png")
 
 # --- Figure 5: Climate suitability across CA regions ---
@@ -151,28 +159,30 @@ regions = [
     ("Southern CA", 19.0, 7.0, :purple),
 ]
 
-fig5 = Figure(size=(700, 400))
-ax5 = Axis(fig5[1, 1], xlabel="Day (May-Sep)", ylabel="Total weevil population",
-    title="Biocontrol Agent Performance Across CA Regions")
+fig5 = Figure(size = (700, 400))
+ax5 = Axis(
+    fig5[1, 1], xlabel = "Day (May-Sep)", ylabel = "Total weevil population",
+    title = "Biocontrol Agent Performance Across CA Regions"
+)
 
 for (label, tmean, tamp, col) in regions
     tvec = [tmean + tamp * sin(2 * pi * (d - 100) / 365) for d in 120:270]
     n_r = length(tvec)
-    e5 = LifeStage(:egg, DistributedDelay(8, 70.0; W0=0.0), weevil_egg_dev, 0.02)
-    l5 = LifeStage(:larva, DistributedDelay(15, 250.0; W0=0.0), weevil_larva_dev, 0.015)
-    p5 = LifeStage(:pupa, DistributedDelay(8, 100.0; W0=0.0), weevil_pupa_dev, 0.01)
-    a5 = LifeStage(:adult, DistributedDelay(5, 350.0; W0=0.0), weevil_adult_dev, 0.03)
+    e5 = LifeStage(:egg, DistributedDelay(8, 70.0; W0 = 0.0), weevil_egg_dev, 0.02)
+    l5 = LifeStage(:larva, DistributedDelay(15, 250.0; W0 = 0.0), weevil_larva_dev, 0.015)
+    p5 = LifeStage(:pupa, DistributedDelay(8, 100.0; W0 = 0.0), weevil_pupa_dev, 0.01)
+    a5 = LifeStage(:adult, DistributedDelay(5, 350.0; W0 = 0.0), weevil_adult_dev, 0.03)
     a5.delay.W[1] = 100.0
     pop5 = Population(:weevil, [e5, l5, p5, a5])
     w5 = WeatherSeries([DailyWeather(T) for T in tvec])
     prob5 = PBDMProblem(pop5, w5, (1, n_r))
     sol5 = solve(prob5, DirectIteration())
     nd5 = size(sol5.stage_totals, 2) - 1
-    total5 = vec(sum(sol5.stage_totals[:, 2:end], dims=1))
-    lines!(ax5, 1:nd5, total5, label=label, linewidth=2, color=col)
+    total5 = vec(sum(sol5.stage_totals[:, 2:end], dims = 1))
+    lines!(ax5, 1:nd5, total5, label = label, linewidth = 2, color = col)
 end
-axislegend(ax5, position=:rt)
-save(joinpath(outdir, "climate_suitability.png"), fig5, px_per_unit=2)
+axislegend(ax5, position = :rt)
+save(joinpath(outdir, "climate_suitability.png"), fig5, px_per_unit = 2)
 println("Saved climate_suitability.png")
 
 println("\nAll 5 figures generated successfully!")
