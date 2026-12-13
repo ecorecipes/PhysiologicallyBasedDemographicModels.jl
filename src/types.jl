@@ -111,8 +111,15 @@ end
 """
     BriereDevelopmentRate(a, T_lower, T_upper)
 
-Brière nonlinear development rate:
-`r(T) = a * T * (T - T_lower) * sqrt(max(0, T_upper - T))` for T_lower ≤ T ≤ T_upper.
+Brière-1 nonlinear development rate:
+`r(T) = a * T * (T - T_lower) * sqrt(max(0, T_upper - T))` for `T_lower ≤ T ≤ T_upper`.
+
+With standard published Brière parameters `a` (typically `1e-5` to `1e-3`), `r(T)` has units
+of fractional stage completion per day (`day⁻¹`), **not** degree-days per day. When paired
+with a [`DistributedDelay`](@ref) inside [`LifeStage`](@ref), set `τ = 1.0` (dimensionless
+stage completion, so mean transit time at temperature `T` is `1 / r(T)` days) and express
+`μ` per unit of stage completion—or use [`LinearDevelopmentRate`](@ref) when `τ` is given
+in degree-days.
 """
 struct BriereDevelopmentRate{T <: Real} <: AbstractDevelopmentRate
     a::T
@@ -136,6 +143,10 @@ end
 
 Logan Type III development rate:
 `r(T) = ψ * (exp(ρ * T) - exp(ρ * T_upper - (T_upper - T) / ΔT))`.
+
+As with [`BriereDevelopmentRate`](@ref), standard published parameters return fractional
+development per day (`day⁻¹`); pair with `DistributedDelay(k, 1.0)` unless `ψ` is
+explicitly scaled to degree-days per day.
 """
 struct LoganDevelopmentRate{T <: Real} <: AbstractDevelopmentRate
     ψ::T
@@ -181,8 +192,11 @@ end
 """
     degree_days(model, T)
 
-Compute degree-day accumulation for one day at temperature `T`.
-For `LinearDevelopmentRate`, this is `max(0, T - T_lower)`.
+Compute one day's physiological time increment at temperature `T` in the units of `model`:
+- For [`LinearDevelopmentRate`](@ref): degree-days per day (`max(0, min(T_upper - T_lower, T - T_lower))`).
+- For fractional-rate models such as [`BriereDevelopmentRate`](@ref) and
+  [`LoganDevelopmentRate`](@ref): delegates to `development_rate(model, T)` (fractional stage
+  completion per day when using standard `day⁻¹` parameters; pair with `DistributedDelay(k, 1.0)`).
 """
 function degree_days(m::LinearDevelopmentRate, T::Real)
     return development_rate(m, T)
@@ -205,7 +219,7 @@ and variance `σ² = τ²/k`. The flow rate from substage `i` is `r_i = (k/τ) *
 
 # Fields
 - `k::Int`: Number of substages (higher k → tighter distribution)
-- `τ::T`: Mean developmental time in degree-days
+- `τ::T`: Mean developmental time in physiological time units matching `dev_rate` (degree-days for `LinearDevelopmentRate`, or `1.0` for fractional `day⁻¹` models such as `BriereDevelopmentRate`)
 - `W::Vector{T}`: Substage state vector (mass, numbers, or other quantity)
 """
 struct DistributedDelay{T <: Real}
@@ -492,9 +506,9 @@ modeled with a distributed delay and optional attrition.
 
 # Fields
 - `name::Symbol`: Stage identifier
-- `delay::DistributedDelay{T}`: Erlang k-substage delay for maturation
+- `delay::DistributedDelay{T}`: Erlang k-substage delay for maturation (with `τ` in the same physiological time units as `dev_rate`)
 - `dev_rate::AbstractDevelopmentRate`: Temperature-dependent development rate
-- `μ::T`: Background mortality rate (per degree-day)
+- `μ::T`: Background mortality rate per unit of physiological time (per degree-day for `LinearDevelopmentRate`, or per stage-completion unit when `τ = 1.0`)
 """
 struct LifeStage{T <: Real, D <: AbstractDevelopmentRate}
     name::Symbol

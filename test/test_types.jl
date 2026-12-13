@@ -19,6 +19,17 @@
         @test development_rate(bdr, 36.0) == 0.0
         @test development_rate(bdr, 20.0) > 0.0
         @test_throws ArgumentError BriereDevelopmentRate(-1.0, 6.0, 35.0)
+
+        # Unit-consistency check (PhysiologicallyBasedDemographicModels-001):
+        # Fractional Briere rate (1/day) paired with τ = 1.0 advances on a realistic
+        # multi-day timescale, matching a degree-day LinearDevelopmentRate paired with τ in DD.
+        fly_briere = BriereDevelopmentRate(2.0e-4, 10.0, 35.0)
+        fly_lin = LinearDevelopmentRate(10.0, 35.0)
+        @test development_rate(fly_briere, 25.0) ≈ 2.0e-4 * 25.0 * 15.0 * sqrt(10.0)
+        @test degree_days(fly_lin, 25.0) == 15.0
+        # Mean transit time at 25°C: τ / rate -> ~4.22 days (Brière, τ=1) vs ~3.33 days (Linear, τ=50 DD)
+        @test 1.0 / development_rate(fly_briere, 25.0) ≈ 4.21637 atol = 1.0e-4
+        @test 50.0 / degree_days(fly_lin, 25.0) ≈ 50.0 / 15.0 atol = 1.0e-12
     end
 
     @testset "LoganDevelopmentRate" begin

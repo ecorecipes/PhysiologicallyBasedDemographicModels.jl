@@ -9,6 +9,15 @@ semantic versioning once a `1.0` is tagged.
 
 ### Fixed
 
+- **PhysiologicallyBasedDemographicModels-001** (#11 Olive climate & #28 Olive–*Bactrocera*):
+  fixed unit mismatch where olive fly `LifeStage` definitions passed a fractional
+  `BriereDevelopmentRate` (`~0.07–0.27 / day`) into degree-day `DistributedDelay` stages
+  (`τ = 50–500 DD`), causing season DD to stall at `~44 DD` instead of `~2,600 DD`.
+  Switched degree-day fly stages in `11_olive_climate.qmd` and `28_olive_bactrocera.qmd`
+  to `fly_linear` (`LinearDevelopmentRate`, `DD/day`), clarified the physiological-time
+  unit contract in `src/types.jl` docstrings (`DD` for `LinearDevelopmentRate` vs
+  `τ = 1.0` for fractional `day⁻¹` models like `BriereDevelopmentRate` and
+  `LoganDevelopmentRate`), and added unit-consistency regression tests in `test/test_types.jl`.
 - **#32 Oleander scale** — the parasitoids now persist. Each day's parasitized
   hosts were multiplied by the immature emergence fraction `dd/τ` (about 0.02–0.05)
   and the rest discarded, so a parasitoid's gain per degree-day (at most
