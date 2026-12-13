@@ -976,4 +976,146 @@ import PhysiologicallyBasedDemographicModels: _total_substages
         totals = staged_species_stage_totals(sol, sp, 20)
         @test size(totals, 2) == 2
     end
+
+    @testset "PSPM conservative FMU mass conservation & EBT/CM reproduction parity" begin
+        # PhysiologicallyBasedDemographicModels-002: von Bertalanffy growth g = γ(x_max - x),
+        # μ = 0, no births => total N(t) must be conserved (no spurious -g' mortality).
+        γ = 1.0
+        sp_vb = PSPMSpecies(
+            :vb;
+            x_birth = 0.0, x_max = 10.0,
+            growth_rate = (x, E, t) -> γ * (10.0 - x),
+            mortality_rate = (x, E, t) -> 0.0,
+            fecundity_rate = (x, E, t) -> 0.0,
+            init_density = (x) -> x < 5.0 ? 2.0 : 0.0
+        )
+        nm = 100
+        dx = 10.0 / nm
+        for meth in (FixedMeshUpwind(n_mesh = nm), LaxFriedrichsUpwind(n_mesh = nm))
+            sol = solve_pspm(
+                PSPMProblem(species = [sp_vb], method = meth, tspan = (0.0, 3.0));
+                saveat = [0.0, 0.5, 1.0, 2.0, 3.0], reltol = 1.0e-7, abstol = 1.0e-9
+            )
+            N0 = sum(sol.u[:, 1]) * dx
+            for k in 2:length(sol.t)
+                @test sum(sol.u[:, k]) * dx / N0 ≈ 1.0 atol = 1.0e-4
+            end
+        end
+
+        # Constant mortality μ = 0.3 => N(t)/N0 ≈ exp(-μ t)
+        μ_const = 0.3
+        sp_mort = PSPMSpecies(
+            :vb_mort;
+            x_birth = 0.0, x_max = 10.0,
+            growth_rate = (x, E, t) -> γ * (10.0 - x),
+            mortality_rate = (x, E, t) -> μ_const,
+            fecundity_rate = (x, E, t) -> 0.0,
+            init_density = (x) -> x < 5.0 ? 2.0 : 0.0
+        )
+        sol_m = solve_pspm(
+            PSPMProblem(species = [sp_mort], method = FixedMeshUpwind(n_mesh = nm), tspan = (0.0, 2.0));
+            saveat = [0.0, 1.0, 2.0], reltol = 1.0e-7, abstol = 1.0e-9
+        )
+        N0_m = sum(sol_m.u[:, 1]) * dx
+        @test sum(sol_m.u[:, 2]) * dx / N0_m ≈ exp(-μ_const * 1.0) atol = 1.0e-3
+        @test sum(sol_m.u[:, 3]) * dx / N0_m ≈ exp(-μ_const * 2.0) atol = 1.0e-3
+
+        # PhysiologicallyBasedDemographicModels-003: EBT and CM with reproduction agree with FMU,
+        # remove cohorts past x_max, and transfer staged species across stages
+        sp_rep = PSPMSpecies(
+            :repro;
+            x_birth = 0.5, x_max = 10.0,
+            growth_rate = (x, E, t) -> 0.2 * (1.0 - x / 10.0),
+            mortality_rate = (x, E, t) -> 0.02,
+            fecundity_rate = (x, E, t) -> x > 2.0 ? 0.05 : 0.0,
+            init_density = (x) -> x < 5.0 ? 10.0 : 0.0
+        )
+        sol_fmu = solve_pspm(
+            PSPMProblem(species = [sp_rep], method = FixedMeshUpwind(n_mesh = 100), tspan = (0.0, 30.0));
+            reltol = 1.0e-6, abstol = 1.0e-8
+        )
+        dx_r = (sp_rep.x_max - sp_rep.x_birth) / 100
+        N_fmu = sum(sol_fmu.u[:, end]) * dx_r
+
+        sol_ebt = solve_pspm(
+            PSPMProblem(
+                species = [sp_rep],
+                method = EscalatorBoxcarTrain(max_cohorts = 60, cohort_interval = 0.5),
+                tspan = (0.0, 30.0)
+            );
+            reltol = 1.0e-6, abstol = 1.0e-8
+        )
+        N_ebt = sum(sol_ebt.u[2:2:end, end])
+        @test isapprox(N_ebt, N_fmu; rtol = 0.05)
+
+        sol_cm = solve_pspm(
+            PSPMProblem(
+                species = [sp_rep],
+                method = CharacteristicMethod(max_cohorts = 60),
+                tspan = (0.0, 30.0)
+            );
+            reltol = 1.0e-6, abstol = 1.0e-8
+        )
+        N_cm = sum(sol_cm.u[3:3:end, end])
+        @test isapprox(N_cm, N_fmu; rtol = 0.05)
+
+        # Exit at x_max: constant growth g=1.0 on [0, 1], t=5 => all initial cohorts removed
+        sp_exit = PSPMSpecies(
+            :exit;
+            x_birth = 0.0, x_max = 1.0,
+            growth_rate = (x, E, t) -> 1.0,
+            mortality_rate = (x, E, t) -> 0.0,
+            fecundity_rate = (x, E, t) -> 0.0,
+            init_density = (x) -> 5.0
+        )
+        sol_ebt_ex = solve_pspm(
+            PSPMProblem(
+                species = [sp_exit],
+                method = EscalatorBoxcarTrain(max_cohorts = 20, cohort_interval = 0.2),
+                tspan = (0.0, 3.0)
+            )
+        )
+        @test sum(sol_ebt_ex.u[2:2:end, end]) < 1.0e-6
+
+        sol_cm_ex = solve_pspm(
+            PSPMProblem(
+                species = [sp_exit],
+                method = CharacteristicMethod(max_cohorts = 20),
+                tspan = (0.0, 3.0)
+            )
+        )
+        @test sum(sol_cm_ex.u[3:3:end, end]) < 1.0e-6
+
+        # Staged transfer: initial mass in stage 1 (g=1, [0,1]) transfers into stage 2 (g=0, [0,1])
+        sp_st = StagedPSPMSpecies(
+            :staged_transfer;
+            stages = [
+                PSPMStage(:juv; x_birth = 0.0, x_max = 1.0, growth_rate = (x, E, t) -> 1.0, mortality_rate = (x, E, t) -> 0.0),
+                PSPMStage(:adult; x_birth = 0.0, x_max = 1.0, growth_rate = (x, E, t) -> 0.0, mortality_rate = (x, E, t) -> 0.0),
+            ],
+            reproduction_flux = (E, t, totals) -> 0.0,
+            init_density = (stage, x) -> stage == 1 ? 10.0 : 0.0
+        )
+        sol_st_ebt = solve_pspm(
+            PSPMProblem(
+                species = [sp_st],
+                method = EscalatorBoxcarTrain(max_cohorts = 20, cohort_interval = 0.1),
+                tspan = (0.0, 2.5)
+            )
+        )
+        # Stage 2 occupies indices 41:80 (N at even indices 42:2:80)
+        N_adult_ebt = sum(sol_st_ebt.u[42:2:80, end])
+        @test isapprox(N_adult_ebt, 10.0; rtol = 0.05)
+
+        sol_st_cm = solve_pspm(
+            PSPMProblem(
+                species = [sp_st],
+                method = CharacteristicMethod(max_cohorts = 20),
+                tspan = (0.0, 2.5)
+            )
+        )
+        # Stage 2 occupies indices 61:120 (N at 63:3:120)
+        N_adult_cm = sum(sol_st_cm.u[63:3:120, end])
+        @test isapprox(N_adult_cm, 10.0; rtol = 0.05)
+    end
 end
