@@ -64,8 +64,8 @@ post-audit fix; the parenthetical shows the pre-fix grade.
 | 39 | [Economics of Bt Cotton in China](39_china_bt_cotton/39_china_bt_cotton.md) | — | B |
 | 40 | [Fall Armyworm Establishment Risk in Europe](40_spodoptera_frugiperda/40_spodoptera_frugiperda.md) | `@Gilioli2023Spodoptera` | A |
 | 41 | [Olive Fruit Fly Population Dynamics](41_olive_fly_ode/41_olive_fly_ode.md) | `@Rossini2022BactroceraODE` | A |
-| 42 | [Biological Control of Spodoptera exigua](42_spodoptera_biocontrol/42_spodoptera_biocontrol.md) | `@GarayNarvaez2015Spodoptera` | B |
-| 43 | [Philaenus spumarius Phenology Model](43_philaenus_phenology/43_philaenus_phenology.md) | `@Sweidan2025PhilaenusPhenology` | A |
+| 42 | [Biological Control of Spodoptera exigua](42_spodoptera_biocontrol/42_spodoptera_biocontrol.md) | — (illustrative pedagogical model) | N |
+| 43 | [Philaenus spumarius Phenology Model](43_philaenus_phenology/43_philaenus_phenology.md) | — (illustrative pedagogical model) | N |
 | 44 | [Physiological Risk Index for Pest Establishment](44_risk_index/44_risk_index.md) | `@Ndjomatchoua2024RiskIndex` | A |
 | 45 | [Drosophila suzukii Adult Male Dynamics](45_dsuzukii_pde/45_dsuzukii_pde.md) | `@Rossini2020DSuzukiiMales` | A |
 | 46 | [Mediterranean Fruit Fly Under Climate Change](46_medfly_kolmogorov/46_medfly_kolmogorov.md) | `@Gilioli2022CeratitisNonlinear` | B |

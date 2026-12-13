@@ -627,10 +627,12 @@ timing.
 
 <div id="ref-Weber2026Xylella" class="csl-entry">
 
-Weber, Luca, Luca Rossini, Beatrice Gardella, et al. 2026.
-“Temperature-Driven Eco-Epidemiological Model for *Xylella Fastidiosa*
-in Mediterranean Olive Groves.” *Science of The Total Environment* 968:
-175840. <https://doi.org/10.1016/j.scitotenv.2026.175840>.
+Weber, Igor Daniel, Anna Simonetto, Enrico Bertoldi, Paola Gervasio,
+Maria Saponari, Crescenza Dongiovanni, Juan Antonio Navas-Cortés, and
+Gianni Gilioli. 2026. “Physiologically-Based Eco-Epidemiological Model
+of *Xylella Fastidiosa* Infection in Olive Groves.” *Ecological
+Modelling* 516: 111546.
+<https://doi.org/10.1016/j.ecolmodel.2026.111546>.
 
 </div>
 
