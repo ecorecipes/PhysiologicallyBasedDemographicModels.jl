@@ -54,12 +54,18 @@ via Quarto to HTML, PDF, and GitHub-flavoured Markdown.
 
 ## Installation
 
-This package is not yet registered in the Julia General registry. Install
-directly from GitHub:
+`PhysiologicallyBasedDemographicModels.jl` requires Julia 1.13 or later. Install via [EcorecipesRegistry](https://github.com/ecorecipes/EcorecipesRegistry):
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/ecorecipes/PhysiologicallyBasedDemographicModels.jl")
+Pkg.Registry.add(url="https://github.com/ecorecipes/EcorecipesRegistry.git")
+Pkg.add("PhysiologicallyBasedDemographicModels")
+```
+
+To run the vignettes from a local clone (including `CairoMakie`, `OrdinaryDiffEq`, and sibling packages), activate and instantiate `vignettes/Project.toml`:
+
+```sh
+julia --project=vignettes -e 'using Pkg; Pkg.instantiate()'
 ```
 
 ## Quick start

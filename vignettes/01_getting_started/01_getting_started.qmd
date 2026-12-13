@@ -30,9 +30,20 @@ The core ideas are:
 
 ## Installation
 
-```{julia}
-println("using Pkg")
-println("Pkg.develop(path=joinpath(@__DIR__, \"..\", \"..\"))")
+Install `PhysiologicallyBasedDemographicModels.jl` (Julia 1.13+) via [EcorecipesRegistry](https://github.com/ecorecipes/EcorecipesRegistry):
+
+```julia
+using Pkg
+Pkg.Registry.add(url="https://github.com/ecorecipes/EcorecipesRegistry.git")
+Pkg.add("PhysiologicallyBasedDemographicModels")
+```
+
+To run the vignettes from a clone of this repository with all plotting and companion
+packages (`CairoMakie`, `OrdinaryDiffEq`, etc.) installed, activate the `vignettes/`
+environment:
+
+```sh
+julia --project=vignettes -e 'using Pkg; Pkg.instantiate()'
 ```
 
 ## A Minimal Example: Single-Stage Insect Cohort
