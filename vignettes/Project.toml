@@ -16,7 +16,7 @@ StructuredPopulationCore = "33358fd2-7d60-4541-bded-caea801370e0"
 DynamicalResilience = {rev = "main", url = "https://github.com/ecorecipes/DynamicalResilience.jl"}
 MatrixProjectionModels = {rev = "main", url = "https://github.com/ecorecipes/MatrixProjectionModels.jl"}
 PhysiologicallyBasedDemographicModels = {path = ".."}
-StructuredPopulationCore = {rev = "main", url = "https://github.com/ecorecipes/ProjectionModels.jl"}
+StructuredPopulationCore = {rev = "main", url = "https://github.com/ecorecipes/StructuredPopulationCore.jl"}
 
 [compat]
 CairoMakie = "0.12, 0.13, 0.14, 0.15"

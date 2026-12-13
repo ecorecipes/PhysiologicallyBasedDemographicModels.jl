@@ -23,7 +23,7 @@ OrdinaryDiffEq = "1dea7af3-3e70-54e6-95c3-0bf5283fa5ed"
 DynamicalResilience = {rev = "main", url = "https://github.com/ecorecipes/DynamicalResilience.jl"}
 EcologicalInterfaces = {rev = "main", url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
 ResilienceCore = {rev = "main", url = "https://github.com/ecorecipes/ResilienceCore.jl"}
-StructuredPopulationCore = {rev = "main", url = "https://github.com/ecorecipes/ProjectionModels.jl"}
+StructuredPopulationCore = {rev = "main", url = "https://github.com/ecorecipes/StructuredPopulationCore.jl"}
 
 [extensions]
 DelayDiffEqExt = ["DelayDiffEq", "OrdinaryDiffEq"]

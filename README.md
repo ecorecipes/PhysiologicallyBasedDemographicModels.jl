@@ -7,7 +7,7 @@ popularised by Gutierrez, Ponti, and collaborators.
 
 This package is the **application and reference suite** for the projection-model
 workspace. It is the exactness oracle that validates the shared abstractions in
-[ProjectionModels.jl](https://github.com/ecorecipes/ProjectionModels.jl)
+[StructuredPopulationCore.jl](https://github.com/ecorecipes/StructuredPopulationCore.jl)
 and the continuous-time backends in
 [FiniteStatePopulationDynamics.jl](https://github.com/ecorecipes/FiniteStatePopulationDynamics.jl)
 and
@@ -96,7 +96,7 @@ Recent fixes and refactors are listed in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Related
 
-- [ProjectionModels.jl](https://github.com/ecorecipes/ProjectionModels.jl)
+- [StructuredPopulationCore.jl](https://github.com/ecorecipes/StructuredPopulationCore.jl)
   — shared `StructuredPopulationCore` abstractions used by every package in this stack
 - [MatrixProjectionModels.jl](https://github.com/ecorecipes/MatrixProjectionModels.jl)
   — discrete-stage, discrete-time matrix projection models
