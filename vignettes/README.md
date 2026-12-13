@@ -1,6 +1,6 @@
 # Vignettes — `PhysiologicallyBasedDemographicModels.jl`
 
-This directory contains 64 worked vignettes (Quarto `.qmd`).
+This directory contains 66 worked vignettes (Quarto `.qmd`).
 Most reproduce a published PBDM study end-to-end; vignettes 50–56 are
 API/feature documentation, and #49 is an original speculative scenario.
 
@@ -87,6 +87,8 @@ post-audit fix; the parenthetical shows the pre-fix grade.
 | 62 | [SIT Overflooding Ratio for Screwworm Eradication](62_screwworm_sit/62_screwworm_sit.md) | — | B |
 | 63 | [Bayesian Inference of Stage-Specific Mortality](63_bayesian_mortality/63_bayesian_mortality.md) | — | **B** (was C) |
 | 64 | [Tritrophic Biocontrol Design for Brown Marmorated Stink Bug](64_bmsb_tritrophic/64_bmsb_tritrophic.md) | — | **B** (was C) |
+| 65 | [Resilience and Side-Effect Auditing in PBDMs](65_resilience/65_resilience.md) | — | N |
+| 66 | [Bridging PBDMs to Matrix Projection Models](66_pbdm_mpm_bridge/66_pbdm_mpm_bridge.md) | — | N |
 
 ## Building
 
@@ -96,7 +98,7 @@ cd vignettes/01_getting_started
 quarto render 01_getting_started.qmd --to gfm   # or html, pdf
 ```
 
-Render all 64 in batch:
+Render all 66 in batch:
 ```bash
 bash scripts/render_all_vignettes.sh gfm    # or html, pdf
 ```
