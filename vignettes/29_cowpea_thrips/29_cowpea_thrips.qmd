@@ -188,7 +188,9 @@ const SLA_COWPEA = 0.035   # m²/g dry mass
 const EXTINCTION_COEFF = 0.65
 
 # Photosynthetic conversion: MJ/m²/day → g CH₂O/m²/day
-const RADIATION_CONV = 0.26  # Loomis & Williams 1963
+# CASAS / Loomis & Williams (1963): cal cm⁻² d⁻¹ ÷ 3.875 = g CH₂O m⁻² d⁻¹;
+# with 1 MJ m⁻² = 23.9 cal cm⁻², factor is 23.9 / 3.875 ≈ 6.17 g CH₂O / MJ.
+const RADIATION_CONV = 23.9 / 3.875  # ≈ 6.17 g CH₂O per MJ (Loomis & Williams 1963)
 
 # Frazer-Gilbert functional response for photosynthesis
 photo_response = FraserGilbertResponse(1.0)

@@ -54,7 +54,7 @@ post-audit fix; the parenthetical shows the pre-fix grade.
 | 29 | [Cowpea–Thrips Agroecosystem in West Africa](29_cowpea_thrips/29_cowpea_thrips.md) | `@Tamo1993Cowpea` | **B** (was C) |
 | 30 | [Common Bean Growth Types I–III: Yield Prediction](30_bean_growth/30_bean_growth.md) | — | **B** (was C) |
 | 31 | [Cotton–Boll Weevil Interaction in Brazil](31_cotton_boll_weevil/31_cotton_boll_weevil.md) | — | B |
-| 32 | [Oleander Scale Regulation by Competing Parasitoids](32_oleander_scale/32_oleander_scale.md) | `@Gutierrez2007OleanderScale` | B |
+| 32 | [Oleander Scale Regulation by Competing Parasitoids](32_oleander_scale/32_oleander_scale.md) | `@Gutierrez2007OleanderScale` | C |
 | 33 | [Rice–Fish Integrated Agroecosystem](33_rice_fish_agroecosystem/33_rice_fish_agroecosystem.md) | `@DOultremont2002RiceFish` | B |
 | 34 | [Plant–Aphid–Parasitoid Tritrophic Dynamics](34_plant_aphid_parasite/34_plant_aphid_parasite.md) | `@Gilbert1973PlantAphidParasite` | **A** (was B) |
 | 35 | [Golden Delicious Apple Tree Growth Model](35_apple_tree/35_apple_tree.md) | `@Baumgartner1986Apple` | B |

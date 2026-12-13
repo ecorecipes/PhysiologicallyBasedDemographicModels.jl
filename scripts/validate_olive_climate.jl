@@ -48,7 +48,8 @@ const FLY_DD_ADULT = 600.0
 
 # Ponti et al. (2009) yield regression (Eqn 3, Sardinia):
 #   Yield(g DM/tree) = 3363.7 + 1.6·DDa − 84.2·DDb − 0.9·mm   R²=0.47
-olive_yield_model = WeatherYieldModel(1.6, -0.9, -0.002, 3363.7)
+ponti_olive_yield(dda::Real, ddb::Real, rain_mm::Real) =
+    3363.7 + 1.6 * dda - 84.2 * ddb - 0.9 * rain_mm
 
 # Ponti et al. (2009) fly regression (Eqn 4):
 #   log₁₀(pupae) = 0.00730·DDa − 0.034·DDb + 0.0087·Blmday − 0.00036·mm
@@ -126,7 +127,7 @@ end
 """Full regional simulation: yield, fly density, actual yield."""
 function simulate_region(T_mean, amplitude, rain_mm)
     idx = compute_climate_indices(T_mean, amplitude; rain_mm)
-    pot_y = max(0.0, predict_yield(olive_yield_model, idx.dda, rain_mm))
+    pot_y = max(0.0, ponti_olive_yield(idx.dda, idx.ddb, rain_mm))
     log10_fly = predict_fly_log10(idx.dda, idx.ddb, idx.bloom_day, rain_mm)
     pupae = 10.0^log10_fly   # pupae per tree
     act_y = actual_yield(fly_damage, pupae, pot_y)

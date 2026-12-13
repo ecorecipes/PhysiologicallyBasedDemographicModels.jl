@@ -67,17 +67,22 @@ Pkg.add(url="https://github.com/ecorecipes/PhysiologicallyBasedDemographicModels
 ```julia
 using PhysiologicallyBasedDemographicModels
 
-# Build a single-species stage-structured population.
-pop = make_cotton_plant()             # example builder from the vignettes
-sys = PopulationSystem(:cotton => PopulationComponent(pop))
+# Define a 3-stage insect lifecycle
+dev = LinearDevelopmentRate(10.0, 35.0)  # base 10 °C, upper 35 °C
 
-prob = PBDMProblem(
-    SingleSpeciesPBDM(),
-    sys,
-    (1, 200);
-    weather = make_daily_weather(),
-)
-sol = solve(prob, DirectIteration())
+egg   = LifeStage(:egg,   DistributedDelay(10, 100.0; W0 = 50.0), dev, 0.05)
+larva = LifeStage(:larva, DistributedDelay(15, 200.0; W0 = 0.0),  dev, 0.03)
+adult = LifeStage(:adult, DistributedDelay(8,  150.0; W0 = 0.0),  dev, 0.02)
+
+pop = Population(:insect, [egg, larva, adult])
+
+# Simulate over 180 days with sinusoidal temperature
+weather = SinusoidalWeather(22.0, 8.0)
+prob = PBDMProblem(pop, weather, (1, 180))
+sol = solve(prob)
+
+println("Peak population: ", maximum(total_population(sol)))
+println("Phenology (50% maturation): day ", phenology(sol))
 ```
 
 See the [`vignettes/`](vignettes/) directory for fully worked examples.

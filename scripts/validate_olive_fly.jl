@@ -3,8 +3,8 @@
 # on olive (Olea europaea) in Puglia, Italy.
 #
 # Literature references:
-#   Gutierrez et al. (2009) Ecol. Model. 220:1579–1597
-#   Ponti et al. (2014) Ecol. Model. 296:66–79
+#   Gutierrez, A.P., Ponti, L. & Cossu, Q.A. (2009) Climatic Change 95:195–217
+#   Ponti, L., Gutierrez, A.P., Ruti, P.M. & Dell'Aquila, A. (2014) PNAS 111:5598–5603
 #
 # Generates five PNG figures in scripts/figures/olive_fly/.
 
