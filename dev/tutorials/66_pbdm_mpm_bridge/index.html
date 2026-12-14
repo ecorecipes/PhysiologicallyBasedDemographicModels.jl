@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>PBDM → MPM Coarse-Graining Bridge · PhysiologicallyBasedDemographicModels.jl</title><meta name="title" content="PBDM → MPM Coarse-Graining Bridge · PhysiologicallyBasedDemographicModels.jl"/><meta property="og:title" content="PBDM → MPM Coarse-Graining Bridge · PhysiologicallyBasedDemographicModels.jl"/><meta property="twitter:title" content="PBDM → MPM Coarse-Graining Bridge · PhysiologicallyBasedDemographicModels.jl"/><meta name="description" content="Documentation for PhysiologicallyBasedDemographicModels.jl."/><meta property="og:description" content="Documentation for PhysiologicallyBasedDemographicModels.jl."/><meta property="twitter:description" content="Documentation for PhysiologicallyBasedDemographicModels.jl."/><meta property="og:url" content="https://ecorecipes.github.io/PhysiologicallyBasedDemographicModels.jl/tutorials/66_pbdm_mpm_bridge/"/><meta property="twitter:url" content="https://ecorecipes.github.io/PhysiologicallyBasedDemographicModels.jl/tutorials/66_pbdm_mpm_bridge/"/><link rel="canonical" href="https://ecorecipes.github.io/PhysiologicallyBasedDemographicModels.jl/tutorials/66_pbdm_mpm_bridge/"/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">PhysiologicallyBasedDemographicModels.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Tutorials</span><ul><li><a class="tocitem" href="../01_getting_started/">Getting Started with PBDMs</a></li><li><a class="tocitem" href="../02_cotton_plant/">Cotton Plant Model</a></li><li><a class="tocitem" href="../03_coffee_berry_borer/">Coffee Berry Borer Lifecycle</a></li><li><a class="tocitem" href="../04_grapevine/">Grapevine Carbon-Nitrogen Model</a></li><li><a class="tocitem" href="../05_lobesia_overwintering/">Lobesia Overwintering and Diapause</a></li><li><a class="tocitem" href="../06_bt_cotton_resistance/">Bt Cotton Resistance Evolution</a></li><li><a class="tocitem" href="../07_pesticide_resistance/">Pesticide Resistance Optimization</a></li><li><a class="tocitem" href="../08_screwworm_sit/">Screwworm SIT Eradication</a></li><li><a class="tocitem" href="../09_bt_cotton_india/">Indian Bt Cotton Bioeconomics</a></li><li><a class="tocitem" href="../10_tsetse_ecosocial/">Tsetse-Cattle-Human Ecosocial Model</a></li><li><a class="tocitem" href="../11_olive_climate/">Mediterranean Olive Climate Economics</a></li><li><a class="tocitem" href="../12_cassava_mealybug/">Cassava Mealybug Biocontrol in Africa</a></li><li><a class="tocitem" href="../13_medfly_invasion/">Mediterranean Fruit Fly Invasive Potential</a></li><li><a class="tocitem" href="../14_east_coast_fever/">East Coast Fever in African Livestock</a></li><li><a class="tocitem" href="../15_rice_weed_competition/">Rice–Weed Competition</a></li><li><a class="tocitem" href="../16_aedes_albopictus/">Aedes albopictus Invasion Risk in Europe</a></li><li><a class="tocitem" href="../17_pink_bollworm/">Pink Bollworm Climate Limits</a></li><li><a class="tocitem" href="../18_vine_mealybug/">Vine Mealybug Biocontrol</a></li><li><a class="tocitem" href="../19_bmsb_biocontrol/">Brown Marmorated Stink Bug Biocontrol</a></li><li><a class="tocitem" href="../20_cabbage_maggot/">Cabbage Root Fly Diapause Dynamics</a></li><li><a class="tocitem" href="../21_tomato_ipm/">Processing Tomato Crop-Pest Management</a></li><li><a class="tocitem" href="../22_tuta_absoluta/">Tuta absoluta Invasion Risk Assessment</a></li><li><a class="tocitem" href="../23_yellow_starthistle/">Yellow Starthistle Biological Control</a></li><li><a class="tocitem" href="../24_asian_citrus_psyllid/">Asian Citrus Psyllid and Citrus Greening Disease</a></li><li><a class="tocitem" href="../25_bemisia_tabaci/">Bemisia tabaci Invasion Risk in Europe</a></li><li><a class="tocitem" href="../26_light_brown_apple_moth/">Light Brown Apple Moth Invasion Potential</a></li><li><a class="tocitem" href="../27_spotted_alfalfa_aphid/">Spotted Alfalfa Aphid Biological Control</a></li><li><a class="tocitem" href="../28_olive_bactrocera/">Olive–Olive Fly System Under Climate Warming</a></li><li><a class="tocitem" href="../29_cowpea_thrips/">Cowpea–Thrips Agroecosystem in West Africa</a></li><li><a class="tocitem" href="../30_bean_growth/">Common Bean Growth Types I–III: Yield Prediction</a></li><li><a class="tocitem" href="../31_cotton_boll_weevil/">Cotton–Boll Weevil Interaction in Brazil</a></li><li><a class="tocitem" href="../32_oleander_scale/">Oleander Scale Regulation by Competing Parasitoids</a></li><li><a class="tocitem" href="../33_rice_fish_agroecosystem/">Rice–Fish Integrated Agroecosystem</a></li><li><a class="tocitem" href="../34_plant_aphid_parasite/">Plant–Aphid–Parasitoid Tritrophic Dynamics</a></li><li><a class="tocitem" href="../35_apple_tree/">Golden Delicious Apple Tree Growth Model</a></li><li><a class="tocitem" href="../36_fusarium_nematode/">Fusarium Wilt and Root-Knot Nematode in Cotton</a></li><li><a class="tocitem" href="../37_whitefly_autoparasitoid/">Cotton-Whitefly-Autoparasitoid Dynamics</a></li><li><a class="tocitem" href="../38_tropical_fruit_flies/">Tropical Fruit Fly Invasive Potential Under Climate Change</a></li><li><a class="tocitem" href="../39_china_bt_cotton/">Economics of Bt Cotton in China</a></li><li><a class="tocitem" href="../40_spodoptera_frugiperda/">Fall Armyworm Establishment Risk in Europe</a></li><li><a class="tocitem" href="../41_olive_fly_ode/">Olive Fruit Fly Population Dynamics</a></li><li><a class="tocitem" href="../42_spodoptera_biocontrol/">Biological Control of Spodoptera exigua</a></li><li><a class="tocitem" href="../43_philaenus_phenology/">Philaenus spumarius Phenology Model</a></li><li><a class="tocitem" href="../44_risk_index/">Physiological Risk Index for Pest Establishment</a></li><li><a class="tocitem" href="../45_dsuzukii_pde/">Drosophila suzukii Adult Male Dynamics</a></li><li><a class="tocitem" href="../46_medfly_kolmogorov/">Mediterranean Fruit Fly Under Climate Change</a></li><li><a class="tocitem" href="../47_consumer_resource/">Stage-Structured Consumer-Resource Dynamics</a></li><li><a class="tocitem" href="../48_xylella_ecoepi/">Xylella fastidiosa Transmission in Olive Groves</a></li><li><a class="tocitem" href="../49_bombus_hsp/">Genetically Modified Thermal Tolerance in Bombus terrestris</a></li><li><a class="tocitem" href="../50_type_hierarchy/">Type Hierarchy Reference</a></li><li><a class="tocitem" href="../51_state_variables/">State Variables, Bulk Populations, and Phase Callbacks</a></li><li><a class="tocitem" href="../52_extended_rules_events/">Extended Rules and Scheduled Events</a></li><li><a class="tocitem" href="../53_theory_helpers/">Theoretical Helpers — Compensation, Isoclines, and Assembly</a></li><li><a class="tocitem" href="../54_continuous_pspm/">Continuous-Time and PSPM Formulations</a></li><li><a class="tocitem" href="../55_management_economics/">Management Optimisation and Economics</a></li><li><a class="tocitem" href="../56_ensembles_misc/">Ensembles, Filters, and Weather Helpers</a></li><li><a class="tocitem" href="../57_verticillium_dp/">Verticillium Wilt — Multi-Season Dynamic-Programming Management</a></li><li><a class="tocitem" href="../58_cbb_bioeconomics/">Coffee Berry Borer — Bio-Economic Analysis of Control Tactics</a></li><li><a class="tocitem" href="../59_olive_climate/">Olive / Olive-Fly Bio-Economics under Climate Warming</a></li><li><a class="tocitem" href="../60_tuta_absoluta_invasion/">Invasion-Risk Assessment for <em>Tuta absoluta</em> — a Mechanistic PBDM</a></li><li><a class="tocitem" href="../61_lobesia_voltinism/">Voltinism Shifts of <em>Lobesia botrana</em> under Climate Warming</a></li><li><a class="tocitem" href="../62_screwworm_sit/">SIT Overflooding Ratio for Screwworm Eradication</a></li><li><a class="tocitem" href="../63_bayesian_mortality/">Bayesian Inference of Stage-Specific Mortality</a></li><li><a class="tocitem" href="../64_bmsb_tritrophic/">Tritrophic Biocontrol Design for Brown Marmorated Stink Bug</a></li><li><a class="tocitem" href="../65_resilience/">Resilience of PBDMs: Temperature, Annual Cycles and Recovery</a></li><li class="is-active"><a class="tocitem" href>PBDM → MPM Coarse-Graining Bridge</a><ul class="internal"><li><a class="tocitem" href="#Introduction"><span>Introduction</span></a></li><li><a class="tocitem" href="#A-three-stage-insect-PBDM"><span>A three-stage insect PBDM</span></a></li><li><a class="tocitem" href="#Bridge-1:-Exact-substage-MPM"><span>Bridge 1: Exact substage MPM</span></a></li><li><a class="tocitem" href="#Bridge-2:-Collapsed-Lefkovitch-MPM"><span>Bridge 2: Collapsed Lefkovitch MPM</span></a></li><li><a class="tocitem" href="#Comparison-of-eigenanalysis"><span>Comparison of eigenanalysis</span></a></li><li><a class="tocitem" href="#Life-history-metrics"><span>Life-history metrics</span></a></li><li><a class="tocitem" href="#Why-the-Lefkovitch-approximation-is-lossy"><span>Why the Lefkovitch approximation is lossy</span></a></li><li><a class="tocitem" href="#Summary"><span>Summary</span></a></li><li><a class="tocitem" href="#References"><span>References</span></a></li></ul></li></ul></li><li><span class="tocitem">API Reference</span><ul><li><a class="tocitem" href="../../api/types/">Types &amp; Traits</a></li><li><a class="tocitem" href="../../api/weather/">Weather &amp; Forcing</a></li><li><a class="tocitem" href="../../api/dynamics/">Dynamics</a></li><li><a class="tocitem" href="../../api/problems/">Problem &amp; Solution</a></li><li><a class="tocitem" href="../../api/analysis/">Analysis</a></li><li><a class="tocitem" href="../../api/interactions/">Multi-Species Interactions</a></li><li><a class="tocitem" href="../../api/economics/">Economics</a></li><li><a class="tocitem" href="../../api/genetics/">Genetics</a></li><li><a class="tocitem" href="../../api/epidemiology/">Epidemiology</a></li><li><a class="tocitem" href="../../api/utilities/">Utilities</a></li><li><a class="tocitem" href="../../api/core/">Core Abstractions</a></li><li><a class="tocitem" href="../../api/resilience/">Resilience</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Tutorials</a></li><li class="is-active"><a href>PBDM → MPM Coarse-Graining Bridge</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>PBDM → MPM Coarse-Graining Bridge</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ecorecipes/PhysiologicallyBasedDemographicModels.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="PBDM-MPM-Coarse-Graining-Bridge"><a class="docs-heading-anchor" href="#PBDM-MPM-Coarse-Graining-Bridge">PBDM → MPM Coarse-Graining Bridge</a><a id="PBDM-MPM-Coarse-Graining-Bridge-1"></a><a class="docs-heading-anchor-permalink" href="#PBDM-MPM-Coarse-Graining-Bridge" title="Permalink"></a></h1><ul><li><a href="#introduction">Introduction</a></li><li><a href="#a-three-stage-insect-pbdm">A three-stage insect PBDM</a><ul><li><a href="#build-the-pbdm">Build the PBDM</a></li><li><a href="#run-the-pbdm-simulation">Run the PBDM simulation</a></li></ul></li><li><a href="#bridge-1-exact-substage-mpm">Bridge 1: Exact substage MPM</a></li><li><a href="#bridge-2-collapsed-lefkovitch-mpm">Bridge 2: Collapsed Lefkovitch MPM</a></li><li><a href="#comparison-of-eigenanalysis">Comparison of eigenanalysis</a></li><li><a href="#life-history-metrics">Life-history metrics</a></li><li><a href="#why-the-lefkovitch-approximation-is-lossy">Why the Lefkovitch approximation is lossy</a></li><li><a href="#summary">Summary</a></li><li><a href="#references">References</a></li></ul><h2 id="Introduction"><a class="docs-heading-anchor" href="#Introduction">Introduction</a><a id="Introduction-1"></a><a class="docs-heading-anchor-permalink" href="#Introduction" title="Permalink"></a></h2><p>Physiologically-based demographic models (PBDMs) and matrix projection models (MPMs) represent two different levels of resolution for structured population dynamics. A PBDM tracks individuals through <span>$k$</span>-substage distributed delays driven by physiological time (degree-days), while a Lefkovitch MPM approximates each life stage as a single compartment with geometric stage-duration distributions.</p><p>This vignette shows how to <strong>coarse-grain</strong> a PBDM into an equivalent Lefkovitch matrix, compare growth rates, and understand the approximation error introduced by collapsing the Erlang-distributed stage durations to geometric ones.</p><p>We demonstrate two levels of bridge:</p><ol><li><strong>Exact substage MPM</strong>: a <span>$(k_1 + k_2 + \cdots + k_S)$</span>-dimensional  matrix that preserves the PBDM’s Erlang delay structure — this  yields an exact correspondence.</li><li><strong>Collapsed Lefkovitch MPM</strong>: an <span>$S$</span>-dimensional matrix that  approximates the PBDM — this introduces a known approximation error.</li></ol><pre><code class="language-julia hljs">using PhysiologicallyBasedDemographicModels
+using MatrixProjectionModels
+using StructuredPopulationCore
+using LinearAlgebra
+
+const PBDM = PhysiologicallyBasedDemographicModels
+const MPM  = MatrixProjectionModels
+const SPC  = StructuredPopulationCore</code></pre><pre><code class="nohighlight hljs">StructuredPopulationCore</code></pre><h2 id="A-three-stage-insect-PBDM"><a class="docs-heading-anchor" href="#A-three-stage-insect-PBDM">A three-stage insect PBDM</a><a id="A-three-stage-insect-PBDM-1"></a><a class="docs-heading-anchor-permalink" href="#A-three-stage-insect-PBDM" title="Permalink"></a></h2><p>We model a generic holometabolous insect with three life stages (egg, larva, adult) at a constant temperature of 15°C.</p><pre><code class="language-julia hljs"># Fixed temperature
+T_const = 15.0
+T_base  = 10.0   # lower developmental threshold
+T_max   = 35.0   # upper developmental threshold
+
+# Stage parameters:  name, substages(k), duration(τ DD), mortality(μ per DD)
+stage_params = [
+    (:egg,    5,  80.0, 0.005),
+    (:larva, 10, 200.0, 0.008),
+    (:adult,  3, 150.0, 0.012),
+]
+
+# Reproduction: adults produce eggs at rate β per degree-day
+β_fecundity = 0.5  # eggs per DD per adult</code></pre><pre><code class="nohighlight hljs">0.5</code></pre><h3 id="Build-the-PBDM"><a class="docs-heading-anchor" href="#Build-the-PBDM">Build the PBDM</a><a id="Build-the-PBDM-1"></a><a class="docs-heading-anchor-permalink" href="#Build-the-PBDM" title="Permalink"></a></h3><pre><code class="language-julia hljs">dev = PBDM.LinearDevelopmentRate(T_base, T_max)
+dd_per_day = PBDM.degree_days(dev, T_const)
+println(&quot;Degree-days per day at $(T_const)°C: &quot;, dd_per_day)
+
+stages = [
+    PBDM.LifeStage(name,
+        PBDM.DistributedDelay(k, τ; W0 = (name == :egg ? 100.0 : 0.0)),
+        dev, μ)
+    for (name, k, τ, μ) in stage_params
+]
+
+pop = PBDM.Population(:insect, stages)
+println(&quot;Total substages: &quot;, sum(s.delay.k for s in pop.stages))</code></pre><pre><code class="nohighlight hljs">Degree-days per day at 15.0°C: 5.0
+Total substages: 18</code></pre><h3 id="Run-the-PBDM-simulation"><a class="docs-heading-anchor" href="#Run-the-PBDM-simulation">Run the PBDM simulation</a><a id="Run-the-PBDM-simulation-1"></a><a class="docs-heading-anchor-permalink" href="#Run-the-PBDM-simulation" title="Permalink"></a></h3><p>We run for 500 days with reproduction feeding maturation output (adults) back as egg inflow, creating a closed life cycle.</p><pre><code class="language-julia hljs">using Statistics
+
+weather = PBDM.WeatherSeries(fill(T_const, 500); day_offset = 1)
+
+n_days = 500
+stage_history = zeros(length(stages), n_days)
+total_history = zeros(n_days)
+growth_rates  = zeros(n_days)
+
+for d in 1:n_days
+    wd = PBDM.get_weather(weather, d)
+    dd = PBDM.degree_days(dev, wd.T_mean)
+
+    # Reproduction: total adult population × fecundity × dd → egg inflow
+    adult_total = PBDM.delay_total(pop.stages[end].delay)
+    egg_inflow = β_fecundity * dd * adult_total
+
+    result = PBDM.step_population!(pop, wd; inflow = egg_inflow)
+
+    for j in eachindex(stages)
+        stage_history[j, d] = result.stage_totals[j]
+    end
+    total_history[d] = sum(result.stage_totals)
+    if d &gt; 1 &amp;&amp; total_history[d-1] &gt; 0
+        growth_rates[d] = total_history[d] / total_history[d-1]
+    end
+end
+
+println(&quot;Final populations:&quot;)
+for (i, (name, _, _, _)) in enumerate(stage_params)
+    println(&quot;  $(name): $(round(stage_history[i, end]; digits=1))&quot;)
+end
+println(&quot;  Total: $(round(total_history[end]; digits=1))&quot;)
+
+# Asymptotic daily growth rate (geometric mean over last 100 days)
+λ_pbdm = exp(mean(log.(growth_rates[end-99:end])))
+println(&quot;\nPBDM asymptotic daily λ ≈ &quot;, round(λ_pbdm; digits=6))</code></pre><pre><code class="nohighlight hljs">Final populations:
+  egg: 1.203253634e8
+  larva: 7.42637083e7
+  adult: 4.9091432e6
+  Total: 1.994982149e8
+
+PBDM asymptotic daily λ ≈ 1.027878</code></pre><h2 id="Bridge-1:-Exact-substage-MPM"><a class="docs-heading-anchor" href="#Bridge-1:-Exact-substage-MPM">Bridge 1: Exact substage MPM</a><a id="Bridge-1:-Exact-substage-MPM-1"></a><a class="docs-heading-anchor-permalink" href="#Bridge-1:-Exact-substage-MPM" title="Permalink"></a></h2><p>At constant temperature <span>$T$</span>, the daily degree-days <span>$d = r(T)$</span> are constant. Each substage <span>$i$</span> within stage <span>$s$</span> has:</p><ul><li><strong>Transition rate</strong> out of substage: <span>$\alpha_s = k_s \cdot d / \tau_s$</span></li><li><strong>Mortality rate</strong>: <span>$\mu_s \cdot d$</span></li><li><strong>Survival and stasis probability</strong>: <span>$\sigma_s = 1 - \alpha_s - \mu_s d$</span> (for <span>$\alpha_s + \mu_s d &lt; 1$</span>)</li></ul><p>The full substage transition matrix is block-bidiagonal:</p><pre><code class="language-julia hljs">function build_substage_mpm(stage_params, dd_per_day, β_fecundity)
+    n_total = sum(p[2] for p in stage_params)
+    A = zeros(n_total, n_total)
+
+    offset = 0
+    for (s, (name, k, τ, μ)) in enumerate(stage_params)
+        α = k * dd_per_day / τ     # substage transition rate
+        d_mort = μ * dd_per_day    # daily mortality
+        σ = 1.0 - α - d_mort      # stasis probability
+
+        if σ &lt; 0
+            @warn &quot;Negative stasis for stage $name: σ=$σ. Clamping to 0.&quot;
+            σ = 0.0
+        end
+
+        for i in 1:k
+            row = offset + i
+            A[row, row] = σ  # stay in substage
+
+            if i &lt; k
+                A[row + 1, row] = α  # advance to next substage (within stage)
+            elseif s &lt; length(stage_params)
+                # Interstage transition: last substage → first of next stage
+                A[offset + k + 1, row] = α
+            end
+        end
+
+        offset += k
+    end
+
+    # Reproduction: ALL adult substages → first egg substage
+    adult_offset = sum(p[2] for p in stage_params[1:end-1])
+    k_adult = stage_params[end][2]
+    for i in 1:k_adult
+        A[1, adult_offset + i] += β_fecundity * dd_per_day
+    end
+
+    return A
+end
+
+A_sub = build_substage_mpm(stage_params, dd_per_day, β_fecundity)
+println(&quot;Substage matrix size: &quot;, size(A_sub))
+
+mpm_sub = MPM.MatrixProjectionModel(A_sub)
+λ_sub = MPM.lambda(mpm_sub)
+println(&quot;Substage MPM λ = &quot;, round(λ_sub; digits=6))
+println(&quot;PBDM λ         = &quot;, round(λ_pbdm; digits=6))
+println(&quot;Relative error  = &quot;, round(abs(λ_sub - λ_pbdm)/λ_pbdm * 100; digits=3), &quot;%&quot;)</code></pre><pre><code class="nohighlight hljs">Substage matrix size: (18, 18)
+Substage MPM λ = 1.027896
+PBDM λ         = 1.027878
+Relative error  = 0.002%</code></pre><p>The substage MPM should match the PBDM growth rate closely because it represents the <strong>same Erlang delay dynamics</strong> as the distributed-delay equations.</p><h2 id="Bridge-2:-Collapsed-Lefkovitch-MPM"><a class="docs-heading-anchor" href="#Bridge-2:-Collapsed-Lefkovitch-MPM">Bridge 2: Collapsed Lefkovitch MPM</a><a id="Bridge-2:-Collapsed-Lefkovitch-MPM-1"></a><a class="docs-heading-anchor-permalink" href="#Bridge-2:-Collapsed-Lefkovitch-MPM" title="Permalink"></a></h2><p>The standard Lefkovitch approximation collapses all substages of each life stage into a single compartment. This introduces geometric (memoryless) stage-duration distributions in place of the Erlang distributions.</p><p>For each stage <span>$s$</span> at constant temperature:</p><ul><li><strong>Mean duration</strong> in days: <span>$T_s = \tau_s / d$</span> where <span>$d$</span> = DD per day</li><li><strong>Daily survival</strong>: <span>$\sigma_s = \exp(-\mu_s \cdot d)$</span></li><li><strong>Daily development probability</strong>: <span>$\gamma_s = 1 / T_s$</span></li><li><strong>Stasis probability</strong>: <span>$p_s = \sigma_s \cdot (1 - \gamma_s)$</span></li><li><strong>Transition probability</strong>: <span>$g_s = \sigma_s \cdot \gamma_s$</span></li></ul><pre><code class="language-julia hljs">function build_lefkovitch_mpm(stage_params, dd_per_day, β_fecundity)
+    S = length(stage_params)
+    L = zeros(S, S)
+
+    for (s, (name, k, τ, μ)) in enumerate(stage_params)
+        T_days = τ / dd_per_day
+        σ_daily = exp(-μ * dd_per_day)
+        γ = 1.0 / T_days
+        p = σ_daily * (1 - γ)   # stasis
+        g = σ_daily * γ          # transition
+
+        L[s, s] = p
+
+        if s &lt; S
+            L[s+1, s] = g
+        end
+    end
+
+    # Reproduction: adults → eggs (all adults contribute)
+    L[1, S] += β_fecundity * dd_per_day
+
+    return L
+end
+
+L = build_lefkovitch_mpm(stage_params, dd_per_day, β_fecundity)
+println(&quot;Lefkovitch matrix:&quot;)
+display(round.(L; digits=4))
+
+mpm_lef = MPM.MatrixProjectionModel(L)
+λ_lef = MPM.lambda(mpm_lef)
+println(&quot;\nLefkovitch MPM λ = &quot;, round(λ_lef; digits=6))
+println(&quot;Substage  MPM λ  = &quot;, round(λ_sub; digits=6))
+println(&quot;PBDM λ           = &quot;, round(λ_pbdm; digits=6))
+println(&quot;Lefkovitch error  = &quot;, round(abs(λ_lef - λ_pbdm)/λ_pbdm * 100; digits=3), &quot;%&quot;)
+println(&quot;Substage error    = &quot;, round(abs(λ_sub - λ_pbdm)/λ_pbdm * 100; digits=3), &quot;%&quot;)</code></pre><pre><code class="nohighlight hljs">Lefkovitch matrix:
+
+Lefkovitch MPM λ = 1.075065
+Substage  MPM λ  = 1.027896
+PBDM λ           = 1.027878
+Lefkovitch error  = 4.591%
+Substage error    = 0.002%
+
+3×3 Matrix{Float64}:
+ 0.9144  0.0     2.5
+ 0.061   0.9368  0.0
+ 0.0     0.024   0.9104</code></pre><h2 id="Comparison-of-eigenanalysis"><a class="docs-heading-anchor" href="#Comparison-of-eigenanalysis">Comparison of eigenanalysis</a><a id="Comparison-of-eigenanalysis-1"></a><a class="docs-heading-anchor-permalink" href="#Comparison-of-eigenanalysis" title="Permalink"></a></h2><pre><code class="language-julia hljs">println(&quot;=&quot;^60)
+println(&quot;Eigenanalysis comparison&quot;)
+println(&quot;=&quot;^60)
+println()
+println(&quot;Growth rate λ:&quot;)
+println(&quot;  PBDM (simulation)  = &quot;, round(λ_pbdm; digits=6))
+println(&quot;  Substage MPM       = &quot;, round(λ_sub; digits=6))
+println(&quot;  Lefkovitch MPM     = &quot;, round(λ_lef; digits=6))
+println()
+println(&quot;Damping ratio (time to convergence):&quot;)
+println(&quot;  Substage MPM  = &quot;, round(SPC.damping_ratio(A_sub); digits=4))
+println(&quot;  Lefkovitch    = &quot;, round(SPC.damping_ratio(L); digits=4))
+println()
+
+# Stable stage distribution (collapsed to life stages)
+w_sub = SPC.stable_distribution(A_sub)
+offset = 0
+w_collapsed = zeros(length(stage_params))
+for (s, (_, k, _, _)) in enumerate(stage_params)
+    w_collapsed[s] = sum(w_sub[offset+1:offset+k])
+    offset += k
+end
+w_collapsed ./= sum(w_collapsed)
+
+w_lef = SPC.stable_distribution(L)
+
+println(&quot;Stable stage distribution:&quot;)
+for (i, (name, _, _, _)) in enumerate(stage_params)
+    println(&quot;  $(name): substage=$(round(w_collapsed[i]; digits=4))  &quot; *
+            &quot;lefkovitch=$(round(w_lef[i]; digits=4))&quot;)
+end</code></pre><pre><code class="nohighlight hljs">============================================================
+Eigenanalysis comparison
+============================================================
+
+Growth rate λ:
+  PBDM (simulation)  = 1.027878
+  Substage MPM       = 1.027896
+  Lefkovitch MPM     = 1.075065
+
+Damping ratio (time to convergence):
+  Substage MPM  = 1.0182
+  Lefkovitch    = 1.2594
+
+Stable stage distribution:
+  egg: substage=0.611  lefkovitch=0.6644
+  larva: substage=0.3652  lefkovitch=0.2929
+  adult: substage=0.0238  lefkovitch=0.0427</code></pre><h2 id="Life-history-metrics"><a class="docs-heading-anchor" href="#Life-history-metrics">Life-history metrics</a><a id="Life-history-metrics-1"></a><a class="docs-heading-anchor-permalink" href="#Life-history-metrics" title="Permalink"></a></h2><p>Since we have the U/F decomposition for the Lefkovitch matrix, we can compute life-history metrics that are not directly available from the PBDM.</p><pre><code class="language-julia hljs">S = length(stage_params)
+U_lef = copy(L)
+U_lef[1, S] = 0.0   # zero out reproduction = U matrix
+F_lef = zeros(S, S)
+F_lef[1, S] = β_fecundity * dd_per_day
+
+R0_lef = MPM.net_repro_rate(U_lef, F_lef)
+T_lef  = MPM.gen_time(U_lef, F_lef)
+
+println(&quot;Lefkovitch life-history metrics:&quot;)
+println(&quot;  R₀ (net reproductive rate) = &quot;, round(R0_lef; digits=4))
+println(&quot;  T  (generation time, days) = &quot;, round(T_lef; digits=2))
+println()
+# Euler–Lotka check: λ ≈ R0^(1/T)
+λ_euler = R0_lef^(1/T_lef)
+println(&quot;Euler–Lotka check: R₀^(1/T) = &quot;, round(λ_euler; digits=6),
+        &quot;  (vs λ = &quot;, round(λ_lef; digits=6), &quot;)&quot;)</code></pre><pre><code class="nohighlight hljs">Lefkovitch life-history metrics:
+  R₀ (net reproductive rate) = 7.5414
+  T  (generation time, days) = 27.91
+
+Euler–Lotka check: R₀^(1/T) = 1.075065  (vs λ = 1.075065)</code></pre><h2 id="Why-the-Lefkovitch-approximation-is-lossy"><a class="docs-heading-anchor" href="#Why-the-Lefkovitch-approximation-is-lossy">Why the Lefkovitch approximation is lossy</a><a id="Why-the-Lefkovitch-approximation-is-lossy-1"></a><a class="docs-heading-anchor-permalink" href="#Why-the-Lefkovitch-approximation-is-lossy" title="Permalink"></a></h2><p>The Lefkovitch matrix assumes <strong>geometric</strong> (memoryless) stage durations. An individual that has been in a stage for many days is just as likely to transition as one that just entered. The PBDM’s distributed delay uses <strong>Erlang (<span>$k$</span>-substage)</strong> distributions, where stage durations are more tightly concentrated around the mean.</p><p>The practical effect is:</p><ul><li>The Lefkovitch model overestimates variance in stage duration.</li><li>This broadens the transient dynamics and can shift λ relative to the Erlang-based model.</li><li>The error shrinks as the number of substages <span>$k \to 1$</span> (both models agree in the geometric limit) and is largest when <span>$k$</span> is large (tight Erlang distribution, far from geometric).</li></ul><p>The substage MPM preserves the Erlang structure exactly by keeping all <span>$k$</span> substages as separate matrix rows/columns.</p><h2 id="Summary"><a class="docs-heading-anchor" href="#Summary">Summary</a><a id="Summary-1"></a><a class="docs-heading-anchor-permalink" href="#Summary" title="Permalink"></a></h2><table><tr><th style="text-align: right">Model</th><th style="text-align: right">λ</th><th style="text-align: right">Substages</th><th style="text-align: right">Duration distribution</th></tr><tr><td style="text-align: right">PBDM simulation</td><td style="text-align: right">≈ observed</td><td style="text-align: right"><span>$\sum k_s$</span></td><td style="text-align: right">Erlang</td></tr><tr><td style="text-align: right">Substage MPM</td><td style="text-align: right">exact match</td><td style="text-align: right"><span>$\sum k_s$</span></td><td style="text-align: right">Erlang</td></tr><tr><td style="text-align: right">Lefkovitch MPM</td><td style="text-align: right">approximate</td><td style="text-align: right"><span>$S$</span></td><td style="text-align: right">Geometric</td></tr></table><p><strong>Key insight:</strong> The PBDM ↔ MPM bridge is <strong>exact</strong> when the matrix preserves the substage structure, and <strong>approximate</strong> when stages are collapsed. The collapsed Lefkovitch model is a convenient low-dimensional summary, but its growth rate can deviate from the PBDM when stage durations are strongly non-geometric (<span>$k \gg 1$</span>).</p><h2 id="References"><a class="docs-heading-anchor" href="#References">References</a><a id="References-1"></a><a class="docs-heading-anchor-permalink" href="#References" title="Permalink"></a></h2><ul><li>Manetsch, T. J. (1976). Time-varying distributed delays and their use in aggregative models of large systems. <em>IEEE Trans. Syst. Man Cybern.</em>, 6, 547–553.</li><li>Vansickle, J. (1977). Attrition in distributed delay models. <em>IEEE Trans. Syst. Man Cybern.</em>, 7, 635–638.</li><li>Caswell, H. (2001). <em>Matrix Population Models</em>. Sinauer.</li></ul></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../65_resilience/">« Resilience of PBDMs: Temperature, Annual Cycles and Recovery</a><a class="docs-footer-nextpage" href="../../api/types/">Types &amp; Traits »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Monday 14 December 2026 08:20">Monday 14 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
