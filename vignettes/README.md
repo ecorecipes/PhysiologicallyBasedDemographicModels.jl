@@ -24,45 +24,45 @@ post-audit fix; the parenthetical shows the pre-fix grade.
 | # | Title | Source | Grade |
 |---|---|---|---|
 | 01 | [Getting Started with PBDMs](01_getting_started/01_getting_started.md) | `@Manetsch1976` | A |
-| 02 | [Cotton Plant Model](02_cotton_plant/02_cotton_plant.md) | `@Gutierrez1984Cotton` | A |
+| 02 | [Cotton Plant Model](02_cotton_plant/02_cotton_plant.md) | `@Gutierrez1984Cotton` | **B** (re-graded; simplified carbon balance, verified) |
 | 03 | [Coffee Berry Borer Lifecycle](03_coffee_berry_borer/03_coffee_berry_borer.md) | `@Cure2020Coffee` | A |
-| 04 | [Grapevine Carbon-Nitrogen Model](04_grapevine/04_grapevine.md) | `@Wermelinger1991Grapevine` | A |
+| 04 | [Grapevine Carbon-Nitrogen Model](04_grapevine/04_grapevine.md) | `@Wermelinger1991Grapevine` | **B** (re-graded; simplified carbon-nitrogen pool, verified) |
 | 05 | [Lobesia Overwintering and Diapause](05_lobesia_overwintering/05_lobesia_overwintering.md) | `@Baumgartner2012Lobesia` | B |
 | 06 | [Bt Cotton Resistance Evolution](06_bt_cotton_resistance/06_bt_cotton_resistance.md) | `@Gutierrez2006BtCottonChina` | B |
 | 07 | [Pesticide Resistance Optimization](07_pesticide_resistance/07_pesticide_resistance.md) | `@Gutierrez1979PesticideResistance` | A |
 | 08 | [Screwworm SIT Eradication](08_screwworm_sit/08_screwworm_sit.md) | `@Gutierrez2019Screwworm` | A |
 | 09 | [Indian Bt Cotton Bioeconomics](09_bt_cotton_india/09_bt_cotton_india.md) | `@Gutierrez2020IndianBtCotton` | B |
 | 10 | [Tsetse-Cattle-Human Ecosocial Model](10_tsetse_ecosocial/10_tsetse_ecosocial.md) | `@Baumgartner2008EcoSocial` | B |
-| 11 | [Mediterranean Olive Climate Economics](11_olive_climate/11_olive_climate.md) | `@Ponti2014OliveClimate` | B+ |
+| 11 | [Mediterranean Olive Climate Economics](11_olive_climate/11_olive_climate.md) | `@Ponti2014OliveClimate` | B |
 | 12 | [Cassava Mealybug Biocontrol in Africa](12_cassava_mealybug/12_cassava_mealybug.md) | `@Gutierrez1988CassavaMealybug` | A− |
-| 13 | [Mediterranean Fruit Fly Invasive Potential](13_medfly_invasion/13_medfly_invasion.md) | `@Gutierrez2011Medfly` | A |
-| 14 | [East Coast Fever in African Livestock](14_east_coast_fever/14_east_coast_fever.md) | `@Gilioli2009EastCoastFever` | **A** (was C+) |
-| 15 | [Rice–Weed Competition](15_rice_weed_competition/15_rice_weed_competition.md) | `@Graf1990RiceWeeds` | A |
-| 16 | [Aedes albopictus Invasion Risk in Europe](16_aedes_albopictus/16_aedes_albopictus.md) | `@Pasquali2020Aedes` | A |
-| 17 | [Pink Bollworm Climate Limits](17_pink_bollworm/17_pink_bollworm.md) | `@Gutierrez2006PinkBollworm` | A |
-| 18 | [Vine Mealybug Biocontrol](18_vine_mealybug/18_vine_mealybug.md) | `@Gutierrez2008VineMealybug` | A |
-| 19 | [Brown Marmorated Stink Bug Biocontrol](19_bmsb_biocontrol/19_bmsb_biocontrol.md) | `@Gutierrez2023BMSB` | A |
+| 13 | [Mediterranean Fruit Fly Invasive Potential](13_medfly_invasion/13_medfly_invasion.md) | `@Gutierrez2011Medfly` | **B** (re-graded; synthetic weather, verified) |
+| 14 | [East Coast Fever in African Livestock](14_east_coast_fever/14_east_coast_fever.md) | `@Gilioli2009EastCoastFever` | **B** (re-graded; calibrated stage rates, verified) |
+| 15 | [Rice–Weed Competition](15_rice_weed_competition/15_rice_weed_competition.md) | `@Graf1990RiceWeeds` | **B** (re-graded; simplified N/light coupling, verified) |
+| 16 | [Aedes albopictus Invasion Risk in Europe](16_aedes_albopictus/16_aedes_albopictus.md) | `@Pasquali2020Aedes` | **B** (re-graded; synthetic climate, verified) |
+| 17 | [Pink Bollworm Climate Limits](17_pink_bollworm/17_pink_bollworm.md) | `@Gutierrez2006PinkBollworm` | **B** (re-graded; synthetic climate, verified) |
+| 18 | [Vine Mealybug Biocontrol](18_vine_mealybug/18_vine_mealybug.md) | `@Gutierrez2008VineMealybug` | **B** (re-graded; calibrated tritrophic model, verified) |
+| 19 | [Brown Marmorated Stink Bug Biocontrol](19_bmsb_biocontrol/19_bmsb_biocontrol.md) | `@Gutierrez2023BMSB` | **B** (re-graded; calibrated 4-trophic model, verified) |
 | 20 | [Cabbage Root Fly Diapause Dynamics](20_cabbage_maggot/20_cabbage_maggot.md) | `@Johnsen1997Cabbage` | A |
 | 21 | [Processing Tomato Crop-Pest Management](21_tomato_ipm/21_tomato_ipm.md) | `@Wilson1986TOMDAT` | B |
-| 22 | [Tuta absoluta Invasion Risk Assessment](22_tuta_absoluta/22_tuta_absoluta.md) | `@Ponti2021Tuta` | A |
+| 22 | [Tuta absoluta Invasion Risk Assessment](22_tuta_absoluta/22_tuta_absoluta.md) | `@Ponti2021Tuta` | **B** (re-graded; linear DD & synthetic climate, verified) |
 | 23 | [Yellow Starthistle Biological Control](23_yellow_starthistle/23_yellow_starthistle.md) | `@Gutierrez2005YellowStarthistle` | A |
-| 24 | [Asian Citrus Psyllid and Citrus Greening Disease](24_asian_citrus_psyllid/24_asian_citrus_psyllid.md) | `@Gutierrez2013ACP` | B+ |
-| 25 | [Bemisia tabaci Invasion Risk in Europe](25_bemisia_tabaci/25_bemisia_tabaci.md) | `@Gilioli2014Bemisia` | A |
+| 24 | [Asian Citrus Psyllid and Citrus Greening Disease](24_asian_citrus_psyllid/24_asian_citrus_psyllid.md) | `@Gutierrez2013ACP` | B |
+| 25 | [Bemisia tabaci Invasion Risk in Europe](25_bemisia_tabaci/25_bemisia_tabaci.md) | `@Gilioli2014Bemisia` | **B** (re-graded; synthetic transect, verified) |
 | 26 | [Light Brown Apple Moth Invasion Potential](26_light_brown_apple_moth/26_light_brown_apple_moth.md) | — | B |
 | 27 | [Spotted Alfalfa Aphid Biological Control](27_spotted_alfalfa_aphid/27_spotted_alfalfa_aphid.md) | — | A |
-| 28 | [Olive–Olive Fly System Under Climate Warming](28_olive_bactrocera/28_olive_bactrocera.md) | `@Ponti2009OliveFly` | A |
+| 28 | [Olive–Olive Fly System Under Climate Warming](28_olive_bactrocera/28_olive_bactrocera.md) | `@Ponti2009OliveFly` | **B** (re-graded; linear DD & synthetic Sardinia climate, verified) |
 | 29 | [Cowpea–Thrips Agroecosystem in West Africa](29_cowpea_thrips/29_cowpea_thrips.md) | `@Tamo1993Cowpea` | **B** (was C) |
 | 30 | [Common Bean Growth Types I–III: Yield Prediction](30_bean_growth/30_bean_growth.md) | — | **B** (was C) |
 | 31 | [Cotton–Boll Weevil Interaction in Brazil](31_cotton_boll_weevil/31_cotton_boll_weevil.md) | — | B |
 | 32 | [Oleander Scale Regulation by Competing Parasitoids](32_oleander_scale/32_oleander_scale.md) | `@Gutierrez2007OleanderScale` | C |
 | 33 | [Rice–Fish Integrated Agroecosystem](33_rice_fish_agroecosystem/33_rice_fish_agroecosystem.md) | `@DOultremont2002RiceFish` | B |
-| 34 | [Plant–Aphid–Parasitoid Tritrophic Dynamics](34_plant_aphid_parasite/34_plant_aphid_parasite.md) | `@Gilbert1973PlantAphidParasite` | **A** (was B) |
+| 34 | [Plant–Aphid–Parasitoid Tritrophic Dynamics](34_plant_aphid_parasite/34_plant_aphid_parasite.md) | `@Gilbert1973PlantAphidParasite` | **B** (re-graded; simplified tritrophic coupling, verified) |
 | 35 | [Golden Delicious Apple Tree Growth Model](35_apple_tree/35_apple_tree.md) | `@Baumgartner1986Apple` | B |
 | 36 | [Fusarium Wilt and Root-Knot Nematode in Cotton](36_fusarium_nematode/36_fusarium_nematode.md) | — | B |
-| 37 | [Cotton-Whitefly-Autoparasitoid Dynamics](37_whitefly_autoparasitoid/37_whitefly_autoparasitoid.md) | — | A |
+| 37 | [Cotton-Whitefly-Autoparasitoid Dynamics](37_whitefly_autoparasitoid/37_whitefly_autoparasitoid.md) | — | **B** (re-graded; simplified autoparasitoid model, verified) |
 | 38 | [Tropical Fruit Fly Invasive Potential Under Climate Change](38_tropical_fruit_flies/38_tropical_fruit_flies.md) | — | B |
-| 39 | [Economics of Bt Cotton in China](39_china_bt_cotton/39_china_bt_cotton.md) | — | B |
-| 40 | [Fall Armyworm Establishment Risk in Europe](40_spodoptera_frugiperda/40_spodoptera_frugiperda.md) | `@Gilioli2023Spodoptera` | A |
+| 39 | [Economics of Bt Cotton in China](39_china_bt_cotton/39_china_bt_cotton.md) | `@Pemsl2008BtCottonEconomics` | B |
+| 40 | [Fall Armyworm Establishment Risk in Europe](40_spodoptera_frugiperda/40_spodoptera_frugiperda.md) | `@Gilioli2023Spodoptera` | **B** (re-graded; scaled DD mortality & synthetic climates, verified) |
 | 41 | [Olive Fruit Fly Population Dynamics](41_olive_fly_ode/41_olive_fly_ode.md) | `@Rossini2022BactroceraODE` | A |
 | 42 | [Biological Control of Spodoptera exigua](42_spodoptera_biocontrol/42_spodoptera_biocontrol.md) | — (illustrative pedagogical model) | N |
 | 43 | [Philaenus spumarius Phenology Model](43_philaenus_phenology/43_philaenus_phenology.md) | — (illustrative pedagogical model) | N |
@@ -79,7 +79,7 @@ post-audit fix; the parenthetical shows the pre-fix grade.
 | 54 | [Continuous-Time and PSPM Formulations](54_continuous_pspm/54_continuous_pspm.md) | — | N |
 | 55 | [Management Optimisation and Economics](55_management_economics/55_management_economics.md) | — | N |
 | 56 | [Ensembles, Filters, and Weather Helpers](56_ensembles_misc/56_ensembles_misc.md) | — | N |
-| 57 | [Verticillium Wilt — Multi-Season Dynamic-Programming Management](57_verticillium_dp/57_verticillium_dp.md) | — | **A** (was C) |
+| 57 | [Verticillium Wilt — Multi-Season Dynamic-Programming Management](57_verticillium_dp/57_verticillium_dp.md) | `@Regev1990Verticillium` | **B** (re-graded; estimated barley net profit & discount rate, verified) |
 | 58 | [Coffee Berry Borer — Bio-Economic Analysis of Control Tactics](58_cbb_bioeconomics/58_cbb_bioeconomics.md) | — | **A** (was B) |
 | 59 | [Olive / Olive-Fly Bio-Economics under Climate Warming](59_olive_climate/59_olive_climate.md) | — | B |
 | 60 | [Invasion-Risk Assessment for *Tuta absoluta* — a Mechanistic PBDM](60_tuta_absoluta_invasion/60_tuta_absoluta_invasion.md) | — | B |
