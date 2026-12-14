@@ -1321,7 +1321,7 @@ function _solve(
         prob::PBDMProblem, ::DirectIteration;
         kwargs...
     ) where {S <: MultiPopulationPBDM}
-    sys = prob.populations
+    sys = deepcopy(prob.populations)
     sys isa PopulationSystem || throw(
         ArgumentError(
             "MultiPopulationPBDM solve requires a PopulationSystem, got $(typeof(sys))"

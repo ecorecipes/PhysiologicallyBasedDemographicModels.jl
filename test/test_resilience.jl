@@ -103,10 +103,9 @@ end
         @test integ.t == 1
         step!(integ, 199, true)
         @test integ.t == 200
-        solved = deepcopy(prob)
-        solve(solved, DirectIteration())
-        @test integ.u == full_state(solved)        # bitwise: the same day function
-        @test full_state(prob) == u0               # the problem's populations are untouched
+        sol = solve(prob, DirectIteration())
+        @test [delay_total(s.delay) for s in integ.sys.stages] == sol.u[end]
+        @test full_state(prob) == u0               # solve does not mutate problem populations
         final = copy(integ.u)
         reinit!(integ)
         @test integ.t == 0 && integ.u == u0
@@ -118,9 +117,9 @@ end
         coupled = rt_scale_problem(SinusoidalWeather(14.5, 3.5; phase = 191.25); tspan = (1, 400))
         ci = init(coupled)
         step!(ci, 400, true)
-        csolved = deepcopy(coupled)
-        solve(csolved, DirectIteration())
-        @test ci.u == full_state(csolved)
+        csol = solve(coupled, DirectIteration())
+        @test [csol.component_totals[:scale][end], csol.component_totals[:parasitoid][end]] == ci.u
+        @test full_state(coupled) == [50.0, 1.0]   # solve does not mutate coupled system
         cfinal = copy(ci.u)
         reinit!(ci)
         step!(ci, 400, true)
@@ -173,9 +172,8 @@ end
         prob = rt_scale_problem(SinusoidalWeather(10.0, 3.5; phase = 191.25))
         F = annual_map(prob)
         u0 = full_state(prob)
-        one_year = deepcopy(prob)
-        solve(one_year, DirectIteration())
-        @test F(u0) == full_state(one_year)        # the map is one year of `solve`
+        one_year_sol = solve(prob, DirectIteration())
+        @test F(u0) == [one_year_sol.component_totals[:scale][end], one_year_sol.component_totals[:parasitoid][end]]
         @test full_state(prob) == u0
 
         fp = annual_fixed_point(prob; spinup = 30)

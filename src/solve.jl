@@ -69,7 +69,7 @@ function _solve(
         approach,
         prob::PBDMProblem, ::DirectIteration; kwargs...
     )
-    pop = prob.populations
+    pop = deepcopy(prob.populations)
     weather = prob.weather
     t0, tf = prob.tspan
     n_days = tf - t0 + 1
@@ -120,7 +120,7 @@ function _solve(
         prob::PBDMProblem, ::DirectIteration;
         reproduction_fn = nothing, kwargs...
     )
-    pop = prob.populations
+    pop = deepcopy(prob.populations)
     weather = prob.weather
     t0, tf = prob.tspan
     n_days = tf - t0 + 1

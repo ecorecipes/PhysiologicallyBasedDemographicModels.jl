@@ -148,4 +148,17 @@
         weather = WeatherSeries(fill(20.0, 10); day_offset = 1)
         @test_throws ArgumentError PBDMProblem(pop, weather, (10, 1))
     end
+
+    @testset "solve does not mutate problem populations" begin
+        dr = LinearDevelopmentRate(10.0, 35.0)
+        pop = Population(:insect, [LifeStage(:egg, DistributedDelay(20, 100.0; W0 = 1000.0), dr, 0.005)])
+        weather = WeatherSeries(fill(25.0, 30); day_offset = 1)
+        prob = PBDMProblem(pop, weather, (1, 30))
+
+        sol1 = solve(prob, DirectIteration())
+        @test total_population(pop) == 20_000.0
+        sol2 = solve(prob, DirectIteration())
+        @test sol1.stage_totals == sol2.stage_totals
+        @test total_population(pop) == 20_000.0
+    end
 end

@@ -126,6 +126,10 @@ const TUTORIALS = [
         "65_resilience",
         "Resilience of PBDMs: Temperature, Annual Cycles and Recovery",
     ),
+    (
+        "66_pbdm_mpm_bridge",
+        "PBDM → MPM Coarse-Graining Bridge",
+    ),
 ]
 
 """

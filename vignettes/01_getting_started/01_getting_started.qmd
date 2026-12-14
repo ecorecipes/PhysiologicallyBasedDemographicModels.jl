@@ -30,9 +30,20 @@ The core ideas are:
 
 ## Installation
 
-```{julia}
-println("using Pkg")
-println("Pkg.develop(path=joinpath(@__DIR__, \"..\", \"..\"))")
+To run the vignettes in this repository, activate the `vignettes/` environment (which declares `PhysiologicallyBasedDemographicModels`, `CairoMakie`, `OrdinaryDiffEq`, and the sibling ecorecipes packages):
+
+```julia
+using Pkg
+Pkg.activate("vignettes")
+Pkg.instantiate()
+```
+
+Or install `PhysiologicallyBasedDemographicModels.jl` into your own environment via the Ecorecipes registry:
+
+```julia
+using Pkg
+Pkg.Registry.add(RegistrySpec(url = "https://github.com/ecorecipes/EcorecipesRegistry"))
+Pkg.add("PhysiologicallyBasedDemographicModels")
 ```
 
 ## A Minimal Example: Single-Stage Insect Cohort
@@ -99,15 +110,15 @@ using Statistics
 cdd = cumulative_degree_days(sol)
 println("Total DD after 30 days: ", round(cdd[end], digits=1))  # 450.0
 
-# Population trajectory over time
+# Population trajectory over time (`solve` does not mutate `pop`)
 initial_total = total_population(pop)
 tp = total_population(sol)
+@assert initial_total == 20_000.0
+@assert tp[1] < initial_total
 println("Initial:     ", round(initial_total, digits=1))
 println("After day 1: ", round(tp[1], digits=1))
 println("Final:       ", round(tp[end], digits=1))
-
-# Per-step growth rates
-println("Mean λ: ", round(mean(sol.lambdas), digits=4))
+println("Total matured out of egg stage: ", round(sum(sol.maturation), digits=1))
 ```
 
 ### Population and degree-day trajectory
