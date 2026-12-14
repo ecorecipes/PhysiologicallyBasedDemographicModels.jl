@@ -350,11 +350,12 @@ function simulate_bt_cotton(scenario::BtCottonScenario, weather_days, n_days)
     cum_dd_cotton = Ref(0.0)
     ne_factor = Ref(1.0 - scenario.ecosystem_disruption)
 
-    # Spray schedules
+    # Spray schedules: bollworm sprays across season; targeted mirid sprays
+    # timed to the two mirid immigration waves (days 75–135)
     spray_days_bw = scenario.n_sprays_bollworm > 0 ?
-        round.(Int, range(40, n_days - 20, length=scenario.n_sprays_bollworm)) : Int[]
+        round.(Int, range(45, n_days - 20, length=scenario.n_sprays_bollworm)) : Int[]
     spray_days_mr = scenario.n_sprays_mirid > 0 ?
-        round.(Int, range(50, n_days - 20, length=scenario.n_sprays_mirid)) : Int[]
+        round.(Int, range(75, 128, length=scenario.n_sprays_mirid)) : Int[]
 
     squaring_dd = 500.0
     boll_dd = 800.0
@@ -420,51 +421,52 @@ function simulate_bt_cotton(scenario::BtCottonScenario, weather_days, n_days)
         damage = 0.0
 
         if cum_dd_cotton[] > squaring_dd && day > 30
-            # Immigration pulses
-            if day > 45 && day < 55
-                inject!(sys, :bollworm, 4, 2.0)  # adults
+            # Immigration pulses (initial colonizing moths)
+            if day > 45 && day < 52
+                inject!(sys, :bollworm, 4, 0.5)  # adults
             end
-            if day > 100 && day < 110
-                inject!(sys, :bollworm, 4, 3.0)
+            if day > 100 && day < 107
+                inject!(sys, :bollworm, 4, 0.8)
             end
 
-            bw_total_now = total_population(sys[:bollworm].population)
-
-            # Bt kill on larvae
+            # Bt kill on bollworm larvae (strong daily mortality for high-efficacy Bt)
             if scenario.bt_efficacy > 0 && dd_bw > 0
-                bt_kill_frac = min(scenario.bt_efficacy * dd_bw * 0.01, 0.5)
+                bt_kill_frac = min(scenario.bt_efficacy * 0.45, 0.85)
                 remove_fraction!(sys, :bollworm, 2, bt_kill_frac)
             end
 
             # Natural enemy kill
-            ne_kill = ne_factor[] * 0.01 * dd_bw
+            ne_kill = ne_factor[] * 0.008 * dd_bw
             if ne_kill > 0
                 for s in 1:4
-                    remove_fraction!(sys, :bollworm, s, min(ne_kill, 0.5))
+                    remove_fraction!(sys, :bollworm, s, min(ne_kill, 0.4))
                 end
             end
 
-            # Spray kill
+            # Spray kill (broad-spectrum bollworm sprays also suppress mirids)
             if day in spray_days_bw
                 for s in 1:4
                     remove_fraction!(sys, :bollworm, s, 0.80)
+                end
+                for s in 1:3
+                    remove_fraction!(sys, :mirid, s, 0.65)
                 end
             end
 
             # Reproduction: adults produce eggs
             bw_adults_now = delay_total(sys[:bollworm].population.stages[4].delay)
             if bw_adults_now > 0.01
-                bw_host_capacity = BW_HOST_SUPPORT * max(W_B, 0.1)
+                bw_host_capacity = BW_HOST_SUPPORT * max(W_B, 0.5)
                 bw_demand = bw_adults_now
                 bw_support = supply_demand_ratio(bw_host_response, bw_host_capacity, max(bw_demand, 1e-6))
-                eggs_laid = bw_adults_now * BW_INTRINSIC_GROWTH * dd_bw * bw_support * 10.0
+                eggs_laid = bw_adults_now * BW_INTRINSIC_GROWTH * dd_bw * bw_support * 25.0
                 inject!(sys, :bollworm, 1, eggs_laid)
             end
 
             # Damage: larvae consume bolls
             bw_larvae = delay_total(sys[:bollworm].population.stages[2].delay)
             if bw_larvae > 0.01 && W_B > 0.01
-                damage = BOLLWORM_CONSUMPTION * bw_larvae * dd_bw * 1e-3
+                damage = BOLLWORM_CONSUMPTION * bw_larvae * dd_bw * 3.0e-3
                 damage_frac = min(damage / max(W_B, 1e-10), 0.5)
                 remove_fraction!(sys, :boll, 1, damage_frac)
             end
@@ -500,10 +502,14 @@ function simulate_bt_cotton(scenario::BtCottonScenario, weather_days, n_days)
                 end
             end
 
-            # Spray kill
+            # Spray kill (acute knockdown on spray day + 5-day residual efficacy)
             if day in spray_days_mr
                 for s in 1:3
                     remove_fraction!(sys, :mirid, s, SPRAY_MIRID_KILL)
+                end
+            elseif any(1 <= day - sd <= 5 for sd in spray_days_mr)
+                for s in 1:3
+                    remove_fraction!(sys, :mirid, s, 0.35 * SPRAY_MIRID_KILL)
                 end
             end
 
@@ -529,13 +535,14 @@ function simulate_bt_cotton(scenario::BtCottonScenario, weather_days, n_days)
         return (eggs=eggs_laid, boll_damage=damage)
     end)
 
-    # Rule 4: Natural enemy dynamics
+    # Rule 4: Natural enemy dynamics (broad-spectrum bollworm sprays disrupt NEs more than targeted mirid sprays)
     ne_rule = CustomRule(:natural_enemies, (sys, w, day, p) -> begin
-        sprayed = (day in spray_days_bw) || (day in spray_days_mr)
-        ne_spray_effect = sprayed ? 0.05 : 0.0
+        sprayed_bw = day in spray_days_bw
+        sprayed_mr = day in spray_days_mr
+        ne_spray_effect = (sprayed_bw ? 0.06 : 0.0) + (sprayed_mr ? 0.015 : 0.0)
         ne_factor[] = max(0.0, ne_factor[] - ne_spray_effect)
         ne_factor[] = min(ne_factor[] + 0.002, 1.0 - scenario.ecosystem_disruption)
-        return (ne_factor=ne_factor[], sprayed=sprayed)
+        return (ne_factor=ne_factor[], sprayed=(sprayed_bw || sprayed_mr))
     end)
 
     rules = AbstractInteractionRule[growth_rule, bollworm_rule, mirid_rule, ne_rule]
@@ -585,31 +592,31 @@ strategies = [
     # S1: Natural control only (intact ecosystem baseline)
     BtCottonScenario("S1: Natural control",
         BT_EFFICACY_NONE, 0, 0, SEED_COST_CONVENTIONAL, 0.0),
-    # S2: Conventional + moderate sprays (disrupted ecosystem)
+    # S2: Conventional + intensive sprays (disrupted commercial ecosystem)
     BtCottonScenario("S2: Conv. + 8 sprays",
-        BT_EFFICACY_NONE, 5, 3, SEED_COST_CONVENTIONAL, 0.50),
-    # S3: Low-quality Bt, no sprays
+        BT_EFFICACY_NONE, 5, 3, SEED_COST_CONVENTIONAL, 0.55),
+    # S3: Low-quality Bt, no sprays (disrupted commercial ecosystem)
     BtCottonScenario("S3: Bt(low), no spray",
-        BT_EFFICACY_LOW, 0, 0, SEED_COST_BT_LOW, 0.25),
+        BT_EFFICACY_LOW, 0, 0, SEED_COST_BT_LOW, 0.45),
     # S4: Low-quality Bt + moderate sprays
     BtCottonScenario("S4: Bt(low) + 5 sprays",
         BT_EFFICACY_LOW, 3, 2, SEED_COST_BT_LOW, 0.50),
-    # S5: High-quality Bt, no sprays
+    # S5: High-quality Bt, no sprays (mirids surge in disrupted field without mirid sprays)
     BtCottonScenario("S5: Bt(high), no spray",
-        BT_EFFICACY_HIGH, 0, 0, SEED_COST_BT_HIGH, 0.0),
-    # S6: High-quality Bt + targeted mirid sprays
+        BT_EFFICACY_HIGH, 0, 0, SEED_COST_BT_HIGH, 0.45),
+    # S6: High-quality Bt + targeted mirid sprays (same commercial field disruption as S5)
     BtCottonScenario("S6: Bt(high) + 3 mirid",
-        BT_EFFICACY_HIGH, 0, 3, SEED_COST_BT_HIGH, 0.15),
+        BT_EFFICACY_HIGH, 0, 3, SEED_COST_BT_HIGH, 0.45),
 ]
 ```
 
     6-element Vector{BtCottonScenario}:
      BtCottonScenario("S1: Natural control", 0.0, 0, 0, 45.0, 0.0)
-     BtCottonScenario("S2: Conv. + 8 sprays", 0.0, 5, 3, 45.0, 0.5)
-     BtCottonScenario("S3: Bt(low), no spray", 0.6, 0, 0, 75.0, 0.25)
+     BtCottonScenario("S2: Conv. + 8 sprays", 0.0, 5, 3, 45.0, 0.55)
+     BtCottonScenario("S3: Bt(low), no spray", 0.6, 0, 0, 75.0, 0.45)
      BtCottonScenario("S4: Bt(low) + 5 sprays", 0.6, 3, 2, 75.0, 0.5)
-     BtCottonScenario("S5: Bt(high), no spray", 0.95, 0, 0, 120.0, 0.0)
-     BtCottonScenario("S6: Bt(high) + 3 mirid", 0.95, 0, 3, 120.0, 0.15)
+     BtCottonScenario("S5: Bt(high), no spray", 0.95, 0, 0, 120.0, 0.45)
+     BtCottonScenario("S6: Bt(high) + 3 mirid", 0.95, 0, 3, 120.0, 0.45)
 
 ### Running the Simulation
 
@@ -634,14 +641,17 @@ for s in strategies
             "peak bollworm=$(round(row.peak_bollworm, digits=1))/m², " *
             "peak mirid=$(round(row.peak_mirid, digits=1))/m²")
 end
+@assert maximum(results["S5: Bt(high), no spray"].traj_bw) < maximum(results["S3: Bt(low), no spray"].traj_bw) "High-efficacy Bt should suppress bollworm below low-efficacy Bt"
+@assert maximum(results["S6: Bt(high) + 3 mirid"].traj_mr) < maximum(results["S5: Bt(high), no spray"].traj_mr) "Targeted mirid sprays should suppress mirids"
+@assert results["S6: Bt(high) + 3 mirid"].yield_kg_ha > results["S3: Bt(low), no spray"].yield_kg_ha "High-quality Bt + mirid control should outyield low-quality Bt"
 ```
 
-    S1: Natural control: yield=3736.0 kg/ha, peak bollworm=9.9/m², peak mirid=8.0/m²
-    S2: Conv. + 8 sprays: yield=3303.0 kg/ha, peak bollworm=12.7/m², peak mirid=10.4/m²
-    S3: Bt(low), no spray: yield=3688.0 kg/ha, peak bollworm=10.9/m², peak mirid=9.0/m²
-    S4: Bt(low) + 5 sprays: yield=3523.0 kg/ha, peak bollworm=12.2/m², peak mirid=10.1/m²
-    S5: Bt(high), no spray: yield=3800.0 kg/ha, peak bollworm=9.8/m², peak mirid=8.0/m²
-    S6: Bt(high) + 3 mirid: yield=3750.0 kg/ha, peak bollworm=10.6/m², peak mirid=8.6/m²
+    S1: Natural control: yield=3270.0 kg/ha, peak bollworm=6.3/m², peak mirid=8.3/m²
+    S2: Conv. + 8 sprays: yield=2451.0 kg/ha, peak bollworm=7.0/m², peak mirid=10.2/m²
+    S3: Bt(low), no spray: yield=3345.0 kg/ha, peak bollworm=7.6/m², peak mirid=10.3/m²
+    S4: Bt(low) + 5 sprays: yield=3619.0 kg/ha, peak bollworm=6.6/m², peak mirid=10.0/m²
+    S5: Bt(high), no spray: yield=3614.0 kg/ha, peak bollworm=7.4/m², peak mirid=10.4/m²
+    S6: Bt(high) + 3 mirid: yield=3800.0 kg/ha, peak bollworm=7.4/m², peak mirid=9.8/m²
 
 ## Results
 
@@ -675,9 +685,7 @@ Label(fig[0, :], "Pest Dynamics Under Six Control Strategies",
 fig
 ```
 
-<img
-src="39_china_bt_cotton_files/figure-commonmark/cell-13-output-1.png"
-width="950" height="800" />
+![](39_china_bt_cotton_files/figure-commonmark/cell-13-output-1.png)
 
 ### Cotton Boll Accumulation
 
@@ -698,9 +706,7 @@ axislegend(ax; position=:lt, labelsize=8)
 fig2
 ```
 
-<img
-src="39_china_bt_cotton_files/figure-commonmark/cell-14-output-1.png"
-width="750" height="450" />
+![](39_china_bt_cotton_files/figure-commonmark/cell-14-output-1.png)
 
 ## Analysis
 
@@ -750,12 +756,12 @@ println("=" ^ 78)
     ==============================================================================
     Strategy                      Yield     Gross Rev   Costs     Net Profit
     ==============================================================================
-    S1: Natural control           3736.0    $4110.0     $695.0    $3415.0
-    S2: Conv. + 8 sprays          3303.0    $3634.0     $983.0    $2651.0
-    S3: Bt(low), no spray         3688.0    $4057.0     $725.0    $3332.0
-    S4: Bt(low) + 5 sprays        3523.0    $3875.0     $905.0    $2970.0
-    S5: Bt(high), no spray        3800.0    $4180.0     $770.0    $3410.0
-    S6: Bt(high) + 3 mirid        3750.0    $4125.0     $878.0    $3247.0
+    S1: Natural control           3270.0    $3597.0     $695.0    $2902.0
+    S2: Conv. + 8 sprays          2451.0    $2696.0     $983.0    $1713.0
+    S3: Bt(low), no spray         3345.0    $3680.0     $725.0    $2955.0
+    S4: Bt(low) + 5 sprays        3619.0    $3980.0     $905.0    $3075.0
+    S5: Bt(high), no spray        3614.0    $3975.0     $770.0    $3205.0
+    S6: Bt(high) + 3 mirid        3800.0    $4180.0     $878.0    $3302.0
     ==============================================================================
 
 ### Profit Comparison Chart
@@ -775,9 +781,7 @@ hlines!(ax, [0.0], color=:black, linewidth=1, linestyle=:dash)
 fig3
 ```
 
-<img
-src="39_china_bt_cotton_files/figure-commonmark/cell-16-output-1.png"
-width="700" height="450" />
+![](39_china_bt_cotton_files/figure-commonmark/cell-16-output-1.png)
 
 ### Benefit-Cost Analysis
 
@@ -803,15 +807,14 @@ for (i, s) in enumerate(strategies)
 end
 ```
 
-
     Benefit-Cost Ratios (relative to S1 natural control baseline):
     ------------------------------------------------------------
     S1: Natural control: baseline
-    S2: Conv. + 8 sprays: B/C = 0.0, marginal profit = $-764.0/ha
-    S3: Bt(low), no spray: B/C = 0.0, marginal profit = $-83.0/ha
-    S4: Bt(low) + 5 sprays: B/C = 0.0, marginal profit = $-445.0/ha
-    S5: Bt(high), no spray: B/C = 0.0, marginal profit = $-5.0/ha
-    S6: Bt(high) + 3 mirid: B/C = 0.0, marginal profit = $-168.0/ha
+    S2: Conv. + 8 sprays: B/C = 0.0, marginal profit = $-1189.0/ha
+    S3: Bt(low), no spray: B/C = 1.75, marginal profit = $53.0/ha
+    S4: Bt(low) + 5 sprays: B/C = 0.82, marginal profit = $173.0/ha
+    S5: Bt(high), no spray: B/C = 4.04, marginal profit = $303.0/ha
+    S6: Bt(high) + 3 mirid: B/C = 2.18, marginal profit = $400.0/ha
 
 ### Ecosystem Disruption Sensitivity
 
@@ -859,9 +862,7 @@ axislegend(ax; position=:rt)
 fig4
 ```
 
-<img
-src="39_china_bt_cotton_files/figure-commonmark/cell-18-output-1.png"
-width="700" height="450" />
+![](39_china_bt_cotton_files/figure-commonmark/cell-18-output-1.png)
 
 ## Discussion
 

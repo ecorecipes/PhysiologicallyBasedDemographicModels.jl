@@ -86,13 +86,15 @@ The model tracks five state variables:
 
 ### Governing Equations
 
-$$\begin{aligned}
+$$
+\begin{aligned}
 \frac{dV_S}{dt} &= \Lambda_V(T,t) - \beta_{VP} \, V_S \frac{P_I + \kappa P_L}{P_{\mathrm{total}}} - \mu_V(T) \, V_S \\[6pt]
 \frac{dV_I}{dt} &= \beta_{VP} \, V_S \frac{P_I + \kappa P_L}{P_{\mathrm{total}}} - \mu_V(T) \, V_I \\[6pt]
 \frac{dP_H}{dt} &= -\beta_{PV} \, P_H \frac{V_I}{V_{\mathrm{total}}} + r \, P_L \\[6pt]
 \frac{dP_L}{dt} &= \beta_{PV} \, P_H \frac{V_I}{V_{\mathrm{total}}} - \sigma \, P_L - r \, P_L \\[6pt]
 \frac{dP_I}{dt} &= \sigma \, P_L - d \, P_I
-\end{aligned}$$
+\end{aligned}
+$$
 
 where $P_{\mathrm{total}} = P_H + P_L + P_I$,
 $V_{\mathrm{total}} = V_S + V_I$, and $\kappa$ is the relative
@@ -225,8 +227,7 @@ linkxaxes!(ax1, ax2)
 fig
 ```
 
-<img src="48_xylella_ecoepi_files/figure-commonmark/cell-3-output-1.png"
-width="800" height="500" />
+![](48_xylella_ecoepi_files/figure-commonmark/cell-3-output-1.png)
 
 ## Model Implementation
 
@@ -330,8 +331,7 @@ linkxaxes!(ax1, ax2, ax3)
 fig
 ```
 
-<img src="48_xylella_ecoepi_files/figure-commonmark/cell-5-output-1.png"
-width="900" height="700" />
+![](48_xylella_ecoepi_files/figure-commonmark/cell-5-output-1.png)
 
 The epidemic unfolds over multiple years. Vector populations cycle
 annually with summer peaks, while tree infection accumulates gradually.
@@ -455,8 +455,7 @@ axislegend(ax, position=:lt)
 fig
 ```
 
-<img src="48_xylella_ecoepi_files/figure-commonmark/cell-7-output-1.png"
-width="800" height="500" />
+![](48_xylella_ecoepi_files/figure-commonmark/cell-7-output-1.png)
 
 ## Five-Year Control Summary
 
@@ -505,8 +504,10 @@ end
 The basic reproduction number $R_0$ determines whether the pathogen can
 invade a fully susceptible tree population. For this simplified model:
 
-$$R_0 = \frac{\beta_{VP} \cdot \beta_{PV} \cdot \bar{V}}
-           {\mu_V \cdot \bar{P} \cdot (\sigma + r)}$$
+$$
+R_0 = \frac{\beta_{VP} \cdot \beta_{PV} \cdot \bar{V}}
+           {\mu_V \cdot \bar{P} \cdot (\sigma + r)}
+$$
 
 where $\bar{V}$ and $\bar{P}$ are the equilibrium vector and tree
 densities in the disease-free state. $R_0 > 1$ indicates the epidemic
@@ -542,8 +543,7 @@ end
 fig
 ```
 
-<img src="48_xylella_ecoepi_files/figure-commonmark/cell-9-output-1.png"
-width="800" height="400" />
+![](48_xylella_ecoepi_files/figure-commonmark/cell-9-output-1.png)
 
 ``` julia
 # Time-averaged annual R₀
@@ -576,9 +576,7 @@ fig
     Time-averaged annual R₀ = 2.22
     → Epidemic can spread (R₀ > 1)
 
-<img
-src="48_xylella_ecoepi_files/figure-commonmark/cell-10-output-2.png"
-width="600" height="400" />
+![](48_xylella_ecoepi_files/figure-commonmark/cell-10-output-2.png)
 
 ## Discussion
 
@@ -627,11 +625,9 @@ timing.
 
 <div id="ref-Weber2026Xylella" class="csl-entry">
 
-Weber, Igor Daniel, Anna Simonetto, Enrico Bertoldi, Paola Gervasio,
-Maria Saponari, Crescenza Dongiovanni, Juan Antonio Navas-Cortés, and
-Gianni Gilioli. 2026. “Physiologically-Based Eco-Epidemiological Model
-of *Xylella Fastidiosa* Infection in Olive Groves.” *Ecological
-Modelling* 516: 111546.
+Weber, Igor Daniel, Anna Simonetto, Enrico Bertoldi, et al. 2026.
+“Physiologically-Based Eco-Epidemiological Model of *Xylella Fastidiosa*
+Infection in Olive Groves.” *Ecological Modelling* 516: 111546.
 <https://doi.org/10.1016/j.ecolmodel.2026.111546>.
 
 </div>

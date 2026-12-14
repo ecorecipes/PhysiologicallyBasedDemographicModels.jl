@@ -104,11 +104,15 @@ const DEV_TIME_MULT = Dict(
     :RR => 1.2,   # 20% longer
 )
 
-# Daily Bt mortality rate (genotype-specific)
+# Larval Bt mortality rate per degree-day (genotype-specific)
+# Over τ_larva = 370 * DEV_TIME_MULT DD:
+#   SS: exp(-0.0065 * 518) ≈ 3.4% survival
+#   SR: exp(-0.0048 * 481) ≈ 9.9% survival
+#   RR: exp(-0.0008 * 444) ≈ 70.1% survival
 const BT_MORTALITY = Dict(
-    :SS => 0.15,   # High mortality — very susceptible
-    :SR => 0.12,   # Intermediate (resistance recessive)
-    :RR => 0.02,   # Low mortality — resistant
+    :SS => 0.0065,   # High mortality — very susceptible
+    :SR => 0.0048,   # Intermediate (resistance largely recessive)
+    :RR => 0.0008,   # Low mortality — resistant
 )
 
 # Fecundity reduction on Bt cotton (fraction of normal)
@@ -130,9 +134,9 @@ end
     Genotype effects on Bt cotton:
     Genotype | Dev. time mult | Daily Bt mortality | Fecundity mult
     -----------------------------------------------------------------
-      SS     |     1.4×       |      0.15         |     0.6
-      SR     |     1.3×       |      0.12         |     0.7
-      RR     |     1.2×       |      0.02         |     0.8
+      SS     |     1.4×       |      0.0065         |     0.6
+      SR     |     1.3×       |      0.0048         |     0.7
+      RR     |     1.2×       |      0.0008         |     0.8
 
 ## Larval Age-Tolerance
 
@@ -236,12 +240,17 @@ println("  End (day 300):   $(round(valley_temps[end], digits=1))°C")
 ## Single-Season Simulation (All Three Genotypes)
 
 ``` julia
-# Solve each genotype independently
+# Solve each genotype independently with density-dependent oviposition
 tspan = (100, 299)
+repro_for(g) = (pop, w, p, day) -> begin
+    adults = delay_total(pop.stages[4].delay)
+    dd = degree_days(pbw_dev, w.T_mean)
+    return 0.012 * dd * FECUNDITY_MULT[g] * adults / (1.0 + total_population(pop) / 20_000.0)
+end
 
-sol_SS = solve(PBDMProblem(pop_SS, weather, tspan), DirectIteration())
-sol_SR = solve(PBDMProblem(pop_SR, weather, tspan), DirectIteration())
-sol_RR = solve(PBDMProblem(pop_RR, weather, tspan), DirectIteration())
+sol_SS = solve(PBDMProblem(DensityDependent(), pop_SS, weather, tspan), DirectIteration(); reproduction_fn = repro_for(:SS))
+sol_SR = solve(PBDMProblem(DensityDependent(), pop_SR, weather, tspan), DirectIteration(); reproduction_fn = repro_for(:SR))
+sol_RR = solve(PBDMProblem(DensityDependent(), pop_RR, weather, tspan), DirectIteration(); reproduction_fn = repro_for(:RR))
 
 # Final adult populations
 adults_SS = stage_trajectory(sol_SS, 4)[end]  # Adult stage
@@ -249,6 +258,8 @@ adults_SR = stage_trajectory(sol_SR, 4)[end]
 adults_RR = stage_trajectory(sol_RR, 4)[end]
 
 total_adults = adults_SS + adults_SR + adults_RR
+@assert total_adults > 0.0 "Expected surviving adults at end of season"
+@assert adults_RR > adults_SS "Resistant adults should out-survive susceptible adults on Bt cotton"
 
 println("\nEnd-of-season adult populations on Bt cotton:")
 println("  SS: $(round(adults_SS, digits=1))")
@@ -257,12 +268,11 @@ println("  RR: $(round(adults_RR, digits=1))")
 println("  Total: $(round(total_adults, digits=1))")
 ```
 
-
     End-of-season adult populations on Bt cotton:
       SS: 0.0
-      SR: 0.0
-      RR: 0.0
-      Total: 0.0
+      SR: 0.1
+      RR: 23.6
+      Total: 23.7
 
 ## Allele Frequency Tracking Across Seasons
 
@@ -317,10 +327,10 @@ for season in 1:n_seasons
     pSR = make_pbw_genotype(:SR, N_SR_season)
     pRR = make_pbw_genotype(:RR, N_RR_season)
 
-    # Simulate season
-    sSS = solve(PBDMProblem(pSS, weather, tspan), DirectIteration())
-    sSR = solve(PBDMProblem(pSR, weather, tspan), DirectIteration())
-    sRR = solve(PBDMProblem(pRR, weather, tspan), DirectIteration())
+    # Simulate season with reproduction
+    sSS = solve(PBDMProblem(DensityDependent(), pSS, weather, tspan), DirectIteration(); reproduction_fn = repro_for(:SS))
+    sSR = solve(PBDMProblem(DensityDependent(), pSR, weather, tspan), DirectIteration(); reproduction_fn = repro_for(:SR))
+    sRR = solve(PBDMProblem(DensityDependent(), pRR, weather, tspan), DirectIteration(); reproduction_fn = repro_for(:RR))
 
     # End-of-season adults
     a_SS = max(0.0, stage_trajectory(sSS, 4)[end])
@@ -345,13 +355,13 @@ for season in 1:n_seasons
             "$(round(N_next, digits=0))   | $(round(N_SS_season, digits=0))   | " *
             "$(round(N_SR_season, digits=0))   | $(round(N_RR_season, digits=0))")
 end
+@assert R_history[end] > 0.90 "Without refuge, resistance allele frequency should approach fixation"
 ```
-
 
     Multi-season resistance evolution (NO refuge):
     Season | R_freq  | N_total | N_SS    | N_SR    | N_RR
     -----------------------------------------------------------------
-       1   | 1.0 | 100.0   | 0.0   | 0.0   | 100.0
+       1   | 0.9971 | 100.0   | 0.0   | 0.0   | 100.0
        2   | 1.0 | 100.0   | 0.0   | 0.0   | 100.0
        3   | 1.0 | 100.0   | 0.0   | 0.0   | 100.0
        4   | 1.0 | 100.0   | 0.0   | 0.0   | 100.0
@@ -380,9 +390,7 @@ axislegend(ax, position=:rt, framevisible=false)
 fig
 ```
 
-<img
-src="06_bt_cotton_resistance_files/figure-commonmark/cell-9-output-1.png"
-width="780" height="440" />
+![](06_bt_cotton_resistance_files/figure-commonmark/cell-9-output-1.png)
 
 ## Effect of Spatial Refuges
 
@@ -414,21 +422,16 @@ for (refuge_pct, refuge_frac) in [(0, 0.0), (5, 0.05), (10, 0.10),
         # Selection on Bt field (simplified: R increases by ~30% per generation)
         # This is a simplified selection model
         fSS, fSR, fRR = genotype_frequencies(R)
-        # Relative fitness on Bt cotton (survival × fecundity)
-        w_SS = (1.0 - BT_MORTALITY[:SS] * 50) * FECUNDITY_MULT[:SS]
-        w_SR = (1.0 - BT_MORTALITY[:SR] * 50) * FECUNDITY_MULT[:SR]
-        w_RR = (1.0 - BT_MORTALITY[:RR] * 50) * FECUNDITY_MULT[:RR]
-
-        # Clamp fitness to positive values
-        w_SS = max(0.001, w_SS)
-        w_SR = max(0.001, w_SR)
-        w_RR = max(0.001, w_RR)
+        # Relative fitness on Bt cotton: larval survival exp(-μ * τ_larva) × fecundity
+        w_SS = exp(-BT_MORTALITY[:SS] * PBW_LARVAL_DD * DEV_TIME_MULT[:SS]) * FECUNDITY_MULT[:SS]
+        w_SR = exp(-BT_MORTALITY[:SR] * PBW_LARVAL_DD * DEV_TIME_MULT[:SR]) * FECUNDITY_MULT[:SR]
+        w_RR = exp(-BT_MORTALITY[:RR] * PBW_LARVAL_DD * DEV_TIME_MULT[:RR]) * FECUNDITY_MULT[:RR]
 
         # Allele frequency after selection
         w_bar = fSS * w_SS + fSR * w_SR + fRR * w_RR
         R_sel = (fSR * w_SR * 0.5 + fRR * w_RR) / w_bar
 
-        # Apply refuge dilution
+        # Apply refuge dilution (weighted by survivors: refuge has w = 1.0)
         R = apply_refuge_dilution(R_sel, refuge_frac)
         R = clamp(R, 0.0, 1.0)
         push!(R_trajectory, R)
@@ -438,17 +441,17 @@ for (refuge_pct, refuge_frac) in [(0, 0.0), (5, 0.05), (10, 0.10),
     status = R > 0.5 ? "RESISTANT" : R > 0.1 ? "building" : "controlled"
     println("  $(lpad(refuge_pct, 2))%  | $(round(R, digits=4)) | $status")
 end
+@assert refuge_trajectories[0][end] > refuge_trajectories[20][end] "Larger refuges must reduce final resistance frequency"
 ```
-
 
     Resistance allele frequency after 15 seasons:
     Refuge | Final R | Resistance status
     --------------------------------------------------
-       0%  | 0.15 | building
-       5%  | 0.0749 | controlled
-      10%  | 0.0388 | controlled
-      15%  | 0.0222 | controlled
-      20%  | 0.0149 | controlled
+       0%  | 1.0 | RESISTANT
+       5%  | 0.9434 | RESISTANT
+      10%  | 0.8866 | RESISTANT
+      15%  | 0.8297 | RESISTANT
+      20%  | 0.7725 | RESISTANT
 
 ### Refuge size slows resistance evolution
 
@@ -465,9 +468,7 @@ axislegend(ax, position=:rt, framevisible=false)
 fig
 ```
 
-<img
-src="06_bt_cotton_resistance_files/figure-commonmark/cell-11-output-1.png"
-width="820" height="460" />
+![](06_bt_cotton_resistance_files/figure-commonmark/cell-11-output-1.png)
 
 ## Natural Enemy Feedback
 
@@ -498,7 +499,6 @@ println("  Conventional: 100% predator longevity")
 println("  Single Bt toxin: $(round(PRED_SURVIVAL_1TOXIN * 100))% predator longevity")
 println("  Two Bt toxins: $(round(PRED_SURVIVAL_2TOXIN * 100))% predator longevity")
 ```
-
 
     Predation survival through larval development:
       Pink bollworm (370.0 DD): 0.11% survive predation
@@ -531,12 +531,12 @@ function two_toxin_survival(R1, R2)
     # Probability of being RR at both loci (independent)
     prob_fully_resistant = fRR_1 * fRR_2
 
-    # Others face compounded mortality
-    surv_susceptible = (1 - BT_MORTALITY[:SS] * 50) ^ 2  # Both toxins
-    surv_resistant = (1 - BT_MORTALITY[:RR] * 50) ^ 2
+    # Others face compounded mortality across two independent Bt toxins
+    surv_susceptible = exp(-BT_MORTALITY[:SS] * PBW_LARVAL_DD * DEV_TIME_MULT[:SS]) ^ 2
+    surv_resistant   = exp(-BT_MORTALITY[:RR] * PBW_LARVAL_DD * DEV_TIME_MULT[:RR]) ^ 2
 
-    avg_survival = prob_fully_resistant * max(0.001, surv_resistant) +
-                   (1 - prob_fully_resistant) * max(0.001, surv_susceptible)
+    avg_survival = prob_fully_resistant * surv_resistant +
+                   (1 - prob_fully_resistant) * surv_susceptible
     return avg_survival
 end
 
@@ -554,15 +554,14 @@ for (r1, r2) in [(0.01, 0.01), (0.05, 0.03), (0.15, 0.10),
 end
 ```
 
-
     Two-toxin pyramid analysis:
     R1(Cry1Ac) | R2(Cry2Ab) | P(doubly resistant) | Avg survival
     -----------------------------------------------------------------
-       0.01     |   0.01     |      0.0        | 42.25
-       0.05     |   0.03     |      2.0e-6        | 42.249905
-       0.15     |   0.1     |      0.000225        | 42.240494
-       0.5     |   0.3     |      0.0225        | 41.299398
-       0.9     |   0.7     |      0.3969        | 25.481372
+       0.01     |   0.01     |      0.0        | 0.00119
+       0.05     |   0.03     |      2.0e-6        | 0.001191
+       0.15     |   0.1     |      0.000225        | 0.0013
+       0.5     |   0.3     |      0.0225        | 0.012221
+       0.9     |   0.7     |      0.3969        | 0.195773
 
 ## Species Tolerance Hierarchy
 
@@ -592,7 +591,6 @@ end
 println("\nParadox: Highly tolerant species BENEFIT from Bt cotton because")
 println("  Bt reduces predator populations → secondary pest outbreaks")
 ```
-
 
     Pest tolerance hierarchy to Cry1Ac:
     ======================================================================

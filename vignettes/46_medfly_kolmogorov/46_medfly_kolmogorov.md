@@ -115,9 +115,11 @@ The population of each life stage $i \in \{1,2,3,4\}$ (egg, larva, pupa,
 adult) is described by a density $N^i(t, x)$ over physiological age
 $x \in [0, 1]$ and calendar time $t$:
 
-$$\frac{\partial N^i}{\partial t} +
+$$
+\frac{\partial N^i}{\partial t} +
 \frac{\partial}{\partial x}\!\bigl[G^i(T)\, N^i(t,x)\bigr]
-= -m^i(T, N)\, N^i(t,x)$$
+= -m^i(T, N)\, N^i(t,x)
+$$
 
 where:
 
@@ -322,7 +324,7 @@ function fecundity(T)
 end
 ```
 
-    Main.Notebook.fecundity
+    fecundity (generic function with 1 method)
 
 ### Validation against package types
 
@@ -370,9 +372,7 @@ fig1
 
 <div id="fig-development-rates">
 
-<img
-src="46_medfly_kolmogorov_files/figure-commonmark/fig-development-rates-output-1.png"
-width="800" height="500" />
+![](46_medfly_kolmogorov_files/figure-commonmark/fig-development-rates-output-1.png)
 
 Figure 1: Brière development rates for each medfly life stage as a
 function of temperature.
@@ -404,9 +404,7 @@ fig2
 
 <div id="fig-base-mortality">
 
-<img
-src="46_medfly_kolmogorov_files/figure-commonmark/fig-base-mortality-output-1.png"
-width="800" height="500" />
+![](46_medfly_kolmogorov_files/figure-commonmark/fig-base-mortality-output-1.png)
 
 Figure 2: Temperature-dependent base mortality for each life stage.
 
@@ -450,9 +448,7 @@ fig3
 
 <div id="fig-dd-mortality">
 
-<img
-src="46_medfly_kolmogorov_files/figure-commonmark/fig-dd-mortality-output-1.png"
-width="900" height="400" />
+![](46_medfly_kolmogorov_files/figure-commonmark/fig-dd-mortality-output-1.png)
 
 Figure 3: Density-dependent additional mortality for larvae (left) and
 adults (right).
@@ -516,7 +512,7 @@ function make_medfly_env(T_func, nx)
 end
 ```
 
-    Main.Notebook.make_medfly_env
+    make_medfly_env (generic function with 1 method)
 
 ### Stage definitions
 
@@ -635,7 +631,7 @@ for (k, T_func) in enumerate(scenario_funcs)
         environment = env_func,
         method      = FixedMeshUpwind(n_mesh = NX),
         tspan       = tspan)
-    sol = solve_pspm(prob; reltol = 1e-8, abstol = 1e-8, saveat = 1.0)
+    sol = solve_pspm(prob; reltol = 1e-6, abstol = 1e-6, saveat = 1.0)
     totals = staged_species_stage_totals(sol, medfly, NX)
     push!(solutions, sol)
     push!(all_times, sol.t)
@@ -667,9 +663,7 @@ fig4
 
 <div id="fig-total-population">
 
-<img
-src="46_medfly_kolmogorov_files/figure-commonmark/fig-total-population-output-1.png"
-width="900" height="500" />
+![](46_medfly_kolmogorov_files/figure-commonmark/fig-total-population-output-1.png)
 
 Figure 4: Total medfly abundance (all stages) under three climate
 scenarios.
@@ -708,9 +702,7 @@ fig5
 
 <div id="fig-stage-composition">
 
-<img
-src="46_medfly_kolmogorov_files/figure-commonmark/fig-stage-composition-output-1.png"
-width="900" height="500" />
+![](46_medfly_kolmogorov_files/figure-commonmark/fig-stage-composition-output-1.png)
 
 Figure 5: Stage-specific population dynamics under current climate
 (stacked area plot).
@@ -752,9 +744,7 @@ fig6
 
 <div id="fig-scenario-stages">
 
-<img
-src="46_medfly_kolmogorov_files/figure-commonmark/fig-scenario-stages-output-1.png"
-width="900" height="400" />
+![](46_medfly_kolmogorov_files/figure-commonmark/fig-scenario-stages-output-1.png)
 
 Figure 6: Adult and larval dynamics across the three climate scenarios.
 
@@ -809,9 +799,7 @@ fig7
 
 <div id="fig-peak-vs-temperature">
 
-<img
-src="46_medfly_kolmogorov_files/figure-commonmark/fig-peak-vs-temperature-output-1.png"
-width="700" height="500" />
+![](46_medfly_kolmogorov_files/figure-commonmark/fig-peak-vs-temperature-output-1.png)
 
 Figure 7: Peak total abundance vs mean annual temperature — nonlinear
 response to warming.
@@ -876,9 +864,7 @@ fig8
 
 <div id="fig-generations">
 
-<img
-src="46_medfly_kolmogorov_files/figure-commonmark/fig-generations-output-2.png"
-width="600" height="400" />
+![](46_medfly_kolmogorov_files/figure-commonmark/fig-generations-output-2.png)
 
 Figure 8: Estimated number of adult population peaks per year under each
 scenario.
@@ -920,7 +906,7 @@ for (i, (mname, method)) in enumerate(methods_to_compare)
         environment = env_func_current,
         method      = method,
         tspan       = tspan)
-    sol_m = solve_pspm(prob_m; reltol = 1e-8, abstol = 1e-8, saveat = 1.0)
+    sol_m = solve_pspm(prob_m; reltol = 1e-6, abstol = 1e-6, saveat = 1.0)
     totals_m = staged_species_stage_totals(sol_m, medfly, NX)
     total_all_m = vec(sum(totals_m, dims = 2))
     lines!(ax_mc, collect(sol_m.t), total_all_m,
@@ -931,16 +917,14 @@ axislegend(ax_mc, position = :lt)
 fig_mc
 ```
 
-    Fixed-mesh upwind: solved, peak = 1437.8
-    Lax–Friedrichs: solved, peak = 1440.8
+    Fixed-mesh upwind: solved, peak = 1444.7
+    Lax–Friedrichs: solved, peak = 1444.7
     Implicit upwind: solved, peak = 1435.7
     Implicit Lax–Friedrichs: solved, peak = 1435.7
 
 <div id="fig-method-comparison">
 
-<img
-src="46_medfly_kolmogorov_files/figure-commonmark/fig-method-comparison-output-2.png"
-width="900" height="500" />
+![](46_medfly_kolmogorov_files/figure-commonmark/fig-method-comparison-output-2.png)
 
 Figure 9: Total population dynamics under four discretisation methods
 (current climate).

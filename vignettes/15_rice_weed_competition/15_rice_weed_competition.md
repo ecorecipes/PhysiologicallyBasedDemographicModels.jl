@@ -361,7 +361,6 @@ for (s, name) in zip(shares, ["Rice", "Tall Cyperaceae", "Gramineae"])
 end
 ```
 
-
     Light shares at 1400 DD (rice, tall Cyperaceae, Gramineae):
       Rice: 86.8%
       Tall Cyperaceae: 5.6%
@@ -431,7 +430,6 @@ for (l, f) in zip(labels, ψ)
     println("  $l: ψ = $(round(f, digits=3))")
 end
 ```
-
 
     Root zone fractions (overlapping):
       Rice: ψ = 0.407
@@ -516,9 +514,17 @@ First, simulate rice under non-limiting conditions (no weed
 competition), providing a baseline for yield comparison.
 
 ``` julia
-# Solve rice alone
-prob_rice = PBDMProblem(rice, weather, (1, n_season))
-sol_rice = solve(prob_rice, DirectIteration())
+# Solve weed-free rice with photosynthetic growth and priority allocation
+rice_growth_fn = (pop, w, p, day) -> begin
+    leaf_m = delay_total(pop.stages[2].delay)
+    tot_m = total_population(pop)
+    lai = leaf_m * SLA_RICE * 25.0
+    rad_cal = w.radiation * 23.9
+    photo = (rad_cal * RADIATION_CONV / 25.0) * (1.0 - exp(-EXTINCTION_COEFF * lai)) * 0.65
+    return max(0.0, photo / (1.0 + tot_m / 90.0))
+end
+prob_rice = PBDMProblem(DensityDependent(), rice, weather, (1, n_season))
+sol_rice = solve(prob_rice, DirectIteration(); reproduction_fn = rice_growth_fn)
 
 println(sol_rice)
 
@@ -561,8 +567,8 @@ nitrogen pool.
 # Full competition simulation
 function simulate_competition(rice_pop, weed_pops, weather, n_days;
                               N0_per_m2=10.0, fertilizer_kg_ha=60.0)
-    # Soil nitrogen (g per hill area = 1/25 m²)
-    N_soil = Ref(N0_per_m2 / 25.0 + (fertilizer_kg_ha * 100.0 / 1e6) / 25.0)
+    # Soil nitrogen (g per hill area = 1/25 m²); 1 kg/ha = 0.1 g/m²
+    N_soil = Ref((N0_per_m2 + fertilizer_kg_ha * 0.1) / 25.0)
     I_N = 0.044 / 25.0  # mineralization g/hill/day
 
     # Cumulative DD tracker
@@ -572,6 +578,9 @@ function simulate_competition(rice_pop, weed_pops, weather, n_days;
     N_rice = Ref(total_population(rice_pop) * 0.028)
     weed_names = collect(keys(weed_params))
     N_weeds = [Ref(total_population(weed_pops[j]) * 0.02) for j in 1:length(weed_pops)]
+    last_l_shares = Ref(fill(1.0 / (1 + length(weed_pops)), 1 + length(weed_pops)))
+    last_sigma_N_rice = Ref(1.0)
+    last_sigma_N_weeds = Ref(ones(length(weed_pops)))
 
     # Build the PopulationSystem: rice + 6 weed groups
     components = Pair{Symbol, PopulationComponent}[]
@@ -616,47 +625,87 @@ function simulate_competition(rice_pop, weed_pops, weather, n_days;
         end
         ψ = competitive_root_fractions(root_masses)
 
-        # Rice N uptake
+        # Rice N uptake (scaled to realistic daily growth N demand ~0.2% biomass/day)
         rice_demand_N = dd * sum(
-            delay_total(sys[:rice].population.stages[s].delay) * 0.005
+            delay_total(sys[:rice].population.stages[s].delay) * 0.00018
             for s in 1:n_stages(sys[:rice].population)
         )
         N_supply_rice = ψ[1] * N_soil[]
         R_N_rice = min(rice_demand_N, acquire(photo_response, N_supply_rice, rice_demand_N))
-        N_pot = total_population(sys[:rice].population) * 0.03
-        N_rice[] = max(0.0, N_rice[] + R_N_rice - 0.001 * total_population(sys[:rice].population) * dd)
+        N_pot = total_population(sys[:rice].population) * 0.025
+        N_rice[] = max(0.0, N_rice[] + R_N_rice - 0.00008 * total_population(sys[:rice].population) * dd)
         σ_N = nitrogen_saturation(N_rice[], N_pot)
 
         # Weed N uptake
         total_N_uptake = R_N_rice
         σ_N_weeds = zeros(length(weed_pops))
         for j in 1:length(weed_pops)
-            weed_demand = dd * total_population(sys[weed_names[j]].population) * 0.003
+            weed_demand = dd * total_population(sys[weed_names[j]].population) * 0.00018
             N_supply_weed = ψ[j+1] * N_soil[]
             R_N_weed = min(weed_demand, acquire(photo_response, N_supply_weed, weed_demand))
             N_weeds[j][] = max(0.0, N_weeds[j][] + R_N_weed -
-                           0.0005 * total_population(sys[weed_names[j]].population) * dd)
+                           0.00008 * total_population(sys[weed_names[j]].population) * dd)
             σ_N_weeds[j] = nitrogen_saturation(N_weeds[j][], total_population(sys[weed_names[j]].population) * 0.025)
             total_N_uptake += R_N_weed
         end
 
         # Update soil N
         N_soil[] = max(0.0, N_soil[] - total_N_uptake + I_N)
+        last_l_shares[] = l_shares
+        last_sigma_N_rice[] = σ_N
+        last_sigma_N_weeds[] = σ_N_weeds
 
         # Build stress vectors
         stress_dict = Dict{Symbol, Vector{Float64}}()
 
-        # Rice: 4 stages (culm, leaf, root, grain) — full stress on culm, half on rest
-        rice_stress_val = max(0.0, (1.0 - σ_N) * 0.01 + (1.0 - l_shares[1]) * 0.005)
+        # Rice: 4 stages (culm, leaf, root, grain) — mild senescence stress under N/light deficit
+        rice_stress_val = max(0.0, (1.0 - σ_N) * 0.012 + (1.0 - l_shares[1]) * 0.006)
         stress_dict[:rice] = [rice_stress_val, rice_stress_val * 0.5, rice_stress_val * 0.5, rice_stress_val * 0.5]
 
         # Weeds: 2 stages each (shoot, root)
         for j in 1:length(weed_pops)
-            weed_stress = max(0.0, (1.0 - σ_N_weeds[j]) * 0.01 + (1.0 - l_shares[j+1]) * 0.01)
+            weed_stress = max(0.0, (1.0 - σ_N_weeds[j]) * 0.012 + (1.0 - l_shares[j+1]) * 0.010)
             stress_dict[weed_names[j]] = [weed_stress, weed_stress]
         end
 
         return stress_dict
+    end)
+
+    # --- Growth rule: photosynthetic assimilation scaled by light share and N saturation ---
+    growth_rule = CustomRule(:assimilation, (sys, w, day, p) -> begin
+        rad_cal = w.radiation * 23.9
+        l_sh = last_l_shares[]
+        σ_r = last_sigma_N_rice[]
+        # Rice assimilation into culm/leaf/root/grain
+        r_pop = sys[:rice].population
+        r_leaf = delay_total(r_pop.stages[2].delay)
+        r_tot = total_population(r_pop)
+        r_lai = r_leaf * SLA_RICE * 25.0
+        r_photo = (rad_cal * RADIATION_CONV / 25.0) * (1.0 - exp(-EXTINCTION_COEFF * r_lai)) *
+                  0.65 * (0.25 + 0.75 * l_sh[1]) * (0.25 + 0.75 * σ_r) / (1.0 + r_tot / 90.0)
+        if cum_dd[] < DD_ANTHESIS
+            r_pop.stages[1].delay.W[1] += 0.35 * r_photo
+            r_pop.stages[2].delay.W[1] += 0.50 * r_photo
+            r_pop.stages[3].delay.W[1] += 0.15 * r_photo
+        else
+            r_pop.stages[4].delay.W[1] += 0.75 * r_photo
+            r_pop.stages[1].delay.W[1] += 0.15 * r_photo
+            r_pop.stages[3].delay.W[1] += 0.10 * r_photo
+        end
+
+        # Weed assimilation scaled by each group's light share and N saturation
+        σ_w = last_sigma_N_weeds[]
+        for (j, wname) in enumerate(weed_names)
+            wp = sys[wname].population
+            w_shoot = delay_total(wp.stages[1].delay)
+            w_tot = total_population(wp)
+            w_lai = w_shoot * SLA_RICE * 0.8 * 25.0
+            w_photo = (rad_cal * RADIATION_CONV / 25.0) * (1.0 - exp(-EXTINCTION_COEFF * w_lai)) *
+                      0.35 * (0.2 + 0.8 * l_sh[j+1]) * (0.2 + 0.8 * σ_w[j]) / (1.0 + w_tot / 25.0)
+            wp.stages[1].delay.W[1] += 0.75 * w_photo
+            wp.stages[2].delay.W[1] += 0.25 * w_photo
+        end
+        return (r_photo = r_photo,)
     end)
 
     # --- Observables ---
@@ -689,7 +738,7 @@ function simulate_competition(rice_pop, weed_pops, weather, n_days;
     # --- Solve ---
     prob = PBDMProblem(
         MultiSpeciesPBDMNew(), sys, weather, (1, n_days);
-        rules=AbstractInteractionRule[],
+        rules=AbstractInteractionRule[growth_rule],
         events=AbstractScheduledEvent[],
         observables=observables,
         stress_rules=AbstractStressRule[competition_stress]
@@ -710,7 +759,7 @@ function simulate_competition(rice_pop, weed_pops, weather, n_days;
         weed_biomass[j, 1] = total_population(weed_pops[j])
     end
     rice_lai_traj[1] = delay_total(rice_pop.stages[2].delay) * SLA_RICE
-    soil_N_traj[1] = N0_per_m2 / 25.0 + (fertilizer_kg_ha * 100.0 / 1e6) / 25.0
+    soil_N_traj[1] = (N0_per_m2 + fertilizer_kg_ha * 0.1) / 25.0
 
     for d in 1:n_days
         rice_biomass[d + 1] = sol.component_totals[:rice][d]
@@ -742,14 +791,19 @@ result = simulate_competition(rice_comp, weed_pops, weather, n_season;
                               N0_per_m2=10.0, fertilizer_kg_ha=60.0)
 
 println("Final rice biomass (weedy): $(round(result.rice_biomass[end], digits=2)) g/hill")
-println("Weed-free grain: $(round(sol_rice.stage_totals[4, end], digits=2)) g/hill")
-grain_loss = 1.0 - result.rice_biomass[end] / total_population(rice)
+weed_free_total = sum(sol_rice.stage_totals[:, end])
+println("Weed-free total biomass:    $(round(weed_free_total, digits=2)) g/hill")
+println("Weed-free grain:            $(round(sol_rice.stage_totals[4, end], digits=2)) g/hill")
+grain_loss = max(0.0, 1.0 - result.rice_biomass[end] / weed_free_total)
 println("Total rice biomass reduction: $(round(grain_loss * 100, digits=1))%")
+@assert result.rice_biomass[end] > 5.0 "Rice should accumulate substantial biomass"
+@assert weed_free_total > result.rice_biomass[end] "Weeds should reduce rice biomass"
 ```
 
-    Final rice biomass (weedy): 0.48 g/hill
-    Weed-free grain: 1.15 g/hill
-    Total rice biomass reduction: 71.2%
+    Final rice biomass (weedy): 8.54 g/hill
+    Weed-free total biomass:    96.14 g/hill
+    Weed-free grain:            1.27 g/hill
+    Total rice biomass reduction: 91.1%
 
 ## Biomass Trajectories
 
@@ -798,9 +852,7 @@ lines!(ax4, 0:n_season, result.soil_N_traj, linewidth=2, color=:darkgreen)
 fig
 ```
 
-<img
-src="15_rice_weed_competition_files/figure-commonmark/cell-13-output-1.png"
-width="900" height="700" />
+![](15_rice_weed_competition_files/figure-commonmark/cell-13-output-1.png)
 
 ## Nitrogen and Light Stress on Rice
 
@@ -822,9 +874,7 @@ hlines!(ax2, [1.0], linestyle=:dot, color=:gray)
 fig2
 ```
 
-<img
-src="15_rice_weed_competition_files/figure-commonmark/cell-14-output-1.png"
-width="900" height="400" />
+![](15_rice_weed_competition_files/figure-commonmark/cell-14-output-1.png)
 
 ## Effect of Nitrogen Fertilization
 
@@ -847,10 +897,11 @@ for fert in fert_levels
     w_pops = [make_weed_group(name, p) for (name, p) in weed_params]
 
     res = simulate_competition(r_pop, w_pops, weather, n_season;
-                               N0_per_m2=10.0, fertilizer_kg_ha=fert)
+                               N0_per_m2=2.0, fertilizer_kg_ha=fert)
     push!(final_biomass, res.rice_biomass[end])
     println("N fertilizer $(fert) kg/ha → rice biomass $(round(res.rice_biomass[end], digits=2)) g/hill")
 end
+@assert final_biomass[end] > final_biomass[1] * 1.10 "Nitrogen fertilization should increase rice biomass under N-limited competition"
 
 fig3 = Figure(size=(500, 400))
 ax = Axis(fig3[1, 1], xlabel="N fertilizer (kg/ha)",
@@ -860,15 +911,13 @@ barplot!(ax, fert_levels, final_biomass, color=:seagreen, width=20.0)
 fig3
 ```
 
-    N fertilizer 0.0 kg/ha → rice biomass 0.48 g/hill
-    N fertilizer 30.0 kg/ha → rice biomass 0.48 g/hill
-    N fertilizer 60.0 kg/ha → rice biomass 0.48 g/hill
-    N fertilizer 90.0 kg/ha → rice biomass 0.48 g/hill
-    N fertilizer 120.0 kg/ha → rice biomass 0.48 g/hill
+    N fertilizer 0.0 kg/ha → rice biomass 6.65 g/hill
+    N fertilizer 30.0 kg/ha → rice biomass 7.02 g/hill
+    N fertilizer 60.0 kg/ha → rice biomass 7.4 g/hill
+    N fertilizer 90.0 kg/ha → rice biomass 7.8 g/hill
+    N fertilizer 120.0 kg/ha → rice biomass 8.24 g/hill
 
-<img
-src="15_rice_weed_competition_files/figure-commonmark/cell-15-output-2.png"
-width="500" height="400" />
+![](15_rice_weed_competition_files/figure-commonmark/cell-15-output-2.png)
 
 ## Yield Loss vs. Weed Density
 
@@ -909,9 +958,7 @@ scatterlines!(ax, density_fracs, yield_losses, linewidth=2, markersize=10)
 fig4
 ```
 
-<img
-src="15_rice_weed_competition_files/figure-commonmark/cell-16-output-1.png"
-width="500" height="400" />
+![](15_rice_weed_competition_files/figure-commonmark/cell-16-output-1.png)
 
 ## Parameter Sources
 

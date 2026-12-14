@@ -160,9 +160,10 @@ const FRAME_WEIGHT = 15.0  # kg
 const INITIAL_RESERVES = 0.30 * FRAME_WEIGHT  # kg
 
 # --- Photosynthesis ---
-# Maximum photosynthetic efficiency d (g CH₂O / cal)
-# 3.875 g DM / MJ (Loomis and Williams, 1963; Gutierrez et al., 1985)
-const PHOTO_EFFICIENCY = 3.875e-3  # g DM per cal/cm²
+# Maximum photosynthetic efficiency (Loomis & Williams 1963; Gutierrez et al. 1985):
+# CASAS convention is cal cm⁻² d⁻¹ ÷ 3.875 = g CH₂O m⁻² d⁻¹; converting 1 MJ m⁻² = 23.9 cal cm⁻²
+# gives 23.9 / 3.875 ≈ 6.17 g CH₂O / MJ (6.17e-3 kg DM / MJ).
+const PHOTO_EFFICIENCY = (23.9 / 3.875) * 1.0e-3  # kg DM per MJ/m²
 
 # Orchard shadow fraction (61% for 4.25 × 0.9 m spacing)
 const SHADOW_FRACTION = 0.61
@@ -503,8 +504,7 @@ axislegend(ax, position=:rt, framevisible=false)
 fig
 ```
 
-<img src="35_apple_tree_files/figure-commonmark/cell-9-output-1.png"
-width="900" height="620" />
+![](35_apple_tree_files/figure-commonmark/cell-9-output-1.png)
 
 ## Results
 
@@ -609,8 +609,8 @@ println("Vegetative:   ", round(alloc[3], digits=3), " / ", round(veg_demand, di
 println("Root:         ", round(alloc[4], digits=3), " / ", round(root_demand, digits=3))
 ```
 
-    Supply/Demand ratio φ = 0.093
-    Respiration:  0.029 / 0.195
+    Supply/Demand ratio φ = 0.148
+    Respiration:  0.046 / 0.195
     Fruit:        0.0 / 0.0
     Vegetative:   0.0 / 0.109
     Root:         0.0 / 0.008

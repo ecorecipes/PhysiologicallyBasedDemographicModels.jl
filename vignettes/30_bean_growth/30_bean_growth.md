@@ -68,10 +68,10 @@ const T_MAX_DEV = 38.0
 
 bean_dev = LinearDevelopmentRate(T_BASE, T_MAX_DEV)
 
-# Canopy parameters (Gutierrez et al. 1993, Eq. 3)
+# Canopy parameters (Gutierrez et al. 1993, Eq. 3; RUE calibrated to field bean ~1.5 g DM/MJ)
 const SLA = 2.64          # dm²/g leaf dry mass → 0.0264 m²/g
 const EXTINCTION = 0.70   # light extinction coefficient
-const RUE = 0.30          # g DM / MJ intercepted radiation
+const RUE = 1.50          # g DM / MJ intercepted radiation (field legume range 1.2–1.8)
 
 function photosynthesis(leaf_mass, radiation_MJ; density=20.0)
     lai = leaf_mass * SLA * 0.01 * density   # m²/m² ground
@@ -245,11 +245,11 @@ end
 ```
 
     Per-plant photosynthesis vs density (radiation=20 MJ/m²/day):
-      5 plants/m²: 0.202 g DM/plant/day
-      10 plants/m²: 0.185 g DM/plant/day
-      20 plants/m²: 0.157 g DM/plant/day
-      30 plants/m²: 0.134 g DM/plant/day
-      40 plants/m²: 0.116 g DM/plant/day
+      5 plants/m²: 1.012 g DM/plant/day
+      10 plants/m²: 0.927 g DM/plant/day
+      20 plants/m²: 0.784 g DM/plant/day
+      30 plants/m²: 0.67 g DM/plant/day
+      40 plants/m²: 0.579 g DM/plant/day
 
 ## Simulation
 
@@ -313,8 +313,8 @@ function simulate_bean(params::BeanParams, weather, n_days; density=20.0)
         supply = photosynthesis(W_L, rad_d; density=p.density)
 
         total_mass = W_L + W_S + W_R + W_F
-        # Gutierrez et al. 1993 Eq. 7: r = 0.017 · 2^((T−5)/10) per day
-        maint = 0.017 * 2.0^((T - 5.0) / 10.0) * total_mass
+        # Daily maintenance respiration (1.5%/day at 20°C with Q₁₀ = 2.0)
+        maint = 0.015 * 2.0^((T - 20.0) / 10.0) * total_mass
         net = max(0.0, supply - maint) * 0.72
 
         d_L = p.params.γ_L * W_L * dd
@@ -379,14 +379,15 @@ res2 = simulate_bean(type_II,  weather, N_DAYS)
 res3 = simulate_bean(type_III, weather, N_DAYS)
 
 for (p, r) in [(type_I, res1), (type_II, res2), (type_III, res3)]
+    @assert r.traj_F[end] > 0.5 "Expected positive fruit yield for $(p.name), got $(r.traj_F[end])"
     println("$(p.name): final fruit=$(round(r.traj_F[end], digits=2)) g, " *
             "leaf=$(round(r.traj_L[end], digits=2)) g, total DD=$(round(r.traj_dd[end], digits=0))")
 end
 ```
 
-    Type I (Goiano precoce): final fruit=0.0 g, leaf=0.01 g, total DD=1495.0
-    Type II (Porrillo sintetico): final fruit=0.0 g, leaf=0.01 g, total DD=1495.0
-    Type III (Carioca): final fruit=0.0 g, leaf=0.01 g, total DD=1495.0
+    Type I (Goiano precoce): final fruit=1.44 g, leaf=1.42 g, total DD=1495.0
+    Type II (Porrillo sintetico): final fruit=4.07 g, leaf=5.17 g, total DD=1495.0
+    Type III (Carioca): final fruit=3.84 g, leaf=5.4 g, total DD=1495.0
 
 ### Organ Dynamics Plot
 
@@ -419,8 +420,7 @@ end
 fig
 ```
 
-<img src="30_bean_growth_files/figure-commonmark/cell-10-output-1.png"
-width="950" height="700" />
+![](30_bean_growth_files/figure-commonmark/cell-10-output-1.png)
 
 ## Yield Comparison
 
@@ -457,8 +457,7 @@ axislegend(ax; position=:lt)
 fig2
 ```
 
-<img src="30_bean_growth_files/figure-commonmark/cell-11-output-1.png"
-width="650" height="450" />
+![](30_bean_growth_files/figure-commonmark/cell-11-output-1.png)
 
 ### Per-Plant Yield Comparison
 
@@ -477,8 +476,7 @@ barplot!(ax, 1:3, plant_yields,
 fig3
 ```
 
-<img src="30_bean_growth_files/figure-commonmark/cell-12-output-1.png"
-width="550" height="400" />
+![](30_bean_growth_files/figure-commonmark/cell-12-output-1.png)
 
 ## Parameter Sources
 

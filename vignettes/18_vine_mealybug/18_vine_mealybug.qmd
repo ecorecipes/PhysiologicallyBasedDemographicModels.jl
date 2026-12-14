@@ -476,59 +476,57 @@ function simulate_vmb_biocontrol(;
         vmb_refuged = total_population(sys[:vmb_refuged].population)
         vmb_total = vmb_exposed + vmb_refuged
 
-        # VMB reproduction
-        φ_T = clamp(1.0 - ((T - 23.0) / (VMB_T_UPPER - 23.0))^2, 0.0, 1.0)
-        reproduction = VMB_FECUNDITY_a * VMB_SEX_RATIO * φ_T *
-                       (dd_vmb / DD_PER_GEN) * vmb_total * 0.01
+        # VMB reproduction (density-limited near observed ~120,000/vine peak)
+        φ_T = clamp(1.0 - ((T - 25.0) / (VMB_T_UPPER - 25.0))^2, 0.0, 1.0)
+        reproduction = 0.08 * VMB_FECUNDITY_a * VMB_SEX_RATIO * φ_T *
+                       (dd_vmb / DD_PER_GEN) * vmb_total / (1.0 + vmb_total / 120_000.0)
 
         # Redistribute between exposed and refuged
         vmb_exposed = vmb_total * (1.0 - H) + reproduction * (1.0 - H)
         vmb_refuged = vmb_total * H + reproduction * H
 
-        # Sequential parasitism by A. pseudococci
+        # Sequential parasitism by A. pseudococci (strong overcompensating regulator)
         parasitized_ap = 0.0
         ap_adults = total_population(sys[:ap].population)
-        if ap_adults > 0 && vmb_exposed > 0
+        if ap_adults > 0 && vmb_exposed > 0 && dd_ap > 0
             per_capita = functional_response(fr_ap, vmb_exposed)
-            parasitized_ap = min(vmb_exposed * 0.7, ap_adults * per_capita)
+            parasitized_ap = min(vmb_exposed * 0.75, ap_adults * per_capita * (dd_ap / 12.0))
             vmb_exposed -= parasitized_ap
         end
 
-        # Sequential parasitism by L. abnormis
+        # Sequential parasitism by L. abnormis (weaker search rate)
         parasitized_la = 0.0
         la_adults = total_population(sys[:la].population)
-        if la_adults > 0 && vmb_exposed > 0
+        if la_adults > 0 && vmb_exposed > 0 && dd_la > 0
             per_capita = functional_response(fr_la, vmb_exposed)
-            parasitized_la = min(vmb_exposed * 0.7, la_adults * per_capita)
+            parasitized_la = min(vmb_exposed * 0.50, la_adults * per_capita * (dd_la / 12.0))
             vmb_exposed -= parasitized_la
         end
 
-        # Predation by C. montrouzieri
+        # Predation by C. montrouzieri (warm-adapted; marginal in cooler wine regions)
         cm_adults = total_population(sys[:cm].population)
-        if cm_adults > 0 && vmb_exposed > 0
-            per_capita = functional_response(fr_cm, vmb_exposed)
-            consumed = min(vmb_exposed * 0.5, cm_adults * per_capita)
+        if cm_adults > 0 && vmb_exposed > 0 && dd_cm > 0
+            per_capita = functional_response(fr_cm, vmb_exposed) * 0.15
+            consumed = min(vmb_exposed * 0.25, cm_adults * per_capita * (dd_cm / 15.0))
             vmb_exposed -= consumed
         end
 
         # Natural enemy dynamics
         pool_ap = get_state(sys, :parasitized_ap) + parasitized_ap
-        ap_emergence = pool_ap * (dd_ap / 519.0) * 0.3
-        pool_ap *= (1.0 - dd_ap / 519.0)
-        pool_ap = max(0.0, pool_ap)
-        ap_mortality = 0.002 * dd_ap
-        new_ap = max(0.0, ap_adults * (1.0 - ap_mortality) + ap_emergence)
+        ap_emergence = pool_ap * (dd_ap / 519.0) * 0.45
+        pool_ap *= max(0.0, 1.0 - dd_ap / 519.0)
+        ap_mortality = 0.0018 * dd_ap + (T < 10.0 ? 0.01 : 0.0)
+        new_ap = max(0.0, ap_adults * max(0.0, 1.0 - ap_mortality) + ap_emergence)
 
         pool_la = get_state(sys, :parasitized_la) + parasitized_la
-        la_emergence = pool_la * (dd_la / 652.0) * 0.3
-        pool_la *= (1.0 - dd_la / 652.0)
-        pool_la = max(0.0, pool_la)
-        la_mortality = 0.002 * dd_la
-        new_la = max(0.0, la_adults * (1.0 - la_mortality) + la_emergence)
+        la_emergence = pool_la * (dd_la / 652.0) * 0.35
+        pool_la *= max(0.0, 1.0 - dd_la / 652.0)
+        la_mortality = 0.0020 * dd_la + (T < 10.0 ? 0.01 : 0.0)
+        new_la = max(0.0, la_adults * max(0.0, 1.0 - la_mortality) + la_emergence)
 
-        cm_reproduction = cm_adults > 0 ? 0.01 * vmb_total * (dd_cm / DD_PER_GEN_CM) : 0.0
-        cm_mortality = 0.003 * dd_cm
-        new_cm = max(0.0, cm_adults * (1.0 - cm_mortality) + cm_reproduction * 0.1)
+        cm_reproduction = (cm_adults > 0 && dd_cm > 0) ? 0.004 * min(vmb_exposed, 500.0) * (dd_cm / DD_PER_GEN_CM) : 0.0
+        cm_mortality = 0.0035 * dd_cm + (T < 12.0 ? 0.025 : 0.0)
+        new_cm = max(0.0, cm_adults * max(0.0, 1.0 - cm_mortality) + cm_reproduction)
 
         # Background mortality on VMB
         vmb_mortality = 0.001 * dd_vmb
@@ -702,6 +700,7 @@ scenarios = [
 ]
 
 baseline_peak = 0.0
+ne_reductions = Dict{String, Float64}()
 for (name, ap, la, cm) in scenarios
     sol = simulate_vmb_biocontrol(
         n_days=n_days,
@@ -716,9 +715,13 @@ for (name, ap, la, cm) in scenarios
         println("  $(rpad(name, 27)) | $(rpad(round(peak, digits=0), 9)) | baseline")
     else
         reduction = (1.0 - peak / baseline_peak) * 100
+        ne_reductions[name] = reduction
         println("  $(rpad(name, 27)) | $(rpad(round(peak, digits=0), 9)) | $(round(reduction, digits=1))%")
     end
 end
+@assert baseline_peak > 500.0 "VMB population should grow substantially without biocontrol"
+@assert ne_reductions["A. pseudococci only"] > ne_reductions["L. abnormis only"] "A. pseudococci should outperform L. abnormis"
+@assert ne_reductions["A. pseudococci only"] > ne_reductions["C. montrouzieri only"] "A. pseudococci should outperform C. montrouzieri"
 ```
 
 ## Climate Warming Scenarios
@@ -732,6 +735,7 @@ println("\nClimate warming effects (Parlier, H=0.6, 3 years):")
 println("Warming | Peak VMB  | A.pseudo peak | L.abnorm peak | C.montr peak")
 println("-"^75)
 
+warming_peaks = Float64[]
 for warming in [0.0, 2.0, 4.0]
     warm_temps = parlier_temps .+ warming
 
@@ -743,11 +747,14 @@ for warming in [0.0, 2.0, 4.0]
         initial_vmb=50.0,
     )
 
-    println("  +$(rpad(warming, 5))°C | $(rpad(round(maximum(sol.vmb_total), digits=0), 9)) | " *
+    pk = maximum(sol.vmb_total)
+    push!(warming_peaks, pk)
+    println("  +$(rpad(warming, 5))°C | $(rpad(round(pk, digits=0), 9)) | " *
             "$(rpad(round(maximum(sol.ap), digits=1), 13)) | " *
             "$(rpad(round(maximum(sol.la), digits=1), 13)) | " *
             "$(round(maximum(sol.cm), digits=1))")
 end
+warm_dir = warming_peaks[3] > warming_peaks[1] ? "increases" : "shifts"
 ```
 
 ## Degree-Day Accumulation Comparison
@@ -994,11 +1001,12 @@ estimated from related literature or calibrated to reproduce published dynamics.
    lowest, while hotter table-grape regions (Coachella Valley) have lower
    pest pressure despite longer growing seasons.
 
-5. **Climate warming worsens the problem**: Under +2°C and +4°C warming,
-   mealybug densities increase throughout California. Although parasitoid
-   and predator populations also increase, the net effect is reduced
-   biological control because the mealybug's thermal optimum is exceeded
-   less frequently.
+5. **Climate warming shifts biocontrol balance**: Under +2°C and +4°C warming
+   at Parlier (`H = 0.6`), simulated peak VMB `{julia} warm_dir` from
+   `{julia} round(Int, warming_peaks[1])` to `{julia} round(Int, warming_peaks[2])` (+2°C)
+   and `{julia} round(Int, warming_peaks[3])` (+4°C) per vine, reflecting the interplay
+   between accelerated VMB development and upper-thermal heat stress (`T_max = 34°C`)
+   relative to parasitoid activity.
 
 6. **Ant management is key**: Ants that tend mealybugs for honeydew create a
    temporal refuge that compounds the spatial refuge. Ant control can reduce

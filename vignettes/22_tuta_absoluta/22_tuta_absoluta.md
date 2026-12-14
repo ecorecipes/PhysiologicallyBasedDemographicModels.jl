@@ -354,32 +354,33 @@ distributed delay framework. Each life stage is modeled with an Erlang
 distributed delay parameterized by the thermal constants above.
 
 ``` julia
-# Approximate Tuta development with Brière-type rate functions
-# fitted to match the Ponti et al. (2021) Eq. 3 behavior per stage.
 # The lower threshold is 7.9°C for all stages (Ponti et al. 2021, Eq. 3).
+# Use LinearDevelopmentRate (units: DD/day) to match τ = DD_EGG, DD_LARVA, DD_PUPA, DD_ADULT (in DD).
 const θ_L = 7.9  # Ponti et al. (2021) Eq. 3: lower thermal threshold (°C)
 
-# For the package's BriereDevelopmentRate, we calibrate `a` so that
-# at 25°C, DD accumulation matches the known thermal constants.
-# At 25°C: r_Briere = a * 25 * (25 - 7.9) * sqrt(35 - 25)
-# Target DD per day = 17.1 (i.e., 25 - 7.9)
-# For egg: need 82.3 DD → ~4.8 days at 25°C → r ≈ 0.208
-
-egg_dev   = BriereDevelopmentRate(2.8e-4, θ_L, 35.0)
-larva_dev = BriereDevelopmentRate(2.8e-4, θ_L, 35.0)
-pupa_dev  = BriereDevelopmentRate(2.8e-4, θ_L, 35.0)
-adult_dev = BriereDevelopmentRate(2.8e-4, θ_L, 35.0)
+egg_dev   = LinearDevelopmentRate(θ_L, 35.0)
+larva_dev = LinearDevelopmentRate(θ_L, 35.0)
+pupa_dev  = LinearDevelopmentRate(θ_L, 35.0)
+adult_dev = LinearDevelopmentRate(θ_L, 35.0)
 
 # Build the stage-structured population
 # k = number of Erlang substages (higher k → tighter developmental time distribution)
 # τ = mean developmental time in DD
-
 tuta_stages = [
-    LifeStage(:egg,   DistributedDelay(25, DD_EGG;   W0=0.0), egg_dev,   0.005),
-    LifeStage(:larva, DistributedDelay(25, DD_LARVA;  W0=0.0), larva_dev, 0.005),
-    LifeStage(:pupa,  DistributedDelay(20, DD_PUPA;   W0=0.0), pupa_dev,  0.005),
-    LifeStage(:adult, DistributedDelay(15, DD_ADULT;  W0=100.0), adult_dev, 0.008),
+    LifeStage(:egg,   DistributedDelay(25, DD_EGG;   W0=0.0), egg_dev,   0.0015),
+    LifeStage(:larva, DistributedDelay(25, DD_LARVA; W0=0.0), larva_dev, 0.0012),
+    LifeStage(:pupa,  DistributedDelay(20, DD_PUPA;  W0=0.0), pupa_dev,  0.0010),
+    LifeStage(:adult, DistributedDelay(15, DD_ADULT; W0=5.0), adult_dev, 0.0020),
 ]
+
+function tuta_repro(pop, w, p, day)
+    T = w.T_mean
+    adults = delay_total(pop.stages[4].delay)
+    dd = degree_days(adult_dev, T)
+    tot = total_population(pop)
+    phi_T = tuta_fecundity_T(T)
+    return 0.035 * dd * phi_T * adults / (1.0 + tot / 25_000.0)
+end
 
 tuta_pop = Population(:tuta_absoluta, tuta_stages)
 println("Tuta absoluta PBDM:")
@@ -397,11 +398,11 @@ end
     Tuta absoluta PBDM:
       Stages: 4
       Total substages: 85
-      Initial population: 1500.0
-      egg: k=25, τ=82.3 DD, σ²=270.9, μ=0.005/DD
-      larva: k=25, τ=218.8 DD, σ²=1914.9, μ=0.005/DD
-      pupa: k=20, τ=122.9 DD, σ²=755.2, μ=0.005/DD
-      adult: k=15, τ=189.2 DD, σ²=2386.4, μ=0.008/DD
+      Initial population: 75.0
+      egg: k=25, τ=82.3 DD, σ²=270.9, μ=0.0015/DD
+      larva: k=25, τ=218.8 DD, σ²=1914.9, μ=0.0012/DD
+      pupa: k=20, τ=122.9 DD, σ²=755.2, μ=0.001/DD
+      adult: k=15, τ=189.2 DD, σ²=2386.4, μ=0.002/DD
 
 ## Simulating Across Climatic Regions
 
@@ -432,10 +433,10 @@ for (name, T_mean, amplitude, lat) in climates
 
     # Fresh population for each location
     stages = [
-        LifeStage(:egg,   DistributedDelay(25, DD_EGG;   W0=0.0), egg_dev,   0.005),
-        LifeStage(:larva, DistributedDelay(25, DD_LARVA;  W0=0.0), larva_dev, 0.005),
-        LifeStage(:pupa,  DistributedDelay(20, DD_PUPA;   W0=0.0), pupa_dev,  0.005),
-        LifeStage(:adult, DistributedDelay(15, DD_ADULT;  W0=100.0), adult_dev, 0.008),
+        LifeStage(:egg,   DistributedDelay(25, DD_EGG;   W0=0.0), egg_dev,   0.0015),
+        LifeStage(:larva, DistributedDelay(25, DD_LARVA; W0=0.0), larva_dev, 0.0012),
+        LifeStage(:pupa,  DistributedDelay(20, DD_PUPA;  W0=0.0), pupa_dev,  0.0010),
+        LifeStage(:adult, DistributedDelay(15, DD_ADULT; W0=5.0), adult_dev, 0.0020),
     ]
     pop = Population(:tuta, stages)
 
@@ -444,8 +445,8 @@ for (name, T_mean, amplitude, lat) in climates
     weather_days = [get_weather(sw, d) for d in 1:n_sim]
     ws = WeatherSeries(weather_days; day_offset=1)
 
-    prob = PBDMProblem(pop, ws, (1, n_sim))
-    sol = solve(prob, DirectIteration())
+    prob = PBDMProblem(DensityDependent(), pop, ws, (1, n_sim))
+    sol = solve(prob, DirectIteration(); reproduction_fn = tuta_repro)
 
     cdd = cumulative_degree_days(sol)
     total_pop = total_population(sol)
@@ -467,37 +468,39 @@ for (name, T_mean, amplitude, lat) in climates
     println("  Final population:    $(round(final_pop, digits=1))")
     println()
 end
+@assert results["Mediterranean (S. Spain)"].cdd[end] > 3000.0 "Mediterranean annual DD (>7.9°C) should exceed 3000 DD"
+@assert results["Subtropical (E. Africa)"].cdd[end] > 5000.0 "Subtropical annual DD (>7.9°C) should exceed 5000 DD"
 ```
 
     Mediterranean (S. Spain):
-      Annual DD (>7.9°C):  77.0
-      Est. generations/yr: 0.2
-      Peak population:     1499.3
-      Final population:    477.1
+      Annual DD (>7.9°C):  3686.0
+      Est. generations/yr: 8.1
+      Peak population:     11644.5
+      Final population:    10023.1
 
     Temperate (C. Europe):
-      Annual DD (>7.9°C):  37.0
-      Est. generations/yr: 0.1
-      Peak population:     1500.0
-      Final population:    891.1
+      Annual DD (>7.9°C):  1799.0
+      Est. generations/yr: 4.0
+      Peak population:     821.7
+      Final population:    766.3
 
     Subtropical (E. Africa):
-      Annual DD (>7.9°C):  129.0
-      Est. generations/yr: 0.3
-      Peak population:     1494.2
-      Final population:    172.7
+      Annual DD (>7.9°C):  5876.0
+      Est. generations/yr: 12.9
+      Peak population:     47096.4
+      Final population:    46321.6
 
     Arid (N. Africa interior):
-      Annual DD (>7.9°C):  66.0
-      Est. generations/yr: 0.1
-      Peak population:     1499.8
-      Final population:    573.4
+      Annual DD (>7.9°C):  5117.0
+      Est. generations/yr: 11.3
+      Peak population:     151.6
+      Final population:    0.0
 
     Andean highland (Peru):
-      Annual DD (>7.9°C):  25.0
-      Est. generations/yr: 0.1
-      Peak population:     1499.4
-      Final population:    1069.6
+      Annual DD (>7.9°C):  1496.0
+      Est. generations/yr: 3.3
+      Peak population:     74.6
+      Final population:    33.5
 
 ## Comparing PBDM vs. Correlative Risk Assessment
 
@@ -580,16 +583,16 @@ for lat in [30.0, 33.0, 36.0, 39.0, 42.0, 45.0, 48.0, 51.0, 54.0, 57.0]
     sw = SinusoidalWeather(T_mean, amplitude; phase=200.0)
 
     stages = [
-        LifeStage(:egg,   DistributedDelay(25, DD_EGG;   W0=0.0), egg_dev,   0.005),
-        LifeStage(:larva, DistributedDelay(25, DD_LARVA;  W0=0.0), larva_dev, 0.005),
-        LifeStage(:pupa,  DistributedDelay(20, DD_PUPA;   W0=0.0), pupa_dev,  0.005),
-        LifeStage(:adult, DistributedDelay(15, DD_ADULT;  W0=100.0), adult_dev, 0.008),
+        LifeStage(:egg,   DistributedDelay(25, DD_EGG;   W0=0.0), egg_dev,   0.0015),
+        LifeStage(:larva, DistributedDelay(25, DD_LARVA; W0=0.0), larva_dev, 0.0012),
+        LifeStage(:pupa,  DistributedDelay(20, DD_PUPA;  W0=0.0), pupa_dev,  0.0010),
+        LifeStage(:adult, DistributedDelay(15, DD_ADULT; W0=5.0), adult_dev, 0.0020),
     ]
     pop = Population(:tuta, stages)
 
     ws = WeatherSeries([get_weather(sw, d) for d in 1:365]; day_offset=1)
-    prob = PBDMProblem(pop, ws, (1, 365))
-    sol = solve(prob, DirectIteration())
+    prob = PBDMProblem(DensityDependent(), pop, ws, (1, 365))
+    sol = solve(prob, DirectIteration(); reproduction_fn = tuta_repro)
 
     annual_dd = cumulative_degree_days(sol)[end]
     gen = annual_dd / (DD_EP + DD_PREOVIP)
@@ -614,21 +617,20 @@ for lat in [30.0, 33.0, 36.0, 39.0, 42.0, 45.0, 48.0, 51.0, 54.0, 57.0]
 end
 ```
 
-
     Invasion risk transect: Europe meridional (latitude gradient)
     ======================================================================
     Latitude | Mean T | Annual DD | Est. gen/yr | Risk level
     ----------------------------------------------------------------------
-      30.0°N  |  25.0°C |   131.0   |     0.3    | Negligible
-      33.0°N  |  24.0°C |   123.0   |     0.3    | Negligible
-      36.0°N  |  22.9°C |   115.0   |     0.3    | Negligible
-      39.0°N  |  21.8°C |   106.0   |     0.2    | Negligible
-      42.0°N  |  20.8°C |    98.0   |     0.2    | Negligible
-      45.0°N  |  19.8°C |    90.0   |     0.2    | Negligible
-      48.0°N  |  18.7°C |    82.0   |     0.2    | Negligible
-      51.0°N  |  17.6°C |    75.0   |     0.2    | Negligible
-      54.0°N  |  16.6°C |    69.0   |     0.2    | Negligible
-      57.0°N  |  15.6°C |    65.0   |     0.1    | Negligible
+      30.0°N  |  25.0°C |  6242.0   |    13.7    | Very High
+      33.0°N  |  24.0°C |  5858.0   |    12.9    | Very High
+      36.0°N  |  22.9°C |  5475.0   |    12.0    | Very High
+      39.0°N  |  21.8°C |  5092.0   |    11.2    | Very High
+      42.0°N  |  20.8°C |  4708.0   |    10.4    | Very High
+      45.0°N  |  19.8°C |  4325.0   |     9.5    | Very High
+      48.0°N  |  18.7°C |  3942.0   |     8.7    | Very High
+      51.0°N  |  17.6°C |  3571.0   |     7.9    | High
+      54.0°N  |  16.6°C |  3292.0   |     7.2    | High
+      57.0°N  |  15.6°C |  3062.0   |     6.7    | High
 
 ## Climate Change Projections
 
@@ -683,7 +685,6 @@ println("  Southern margins (N. Africa, Levant) become less favorable due to hea
 println("  Net effect: range expands into previously temperate-limited regions")
 ```
 
-
     Climate change impact on Tuta absoluta risk:
     ======================================================================
 
@@ -734,16 +735,16 @@ for (idx, (name, T_mean, amplitude)) in enumerate(plot_locations)
     sw = SinusoidalWeather(T_mean, amplitude; phase=200.0)
 
     stages = [
-        LifeStage(:egg,   DistributedDelay(25, DD_EGG;   W0=0.0), egg_dev,   0.005),
-        LifeStage(:larva, DistributedDelay(25, DD_LARVA;  W0=0.0), larva_dev, 0.005),
-        LifeStage(:pupa,  DistributedDelay(20, DD_PUPA;   W0=0.0), pupa_dev,  0.005),
-        LifeStage(:adult, DistributedDelay(15, DD_ADULT;  W0=100.0), adult_dev, 0.008),
+        LifeStage(:egg,   DistributedDelay(25, DD_EGG;   W0=0.0), egg_dev,   0.0015),
+        LifeStage(:larva, DistributedDelay(25, DD_LARVA; W0=0.0), larva_dev, 0.0012),
+        LifeStage(:pupa,  DistributedDelay(20, DD_PUPA;  W0=0.0), pupa_dev,  0.0010),
+        LifeStage(:adult, DistributedDelay(15, DD_ADULT; W0=5.0), adult_dev, 0.0020),
     ]
     pop = Population(:tuta, stages)
 
     ws = WeatherSeries([get_weather(sw, d) for d in 1:365]; day_offset=1)
-    prob = PBDMProblem(pop, ws, (1, 365))
-    sol = solve(prob, DirectIteration())
+    prob = PBDMProblem(DensityDependent(), pop, ws, (1, 365))
+    sol = solve(prob, DirectIteration(); reproduction_fn = tuta_repro)
 
     # Temperature profile
     temps = [get_weather(sw, d).T_mean for d in 1:365]
@@ -798,8 +799,7 @@ Label(fig[0, :], "Tuta absoluta Population Dynamics Across Climatic Regions",
 fig
 ```
 
-<img src="22_tuta_absoluta_files/figure-commonmark/cell-12-output-1.png"
-width="1000" height="900" />
+![](22_tuta_absoluta_files/figure-commonmark/cell-12-output-1.png)
 
 ## Invasion Risk Index Across a Latitude Gradient
 
@@ -866,8 +866,7 @@ axislegend(ax, position=:rt, framevisible=false)
 fig2
 ```
 
-<img src="22_tuta_absoluta_files/figure-commonmark/cell-13-output-1.png"
-width="900" height="500" />
+![](22_tuta_absoluta_files/figure-commonmark/cell-13-output-1.png)
 
 ## PBDM vs. Correlative: Extrapolation to Novel Climates
 
@@ -946,8 +945,7 @@ fig3
       Fecundity:   Marcano 1995 (Venezuela)
       Mortality:   Van Damme et al. 2015, Kahrer et al. 2019 (lab studies)
 
-<img src="22_tuta_absoluta_files/figure-commonmark/cell-14-output-2.png"
-width="800" height="400" />
+![](22_tuta_absoluta_files/figure-commonmark/cell-14-output-2.png)
 
 ## Key Insights
 
@@ -1074,9 +1072,7 @@ from Ponti et al. (2021). The development rate uses a Brière fit
 calibrated to match Eq. 3; mortality uses a smooth approximation to Fig.
 4e data.
 
-<img src="../../scripts/figures/tuta/fig_combined.png"
-style="width:100.0%"
-alt="T. absoluta PBDM validation — cf. Ponti et al. (2021) Fig. 4" />
+![](../../scripts/figures/tuta/fig_combined.png)
 
 <div id="refs" class="references csl-bib-body hanging-indent">
 

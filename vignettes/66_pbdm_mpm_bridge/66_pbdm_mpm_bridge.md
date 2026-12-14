@@ -141,12 +141,12 @@ println("\nPBDM asymptotic daily λ ≈ ", round(λ_pbdm; digits=6))
 ```
 
     Final populations:
-      egg: 1.261913568e8
-      larva: 7.54067053e7
-      adult: 4.9214052e6
-      Total: 2.065194673e8
+      egg: 1.203253634e8
+      larva: 7.42637083e7
+      adult: 4.9091432e6
+      Total: 1.994982149e8
 
-    PBDM asymptotic daily λ ≈ 1.027894
+    PBDM asymptotic daily λ ≈ 1.027878
 
 ## Bridge 1: Exact substage MPM
 
@@ -213,8 +213,8 @@ println("Relative error  = ", round(abs(λ_sub - λ_pbdm)/λ_pbdm * 100; digits=
 
     Substage matrix size: (18, 18)
     Substage MPM λ = 1.027896
-    PBDM λ         = 1.027894
-    Relative error  = 0.0%
+    PBDM λ         = 1.027878
+    Relative error  = 0.002%
 
 The substage MPM should match the PBDM growth rate closely because it
 represents the **same Erlang delay dynamics** as the distributed-delay
@@ -277,9 +277,9 @@ println("Substage error    = ", round(abs(λ_sub - λ_pbdm)/λ_pbdm * 100; digit
 
     Lefkovitch MPM λ = 1.075065
     Substage  MPM λ  = 1.027896
-    PBDM λ           = 1.027894
-    Lefkovitch error  = 4.589%
-    Substage error    = 0.0%
+    PBDM λ           = 1.027878
+    Lefkovitch error  = 4.591%
+    Substage error    = 0.002%
 
     3×3 Matrix{Float64}:
      0.9144  0.0     2.5
@@ -327,7 +327,7 @@ end
     ============================================================
 
     Growth rate λ:
-      PBDM (simulation)  = 1.027894
+      PBDM (simulation)  = 1.027878
       Substage MPM       = 1.027896
       Lefkovitch MPM     = 1.075065
 
@@ -367,8 +367,8 @@ println("Euler–Lotka check: R₀^(1/T) = ", round(λ_euler; digits=6),
 ```
 
     Lefkovitch life-history metrics:
-      R₀ (net reproductive rate) = 7.3794
-      T  (generation time, days) = 27.61
+      R₀ (net reproductive rate) = 7.5414
+      T  (generation time, days) = 27.91
 
     Euler–Lotka check: R₀^(1/T) = 1.075065  (vs λ = 1.075065)
 

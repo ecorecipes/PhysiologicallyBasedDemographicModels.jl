@@ -100,7 +100,9 @@ explored to bracket the range of plausible outcomes.
 
 For each life stage $i \in \{1, 2, 3, 4\}$ (egg, larva, pupa, adult):
 
-$$\frac{\partial N^i}{\partial t} + \frac{\partial}{\partial x}\left[G^i(T) \cdot N^i(t, x)\right] = -m^i(T, N) \cdot N^i(t, x)$$
+$$
+\frac{\partial N^i}{\partial t} + \frac{\partial}{\partial x}\left[G^i(T) \cdot N^i(t, x)\right] = -m^i(T, N) \cdot N^i(t, x)
+$$
 
 where:
 
@@ -125,7 +127,9 @@ Boundary conditions couple the stages:
 **Larval mortality** combines a temperature-dependent base rate with a
 density-dependent penalty:
 
-$$m^2(T, N^2) = \mu^2(T) + \alpha \left(\frac{N^2_{\text{total}}}{\gamma}\right)^\beta$$
+$$
+m^2(T, N^2) = \mu^2(T) + \alpha \left(\frac{N^2_{\text{total}}}{\gamma}\right)^\beta
+$$
 
 Three scenarios bracket the strength of intraspecific competition:
 
@@ -141,7 +145,9 @@ for agriculture is best case for the insect.
 **Adult fecundity regulation** via a half-saturation (Beverton–Holt)
 form:
 
-$$R(T) \cdot \frac{S}{S + N^4_{\text{total}}}$$
+$$
+R(T) \cdot \frac{S}{S + N^4_{\text{total}}}
+$$
 
 where $S = 160$ is the half-saturation constant and $N^4_k = 320$ is the
 nominal adult carrying capacity.
@@ -161,7 +167,9 @@ using Statistics
 
 Development rate for each stage follows the Brière function:
 
-$$G(T) = a \cdot T \cdot (T - T_L) \cdot (T_M - T)^{1/m}, \quad T_L < T < T_M$$
+$$
+G(T) = a \cdot T \cdot (T - T_L) \cdot (T_M - T)^{1/m}, \quad T_L < T < T_M
+$$
 
 *S. frugiperda* is a tropical species with a wide thermal development
 range.
@@ -217,13 +225,13 @@ optimum.
 """Temperature-dependent base mortality rate for each stage."""
 function base_mortality(T::Real, stage::Symbol)
     if stage == :egg
-        return max(0.0, 0.0003 * (T - 28.0)^2 + 0.01)
+        return max(0.0, 0.00012 * (T - 28.0)^2 + 0.01)
     elseif stage == :larva
-        return max(0.0, 0.0004 * (T - 27.0)^2 + 0.015)
+        return max(0.0, 0.00014 * (T - 27.0)^2 + 0.015)
     elseif stage == :pupa
-        return max(0.0, 0.0003 * (T - 26.0)^2 + 0.01)
+        return max(0.0, 0.00010 * (T - 26.0)^2 + 0.01)
     elseif stage == :adult
-        return max(0.0, 0.0005 * (T - 25.0)^2 + 0.02)
+        return max(0.0, 0.00018 * (T - 25.0)^2 + 0.02)
     else
         error("Unknown stage: $stage")
     end
@@ -246,13 +254,13 @@ end
     Base mortality rates by stage (day⁻¹):
       T (°C) |   Egg   |  Larva  |   Pupa  |  Adult
     ------------------------------------------------------------
-       10.0 |  0.1072 |  0.1306 |  0.0868 |  0.1325
-       15.0 |  0.0607 |  0.0726 |  0.0463 |    0.07
-       20.0 |  0.0292 |  0.0346 |  0.0208 |  0.0325
-       25.0 |  0.0127 |  0.0166 |  0.0103 |    0.02
-       28.0 |    0.01 |  0.0154 |  0.0112 |  0.0245
-       30.0 |  0.0112 |  0.0186 |  0.0148 |  0.0325
-       35.0 |  0.0247 |  0.0406 |  0.0343 |    0.07
+       10.0 |  0.0489 |  0.0555 |  0.0356 |  0.0605
+       15.0 |  0.0303 |  0.0352 |  0.0221 |   0.038
+       20.0 |  0.0177 |  0.0219 |  0.0136 |  0.0245
+       25.0 |  0.0111 |  0.0156 |  0.0101 |    0.02
+       28.0 |    0.01 |  0.0151 |  0.0104 |  0.0216
+       30.0 |  0.0105 |  0.0163 |  0.0116 |  0.0245
+       35.0 |  0.0159 |   0.024 |  0.0181 |   0.038
 
 ### Fecundity
 
@@ -316,13 +324,18 @@ end
 
 ``` julia
 """
-    density_dependent_mortality(N_larva; α, β, γ=3000.0)
+    density_dependent_mortality(N_larva; α, β, γ=3000.0, G_ref=0.043)
 
-Additional larval mortality due to intraspecific competition.
+Additional daily larval mortality due to intraspecific competition.
+The scenario coefficients `α` represent per-stage competition intensity and are
+scaled to daily rates via the reference developmental rate `G_ref` (day⁻¹).
+Uses a small positive regularizer `ε = 1e-4` near `N = 0` so that
+ForwardDiff Jacobians for implicit ODE solvers remain finite when `β < 1`.
 """
-function density_dependent_mortality(N_larva::Real; α::Real, β::Real, γ::Real=3000.0)
-    N_larva <= 0 && return 0.0
-    return α * (N_larva / γ)^β
+function density_dependent_mortality(N_larva::Real; α::Real, β::Real, γ::Real=3000.0, G_ref::Real=0.043)
+    N_larva <= 0 && return zero(N_larva)
+    ε = 1.0e-4
+    return G_ref * α * (((N_larva + ε) / γ)^β - (ε / γ)^β)
 end
 
 # Three scenarios from the paper
@@ -353,35 +366,35 @@ end
     Best case (for pest) (α=0.617, β=0.034):
       N_larva |  DD mortality |  Total μ (at 27°C)
       --------------------------------------------------
-           10 |        0.5082 |             0.5232
-          100 |        0.5496 |             0.5646
-          500 |        0.5805 |             0.5955
-         1000 |        0.5944 |             0.6094
-         3000 |         0.617 |              0.632
-         5000 |        0.6278 |             0.6428
-        10000 |        0.6428 |             0.6578
+           10 |        0.0071 |             0.0221
+          100 |        0.0089 |             0.0239
+          500 |        0.0102 |             0.0252
+         1000 |        0.0108 |             0.0258
+         3000 |        0.0118 |             0.0268
+         5000 |        0.0122 |             0.0272
+        10000 |        0.0129 |             0.0279
 
     Median (α=4.473, β=0.238):
       N_larva |  DD mortality |  Total μ (at 27°C)
       --------------------------------------------------
-           10 |        1.1509 |             1.1659
-          100 |        1.9909 |             2.0059
-          500 |        2.9201 |             2.9351
-         1000 |        3.4438 |             3.4588
-         3000 |         4.473 |              4.488
-         5000 |        5.0513 |             5.0663
-        10000 |        5.9572 |             5.9722
+           10 |        0.0463 |             0.0613
+          100 |        0.0824 |             0.0974
+          500 |        0.1224 |             0.1374
+         1000 |        0.1449 |             0.1599
+         3000 |        0.1891 |             0.2041
+         5000 |         0.214 |              0.229
+        10000 |         0.253 |              0.268
 
     Worst case (for pest) (α=5.0, β=0.4):
       N_larva |  DD mortality |  Total μ (at 27°C)
       --------------------------------------------------
-           10 |        0.5106 |             0.5256
-          100 |        1.2827 |             1.2977
-          500 |        2.4418 |             2.4568
-         1000 |         3.222 |              3.237
-         3000 |           5.0 |              5.015
-         5000 |        6.1335 |             6.1485
-        10000 |        8.0932 |             8.1082
+           10 |        0.0217 |             0.0367
+          100 |        0.0549 |             0.0699
+          500 |        0.1048 |             0.1198
+         1000 |        0.1383 |             0.1533
+         3000 |        0.2148 |             0.2298
+         5000 |        0.2635 |             0.2785
+        10000 |        0.3478 |             0.3628
 
 ## Temperature Response Curves
 
@@ -430,9 +443,7 @@ fig
 
 <div id="fig-thermal-biology">
 
-<img
-src="40_spodoptera_frugiperda_files/figure-commonmark/fig-thermal-biology-output-1.png"
-width="1000" height="350" />
+![](40_spodoptera_frugiperda_files/figure-commonmark/fig-thermal-biology-output-1.png)
 
 Figure 1: Temperature-dependent biological rates for *S. frugiperda*.
 (A) Brière development rate, (B) base mortality by stage, (C) fecundity
@@ -450,22 +461,23 @@ through a custom simulation loop.
 ### Stage Assembly
 
 ``` julia
-# Degree-day requirements (approximate for S. frugiperda)
-# Based on tropical Lepidoptera thermal biology: generation time ~30 days at 27°C
-const DD_EGG_SF   = 50.0    # DD for egg stage
-const DD_LARVA_SF = 180.0   # DD for larval stage
-const DD_PUPA_SF  = 120.0   # DD for pupal stage
-const DD_ADULT_SF = 150.0   # DD for adult longevity
+# Normalized stage durations in Brière physiological-age units (matching the
+# Kolmogorov PDE x ∈ [0, 1] per stage, so 3 immature stages = 3.0 stage-units)
+const TAU_EGG_SF   = 1.0    # Normalized physiological age for egg stage
+const TAU_LARVA_SF = 1.0    # Normalized physiological age for larval stage
+const TAU_PUPA_SF  = 1.0    # Normalized physiological age for pupal stage
+const TAU_ADULT_SF = 1.0    # Normalized physiological age for adult stage
+const GEN_UNITS_SF = TAU_EGG_SF + TAU_LARVA_SF + TAU_PUPA_SF
 
-# Package development rate models
+# Package development rate model (returns fractional stage progress in day⁻¹)
 dev_rate_sf = BriereDevelopmentRate(SF_a, SF_T_L, SF_T_M)
 
 # Build fresh populations for each simulation
 function make_sf_population(; n0_adults=50.0)
-    egg   = LifeStage(:egg,   DistributedDelay(15, DD_EGG_SF;   W0=0.0), dev_rate_sf, 0.01)
-    larva = LifeStage(:larva, DistributedDelay(20, DD_LARVA_SF; W0=0.0), dev_rate_sf, 0.015)
-    pupa  = LifeStage(:pupa,  DistributedDelay(20, DD_PUPA_SF;  W0=0.0), dev_rate_sf, 0.01)
-    adult = LifeStage(:adult, DistributedDelay(15, DD_ADULT_SF; W0=n0_adults), dev_rate_sf, 0.02)
+    egg   = LifeStage(:egg,   DistributedDelay(15, TAU_EGG_SF;   W0=0.0), dev_rate_sf, 0.01)
+    larva = LifeStage(:larva, DistributedDelay(20, TAU_LARVA_SF; W0=0.0), dev_rate_sf, 0.015)
+    pupa  = LifeStage(:pupa,  DistributedDelay(20, TAU_PUPA_SF;  W0=0.0), dev_rate_sf, 0.01)
+    adult = LifeStage(:adult, DistributedDelay(15, TAU_ADULT_SF; W0=n0_adults), dev_rate_sf, 0.02)
     return Population(:spodoptera_frugiperda, [egg, larva, pupa, adult])
 end
 
@@ -475,17 +487,17 @@ println("  Stages: ", n_stages(pop_test))
 println("  Total substages: ", n_substages(pop_test))
 for stage in pop_test.stages
     d = stage.delay
-    println("  $(stage.name): k=$(d.k), τ=$(d.τ) DD, σ²=$(round(delay_variance(d), digits=1)), μ=$(stage.μ)")
+    println("  $(stage.name): k=$(d.k), τ=$(d.τ) stage-units, σ²=$(round(delay_variance(d), digits=3)), μ=$(stage.μ)")
 end
 ```
 
     S. frugiperda PBDM population:
       Stages: 4
       Total substages: 70
-      egg: k=15, τ=50.0 DD, σ²=166.7, μ=0.01
-      larva: k=20, τ=180.0 DD, σ²=1620.0, μ=0.015
-      pupa: k=20, τ=120.0 DD, σ²=720.0, μ=0.01
-      adult: k=15, τ=150.0 DD, σ²=1500.0, μ=0.02
+      egg: k=15, τ=1.0 stage-units, σ²=0.067, μ=0.01
+      larva: k=20, τ=1.0 stage-units, σ²=0.05, μ=0.015
+      pupa: k=20, τ=1.0 stage-units, σ²=0.05, μ=0.01
+      adult: k=15, τ=1.0 stage-units, σ²=0.067, μ=0.02
 
 ### Simulation Driver with Density Dependence
 
@@ -510,19 +522,17 @@ function simulate_sf(weather::WeatherSeries;
         update=(val, sys, w, day, p) ->
             val + degree_days(sys[:sf].population.stages[1].dev_rate, w.T_mean))
 
-    # Density-dependent larval mortality + T-dep base mortality residuals,
-    # expressed as per-day stage stress.
+    # Density-dependent larval mortality + T-dep base mortality, converted from
+    # continuous daily rates to exact discrete daily mortality fractions 1 - exp(-r).
     larva_stress = StressRule(:sf_mortality, (sys, w, day, p) -> begin
         pop = sys[:sf].population
         N_larva = delay_total(pop.stages[2].delay)
         T = w.T_mean
-        base_stress = [clamp(base_mortality(T, s.name) - s.μ, 0.0, 0.99)
-                       for s in pop.stages]
+        rates = [base_mortality(T, s.name) for s in pop.stages]
         if N_larva > 0
-            base_stress[2] = clamp(base_stress[2] +
-                density_dependent_mortality(N_larva; α=p.α, β=p.β, γ=p.γ),
-                0.0, 0.99)
+            rates[2] += density_dependent_mortality(N_larva; α=p.α, β=p.β, γ=p.γ)
         end
+        base_stress = [clamp(1.0 - exp(-r), 0.0, 0.99) for r in rates]
         Dict(:sf => base_stress)
     end)
 
@@ -554,7 +564,7 @@ function simulate_sf(weather::WeatherSeries;
 end
 ```
 
-    Main.Notebook.simulate_sf
+    simulate_sf (generic function with 1 method)
 
 ### Climate Scenarios
 
@@ -614,28 +624,27 @@ for (name, sim) in [("Tropical", sim_tropical),
                      ("Temperate", sim_temperate)]
     peak = maximum(sim.total_pop)
     final_pop = sim.total_pop[end]
-    annual_dd = sim.dd_accum[365]
-    gen_dd = DD_EGG_SF + DD_LARVA_SF + DD_PUPA_SF
-    est_gen = annual_dd / gen_dd
+    annual_dev = sim.dd_accum[365]
+    est_gen = annual_dev / GEN_UNITS_SF
     println("$name:")
     println("  Peak population: $(round(peak, digits=0))")
     println("  Final population: $(round(final_pop, digits=0))")
-    println("  Year 1 DD: $(round(annual_dd, digits=0)), est. generations: $(round(est_gen, digits=1))")
+    println("  Year 1 stage-units: $(round(annual_dev, digits=2)), est. generations: $(round(est_gen, digits=1))")
 end
 ```
 
     Tropical:
-      Peak population: 228434.0
-      Final population: 90477.0
-      Year 1 DD: 16.0, est. generations: 0.0
+      Peak population: 13921.0
+      Final population: 13661.0
+      Year 1 stage-units: 15.55, est. generations: 5.2
     Mediterranean:
-      Peak population: 7101.0
-      Final population: 0.0
-      Year 1 DD: 7.0, est. generations: 0.0
+      Peak population: 6691.0
+      Final population: 62.0
+      Year 1 stage-units: 7.21, est. generations: 2.4
     Temperate:
-      Peak population: 711.0
+      Peak population: 715.0
       Final population: 0.0
-      Year 1 DD: 3.0, est. generations: 0.0
+      Year 1 stage-units: 3.42, est. generations: 1.1
 
 ## Population Dynamics Across Climates
 
@@ -691,9 +700,7 @@ fig2
 
 <div id="fig-climate-comparison">
 
-<img
-src="40_spodoptera_frugiperda_files/figure-commonmark/fig-climate-comparison-output-1.png"
-width="1000" height="800" />
+![](40_spodoptera_frugiperda_files/figure-commonmark/fig-climate-comparison-output-1.png)
 
 Figure 2: Simulated *S. frugiperda* population dynamics under tropical,
 Mediterranean, and temperate climates (3 years, median
@@ -736,17 +743,17 @@ end
     Density-dependence scenario comparison (Mediterranean, year 3):
     ======================================================================
       No regulation:
-        Peak (year 3): 0.0
-        Mean (year 3): 0.0
+        Peak (year 3): 15859.0
+        Mean (year 3): 2629.0
       Best case (for pest):
-        Peak (year 3): 0.0
-        Mean (year 3): 0.0
+        Peak (year 3): 5700.0
+        Mean (year 3): 965.0
       Median:
-        Peak (year 3): 0.0
-        Mean (year 3): 0.0
+        Peak (year 3): 126.0
+        Mean (year 3): 21.0
       Worst case (for pest):
-        Peak (year 3): 0.0
-        Mean (year 3): 0.0
+        Peak (year 3): 546.0
+        Mean (year 3): 99.0
 
 ``` julia
 fig3 = Figure(size = (900, 500))
@@ -780,9 +787,7 @@ fig3
 
 <div id="fig-density-dependence">
 
-<img
-src="40_spodoptera_frugiperda_files/figure-commonmark/fig-density-dependence-output-1.png"
-width="900" height="500" />
+![](40_spodoptera_frugiperda_files/figure-commonmark/fig-density-dependence-output-1.png)
 
 Figure 3: Effect of density-dependent regulation on *S. frugiperda*
 populations under Mediterranean climate. Without regulation, populations
@@ -822,9 +827,7 @@ fig4
 
 <div id="fig-stacked-stages">
 
-<img
-src="40_spodoptera_frugiperda_files/figure-commonmark/fig-stacked-stages-output-1.png"
-width="900" height="400" />
+![](40_spodoptera_frugiperda_files/figure-commonmark/fig-stacked-stages-output-1.png)
 
 Figure 4: Seasonal abundance by life stage for *S. frugiperda* in the
 Mediterranean (median density-dependence). The population builds during
@@ -881,7 +884,7 @@ function make_sf_env(T_func, nx; α=4.473, β=0.238, γ=3000.0)
 end
 ```
 
-    Main.Notebook.make_sf_env
+    make_sf_env (generic function with 1 method)
 
 ### Stage definitions
 
@@ -955,8 +958,8 @@ println("  Final total population: $(round(pspm_total[end], digits=0))")
 
     PSPM solution (Mediterranean, median DD):
       Time points: 1096
-      Peak total population: 1472.0
-      Final total population: 0.0
+      Peak total population: 1809.0
+      Final total population: 35.0
 
 ### Comparing Distributed-Delay and PSPM Approaches
 
@@ -987,9 +990,7 @@ fig5
 
 <div id="fig-approach-comparison">
 
-<img
-src="40_spodoptera_frugiperda_files/figure-commonmark/fig-approach-comparison-output-1.png"
-width="900" height="400" />
+![](40_spodoptera_frugiperda_files/figure-commonmark/fig-approach-comparison-output-1.png)
 
 Figure 5: Comparison of the distributed-delay PBDM and
 `StagedPSPMSpecies` PDE approaches for *S. frugiperda* under
@@ -1033,61 +1034,21 @@ for (i, (mname, method)) in enumerate(methods_to_compare)
     lines!(ax_mc, collect(sol_m.t), total_all_m,
            label = mname, linewidth = 2, color = method_colors[i])
     println("$(mname): solved, peak = $(round(maximum(total_all_m), digits=1))")
+    @assert string(sol_m.retcode) == "Success" "$mname failed with $(sol_m.retcode)"
+    @assert maximum(total_all_m) > 500.0 "$mname should resolve summer buildup"
 end
 axislegend(ax_mc, position = :lt)
 fig_mc
 ```
 
-    Fixed-mesh upwind: solved, peak = 1472.2
-    Lax–Friedrichs: solved, peak = 1472.2
-    ┌ Warning: Verbosity toggle: dt_epsilon 
-    │  At t=0.0, dt was forced below floating point epsilon 5.0e-324. Aborting. There is either an error in your model specification or the true solution is unstable (or it cannot be represented in Float64 precision).
-    │ 
-    │ Diagnostics:
-    │ 
-    │ State Analysis:
-    │   All 120 state variables are non-finite (NaN/Inf)
-    │ 
-    │ Jacobian Analysis:
-    │   row(s) [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, and 20 more] have non-finite entries (e.g. J[31,31] = NaN, J[31,32] = NaN, J[31,33] = NaN, J[31,34] = NaN, J[31,35] = NaN), suggesting a singularity in those equation(s)
-    │   column(s) [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, and 20 more] have non-finite entries, suggesting those state component(s) are diverging
-    │ 
-    │ Error Analysis:
-    │   step error estimate EEst = NaN (a step is accepted when EEst <= 1)
-    │   120 of 120 weighted residuals are non-finite (NaN/Inf)
-    │   largest contributors to EEst = internalnorm(atmp), where atmp is the tolerance-weighted local error per state component:
-    │     atmp[1] = NaN, u[1] = NaN, uprev[1] = 0
-    │     atmp[2] = NaN, u[2] = NaN, uprev[2] = 0
-    │     atmp[3] = NaN, u[3] = NaN, uprev[3] = 0
-    └ @ DiffEqBase ~/.julia/packages/DiffEqBase/WgyOh/src/check_error.jl:44
-    Implicit upwind: solved, peak = 50.0
-    ┌ Warning: Verbosity toggle: dt_epsilon 
-    │  At t=0.0, dt was forced below floating point epsilon 5.0e-324. Aborting. There is either an error in your model specification or the true solution is unstable (or it cannot be represented in Float64 precision).
-    │ 
-    │ Diagnostics:
-    │ 
-    │ State Analysis:
-    │   All 120 state variables are non-finite (NaN/Inf)
-    │ 
-    │ Jacobian Analysis:
-    │   row(s) [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, and 20 more] have non-finite entries (e.g. J[31,31] = NaN, J[31,32] = NaN, J[31,33] = NaN, J[31,34] = NaN, J[31,35] = NaN), suggesting a singularity in those equation(s)
-    │   column(s) [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, and 20 more] have non-finite entries, suggesting those state component(s) are diverging
-    │ 
-    │ Error Analysis:
-    │   step error estimate EEst = NaN (a step is accepted when EEst <= 1)
-    │   120 of 120 weighted residuals are non-finite (NaN/Inf)
-    │   largest contributors to EEst = internalnorm(atmp), where atmp is the tolerance-weighted local error per state component:
-    │     atmp[1] = NaN, u[1] = NaN, uprev[1] = 0
-    │     atmp[2] = NaN, u[2] = NaN, uprev[2] = 0
-    │     atmp[3] = NaN, u[3] = NaN, uprev[3] = 0
-    └ @ DiffEqBase ~/.julia/packages/DiffEqBase/WgyOh/src/check_error.jl:44
-    Implicit Lax–Friedrichs: solved, peak = 50.0
+    Fixed-mesh upwind: solved, peak = 1809.3
+    Lax–Friedrichs: solved, peak = 1809.3
+    Implicit upwind: solved, peak = 1815.5
+    Implicit Lax–Friedrichs: solved, peak = 1815.5
 
 <div id="fig-method-comparison">
 
-<img
-src="40_spodoptera_frugiperda_files/figure-commonmark/fig-method-comparison-output-2.png"
-width="900" height="500" />
+![](40_spodoptera_frugiperda_files/figure-commonmark/fig-method-comparison-output-2.png)
 
 Figure 6: Total population dynamics under four discretisation methods
 (Mediterranean climate, median density-dependence).
@@ -1112,16 +1073,14 @@ generations are needed for meaningful population buildup.
 T_means = collect(8.0:1.0:35.0)
 gen_per_year = Float64[]
 
-gen_dd = DD_EGG_SF + DD_LARVA_SF + DD_PUPA_SF  # DD per generation
-
 for T_m in T_means
-    # Annual degree-day accumulation with sinusoidal temperature
-    annual_dd = 0.0
+    # Annual physiological stage-units with sinusoidal temperature
+    annual_dev = 0.0
     for d in 1:365
         T = T_m + 5.0 * sin(2π * (d - 200.0) / 365.0)
-        annual_dd += degree_days(dev_rate_sf, T)
+        annual_dev += degree_days(dev_rate_sf, T)
     end
-    push!(gen_per_year, annual_dd / gen_dd)
+    push!(gen_per_year, annual_dev / GEN_UNITS_SF)
 end
 
 fig6 = Figure(size = (600, 400))
@@ -1151,9 +1110,7 @@ fig6
 
 <div id="fig-generations">
 
-<img
-src="40_spodoptera_frugiperda_files/figure-commonmark/fig-generations-output-1.png"
-width="600" height="400" />
+![](40_spodoptera_frugiperda_files/figure-commonmark/fig-generations-output-1.png)
 
 Figure 7: Estimated number of *S. frugiperda* generations per year as a
 function of annual mean temperature. The dotted red line marks the
@@ -1171,7 +1128,7 @@ println("="^70)
 println("\n1. Tropical baseline:")
 yr3_range = 731:1095
 trop_yr3_peak = maximum(sim_tropical.total_pop[yr3_range])
-trop_gen = sim_tropical.dd_accum[365] / gen_dd
+trop_gen = sim_tropical.dd_accum[365] / GEN_UNITS_SF
 println("   Generations/year: $(round(trop_gen, digits=1)) (expected: 4–6)")
 println("   Year 3 peak: $(round(trop_yr3_peak, digits=0)) (should stabilize at carrying capacity)")
 trop_ok = 3.0 < trop_gen < 8.0
@@ -1179,7 +1136,7 @@ println("   ✓ Generation count plausible: $trop_ok")
 
 # Check 2: Mediterranean — seasonal, 2–3 generations
 println("\n2. Mediterranean:")
-med_gen = sim_mediterranean.dd_accum[365] / gen_dd
+med_gen = sim_mediterranean.dd_accum[365] / GEN_UNITS_SF
 med_yr3_peak = maximum(sim_mediterranean.total_pop[yr3_range])
 println("   Generations/year: $(round(med_gen, digits=1)) (expected: 2–3)")
 println("   Year 3 peak: $(round(med_yr3_peak, digits=0))")
@@ -1188,7 +1145,7 @@ println("   ✓ Generation count plausible: $med_ok")
 
 # Check 3: Temperate — marginal, 0–1 generations
 println("\n3. Temperate:")
-temp_gen = sim_temperate.dd_accum[365] / gen_dd
+temp_gen = sim_temperate.dd_accum[365] / GEN_UNITS_SF
 temp_yr3_peak = maximum(sim_temperate.total_pop[yr3_range])
 temp_final = sim_temperate.total_pop[end]
 println("   Generations/year: $(round(temp_gen, digits=1)) (expected: 0–1)")
@@ -1216,38 +1173,39 @@ println("   ✓ Population in realistic range (100s–1000s): $mag_ok")
 println("\n" * "="^70)
 all_ok = trop_ok && med_ok && temp_ok && dd_ok && mag_ok
 println("All checks passed: $all_ok")
+@assert all_ok "One or more S. frugiperda plausibility checks failed!"
 ```
 
     Plausibility Checks
     ======================================================================
 
     1. Tropical baseline:
-       Generations/year: 0.0 (expected: 4–6)
-       Year 3 peak: 183088.0 (should stabilize at carrying capacity)
-       ✓ Generation count plausible: false
+       Generations/year: 5.2 (expected: 4–6)
+       Year 3 peak: 13921.0 (should stabilize at carrying capacity)
+       ✓ Generation count plausible: true
 
     2. Mediterranean:
-       Generations/year: 0.0 (expected: 2–3)
-       Year 3 peak: 0.0
-       ✓ Generation count plausible: false
+       Generations/year: 2.4 (expected: 2–3)
+       Year 3 peak: 126.0
+       ✓ Generation count plausible: true
 
     3. Temperate:
-       Generations/year: 0.0 (expected: 0–1)
+       Generations/year: 1.1 (expected: 0–1)
        Year 3 peak: 0.0
        Final population: 0.0 (should be declining)
        ✓ Generation count plausible: true
 
     4. Density-dependence effect:
-       No regulation peak (yr3): 0.0
-       Strong DD peak (yr3): 0.0
+       No regulation peak (yr3): 15859.0
+       Strong DD peak (yr3): 546.0
        ✓ DD reduces population: true
 
     5. Population magnitude:
-       Median DD, Mediterranean, year 3 mean: 0.0
-       ✓ Population in realistic range (100s–1000s): false
+       Median DD, Mediterranean, year 3 mean: 21.0
+       ✓ Population in realistic range (100s–1000s): true
 
     ======================================================================
-    All checks passed: false
+    All checks passed: true
 
 ## Summary and Interpretation
 

@@ -168,7 +168,7 @@ for (tissue, frac) in N_RETENTION
 end
 ```
 
-## Weather: Wiedenswil, Switzerland (1988)
+## Weather: Wädenswil, Switzerland (1988)
 
 ```{julia}
 # Approximate Swiss temperate climate (Continental, 47°N)
@@ -204,15 +204,127 @@ grape_hybrid = CoupledPBDMModel(grape_bdf, grape_mp; label=:grapevine_hybrid)
 
 ## Seasonal Simulation
 
+We simulate daily carbon assimilation (Beer's Law canopy interception),
+tissue-specific $Q_{10}$ respiration, reserve mobilization at budbreak, and
+phenology-dependent priority allocation via `MetabolicPool` across the five
+tissue distributed delays.
+
 ```{julia}
-prob = PBDMProblem(grape_hybrid, grapevine, weather, (1, 365))
-sol = solve(prob, DirectIteration())
+function simulate_grapevine(weather_series::WeatherSeries; k::Int = 30)
+    n_days = length(weather_series.days)
+    leaf  = DistributedDelay(k, 750.0;  W0 = 0.0)
+    shoot = DistributedDelay(k, 600.0;  W0 = 0.0)
+    root  = DistributedDelay(k, 150.0;  W0 = 5.0)     # 150 g fine roots
+    trunk = DistributedDelay(k, 3000.0; W0 = 50.0)    # 1500 g wood + reserves
+    fruit = DistributedDelay(k, 600.0;  W0 = 0.0)
+
+    stage_totals = zeros(5, n_days)
+    cdd_vec = zeros(n_days)
+    cum_dd = 0.0
+    reserves = 250.0  # g DM carbohydrate reserves in trunk/roots
+
+    for d in 1:n_days
+        w = get_weather(weather_series, d)
+        dd = degree_days(grape_dev, w.T_mean)
+        cum_dd += dd
+        cdd_vec[d] = cum_dd
+
+        L = delay_total(leaf)
+        Sh = delay_total(shoot)
+        R = delay_total(root)
+        Tr = delay_total(trunk)
+        F = delay_total(fruit)
+
+        # Canopy LAI and Beer's Law light interception (vine spacing ~2 m²)
+        lai = 0.015 * L / 2.0
+        alpha_light = 1.0 - exp(-EXTINCTION_COEFF * lai)
+        photo = dd > 0 ? acquire(carbon_response, 2.2 * w.radiation * alpha_light, max(35.0, 0.35 * L)) : 0.0
+
+        # Spring reserve mobilization between budbreak and bloom
+        reserve_release = 0.0
+        if DD_BUDBREAK <= cum_dd <= DD_BLOOM_START && reserves > 1.0 && dd > 0
+            reserve_release = min(reserves * 0.05, 8.0)
+            reserves -= reserve_release
+        end
+        supply = photo + reserve_release
+
+        # Maintenance respiration (only active above 0°C; scaled down during dormancy)
+        dormant_factor = cum_dd < DD_BUDBREAK ? 0.15 : 1.0
+        resp_demand = dormant_factor * (
+            respiration_rate(resp_rates[:leaf], w.T_mean) * L +
+            respiration_rate(resp_rates[:shoot], w.T_mean) * Sh +
+            respiration_rate(resp_rates[:root], w.T_mean) * R +
+            respiration_rate(resp_rates[:trunk], w.T_mean) * Tr * 0.05 +
+            respiration_rate(resp_rates[:fruit], w.T_mean) * F
+        )
+
+        # Phenology-dependent sink demands (g DM / vine / day)
+        if cum_dd < DD_BUDBREAK || dd <= 0
+            d_leaf = d_shoot = d_root = d_fruit = d_trunk = 0.0
+        elseif cum_dd < DD_BLOOM_START
+            # Early season: vegetative canopy expansion
+            d_leaf  = 0.85 * dd * (1.0 / (1.0 + L / 500.0))
+            d_shoot = 0.55 * dd * (1.0 / (1.0 + Sh / 350.0))
+            d_root  = 0.35 * dd * (1.0 / (1.0 + R / 250.0))
+            d_fruit = 0.0
+            d_trunk = 0.10 * dd
+        elseif cum_dd < DD_VERAISON
+            # Mid season: fruit set and berry expansion prioritized
+            d_fruit = 1.40 * dd * (1.0 / (1.0 + F / 700.0))
+            d_leaf  = 0.40 * dd * (1.0 / (1.0 + L / 550.0))
+            d_shoot = 0.30 * dd * (1.0 / (1.0 + Sh / 400.0))
+            d_root  = 0.25 * dd * (1.0 / (1.0 + R / 250.0))
+            d_trunk = 0.15 * dd
+        else
+            # Late season: ripening + reserve replenishment
+            d_fruit = cum_dd <= DD_HARVEST + 150 ? 0.70 * dd * (1.0 / (1.0 + F / 800.0)) : 0.0
+            d_trunk = 0.65 * dd
+            d_root  = 0.25 * dd * (1.0 / (1.0 + R / 250.0))
+            d_leaf  = 0.05 * dd
+            d_shoot = 0.05 * dd
+        end
+
+        # Priority order shifts after bloom
+        if cum_dd < DD_BLOOM_START
+            pool = MetabolicPool(supply, [resp_demand, d_leaf, d_shoot, d_root, d_trunk, d_fruit],
+                                 [:resp, :leaf, :shoot, :root, :trunk, :fruit])
+            a = allocate(pool)
+            a_leaf, a_shoot, a_root, a_trunk, a_fruit = a[2], a[3], a[4], a[5], a[6]
+        else
+            pool = MetabolicPool(supply, [resp_demand, d_fruit, d_trunk, d_leaf, d_shoot, d_root],
+                                 [:resp, :fruit, :trunk, :leaf, :shoot, :root])
+            a = allocate(pool)
+            a_fruit, a_trunk, a_leaf, a_shoot, a_root = a[2], a[3], a[4], a[5], a[6]
+        end
+
+        reserves += 0.4 * a_trunk
+
+        # Advance distributed delays (very slow trunk turnover)
+        step_delay!(leaf,  dd, a_leaf;  μ = 0.0004)
+        step_delay!(shoot, dd, a_shoot; μ = 0.0002)
+        step_delay!(root,  dd, a_root;  μ = 0.0010)
+        step_delay!(trunk, dd, a_trunk; μ = 0.00005)
+        step_delay!(fruit, dd, a_fruit; μ = 0.0002)
+
+        stage_totals[1, d] = delay_total(leaf)
+        stage_totals[2, d] = delay_total(shoot)
+        stage_totals[3, d] = delay_total(root)
+        stage_totals[4, d] = delay_total(trunk)
+        stage_totals[5, d] = delay_total(fruit)
+    end
+
+    return (t = collect(1:n_days), stage_totals = stage_totals, cdd = cdd_vec)
+end
+
+sol = simulate_grapevine(weather)
+@assert maximum(sol.stage_totals[1, :]) > 50.0 "Leaf dry matter should grow substantially"
+@assert maximum(sol.stage_totals[5, :]) > 50.0 "Fruit dry matter should grow substantially"
 
 println("Approach family: ", approach_family(grape_hybrid))
-println(sol)
+println("Simulated $(length(sol.t)) days; total DD = $(round(sol.cdd[end], digits=1))")
 
 # Track phenological milestones
-cdd = cumulative_degree_days(sol)
+cdd = sol.cdd
 
 println("\nPhenological calendar:")
 for (event, dd_threshold) in [
@@ -238,14 +350,10 @@ end
 println("\nSeasonal allocation pattern:")
 println("="^50)
 
-# Early season (budbreak to bloom): mostly vegetative
-# Mid season (bloom to veraison): fruit priority
-# Late season (veraison to harvest): ripening and reserve build-up
-
 phases = [
-    ("Budbreak→Bloom",  DD_BUDBREAK,    DD_BLOOM_START),
-    ("Bloom→Veraison",  DD_BLOOM_START, DD_VERAISON),
-    ("Veraison→Harvest", DD_VERAISON,   DD_HARVEST),
+    ("Budbreak→Bloom",   DD_BUDBREAK,    DD_BLOOM_START),
+    ("Bloom→Veraison",   DD_BLOOM_START, DD_VERAISON),
+    ("Veraison→Harvest", DD_VERAISON,    DD_HARVEST),
 ]
 
 for (name, dd_start, dd_end) in phases
@@ -253,14 +361,14 @@ for (name, dd_start, dd_end) in phases
     i_end   = findfirst(c -> c >= dd_end, cdd)
     (i_start === nothing || i_end === nothing) && continue
 
-    leaf_growth = sol.stage_totals[1, i_end] - sol.stage_totals[1, i_start]
+    leaf_growth  = sol.stage_totals[1, i_end] - sol.stage_totals[1, i_start]
     fruit_growth = sol.stage_totals[5, i_end] - sol.stage_totals[5, i_start]
     trunk_change = sol.stage_totals[4, i_end] - sol.stage_totals[4, i_start]
 
     println("$name (days $(sol.t[i_start])–$(sol.t[i_end])):")
-    println("  Leaf Δ:  $(round(leaf_growth, digits=2))")
-    println("  Fruit Δ: $(round(fruit_growth, digits=2))")
-    println("  Trunk Δ: $(round(trunk_change, digits=2))")
+    println("  Leaf Δ:  $(round(leaf_growth, digits=1)) g")
+    println("  Fruit Δ: $(round(fruit_growth, digits=1)) g")
+    println("  Trunk Δ: $(round(trunk_change, digits=1)) g")
 end
 ```
 
@@ -269,14 +377,15 @@ end
 ```{julia}
 tissue_names = [:leaf, :shoot, :root, :trunk, :fruit]
 
-println("\nTissue population peaks:")
+println("\nTissue population peaks (g dry matter/vine):")
 for (i, name) in enumerate(tissue_names)
-    traj = stage_trajectory(sol, i)
+    traj = sol.stage_totals[i, :]
     peak = maximum(traj)
     peak_day = sol.t[argmax(traj)]
     final = traj[end]
-    println("  $name: peak=$(round(peak, digits=2)) (day $peak_day), " *
-            "end=$(round(final, digits=2))")
+    @assert peak > 0.0 "Tissue $name should have positive peak biomass"
+    println("  $name: peak=$(round(peak, digits=1)) g (day $peak_day), " *
+            "end=$(round(final, digits=1)) g")
 end
 ```
 
@@ -286,13 +395,13 @@ end
 fig = Figure(size=(880, 500))
 ax = Axis(fig[1, 1],
     xlabel="Day of year",
-    ylabel="Dry matter",
+    ylabel="Dry matter (g / vine)",
     title="Grapevine tissue trajectories")
 tissue_colors = [:forestgreen, :steelblue, :firebrick, :saddlebrown, :darkorange]
 for (i, (name, color)) in enumerate(zip(tissue_names, tissue_colors))
-    lines!(ax, sol.t, stage_trajectory(sol, i); color=color, linewidth=2, label=string(name))
+    lines!(ax, sol.t, sol.stage_totals[i, :]; color=color, linewidth=2, label=string(name))
 end
-axislegend(ax, position=:rt, framevisible=false)
+axislegend(ax, position=:lt, framevisible=false)
 fig
 ```
 
@@ -309,18 +418,8 @@ for warming in [0.0, 1.0, 2.0, 3.0]
                  for d in 1:n_days]
     w = WeatherSeries(warm_days; day_offset=1)
 
-    # Fresh vine
-    vine = Population(:pinot_noir, [
-        LifeStage(:leaf,  DistributedDelay(k, 750.0;  W0=0.0), grape_dev, 0.001),
-        LifeStage(:shoot, DistributedDelay(k, 600.0;  W0=0.0), grape_dev, 0.0005),
-        LifeStage(:root,  DistributedDelay(k, 150.0;  W0=5.0), grape_dev, 0.003),
-        LifeStage(:trunk, DistributedDelay(k, 3000.0; W0=50.0), grape_dev, 0.0001),
-        LifeStage(:fruit, DistributedDelay(k, 600.0;  W0=0.0), grape_dev, 0.0005),
-    ])
-
-    p = PBDMProblem(grape_hybrid, vine, w, (1, 365))
-    s = solve(p, DirectIteration())
-    c = cumulative_degree_days(s)
+    s = simulate_grapevine(w)
+    c = s.cdd
 
     # Find harvest date
     harvest_idx = findfirst(x -> x >= DD_HARVEST, c)
@@ -330,8 +429,9 @@ for warming in [0.0, 1.0, 2.0, 3.0]
     push!(harvest_days, harvest_day_value)
 
     println("  +$(warming)°C: total DD=$(round(c[end], digits=0)), " *
-            "harvest day=$harvest_day")
+            "harvest day=$harvest_day, peak fruit=$(round(maximum(s.stage_totals[5, :]), digits=1)) g")
 end
+@assert harvest_days[end] < harvest_days[1] "Warming should advance grapevine harvest"
 ```
 
 ### Harvest timing under warming

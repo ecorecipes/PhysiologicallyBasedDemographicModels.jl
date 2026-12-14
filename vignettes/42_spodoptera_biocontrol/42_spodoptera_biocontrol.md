@@ -676,9 +676,7 @@ axislegend(ax1, position=:lt)
 fig1
 ```
 
-<img
-src="42_spodoptera_biocontrol_files/figure-commonmark/cell-13-output-1.png"
-width="900" height="550" />
+![](42_spodoptera_biocontrol_files/figure-commonmark/cell-13-output-1.png)
 
 Without parasitoid control, the host population increases through
 successive overlapping generations. At constant 25 °C, the generation
@@ -763,9 +761,7 @@ axislegend(ax2b, position=:lt)
 fig2
 ```
 
-<img
-src="42_spodoptera_biocontrol_files/figure-commonmark/cell-15-output-1.png"
-width="900" height="600" />
+![](42_spodoptera_biocontrol_files/figure-commonmark/cell-15-output-1.png)
 
 The parasitoid population builds up with a lag of ~17 days (the immature
 development time at 25 °C) after release. The Type III functional
@@ -841,9 +837,7 @@ axislegend(ax3, position=:lt, framevisible=true, labelsize=10)
 fig3
 ```
 
-<img
-src="42_spodoptera_biocontrol_files/figure-commonmark/cell-17-output-1.png"
-width="900" height="500" />
+![](42_spodoptera_biocontrol_files/figure-commonmark/cell-17-output-1.png)
 
 Earlier releases (day 20) provide the best cumulative suppression
 because the parasitoid population is established before the second pest
@@ -884,9 +878,7 @@ axislegend(ax4, position=:rb)
 fig4
 ```
 
-<img
-src="42_spodoptera_biocontrol_files/figure-commonmark/cell-18-output-1.png"
-width="800" height="400" />
+![](42_spodoptera_biocontrol_files/figure-commonmark/cell-18-output-1.png)
 
 The sigmoid inflection is clearly visible: below ~30 hosts, attacks are
 negligible; between 30–150 hosts, the response is strongly accelerating;
@@ -934,9 +926,7 @@ axislegend(ax5, position=:lt, framevisible=true, labelsize=10)
 fig5
 ```
 
-<img
-src="42_spodoptera_biocontrol_files/figure-commonmark/cell-19-output-1.png"
-width="900" height="500" />
+![](42_spodoptera_biocontrol_files/figure-commonmark/cell-19-output-1.png)
 
 The cumulative damage plot reveals the economic benefit of biological
 control more clearly than peak density comparisons. Even a modest

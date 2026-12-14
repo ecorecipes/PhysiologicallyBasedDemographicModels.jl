@@ -151,7 +151,6 @@ for T in [10.0, 15.0, 20.0, 25.0, 27.0, 30.0, 35.0, 40.0]
 end
 ```
 
-
     --- Cotton Development Rate vs Temperature ---
     Temp (°C) | Dev Rate (DD/day) | Daily DD
     ---------------------------------------------
@@ -190,13 +189,23 @@ end
       Day 180: T_mean = 31.7 °C
 
 ``` julia
-# Simulate a 180-day growing season (June sowing through November harvest)
-prob = PBDMProblem(cotton, weather, (1, 180))
-sol = solve(prob, DirectIteration())
+# Simulate a 180-day growing season with photosynthetic vegetative inflow
+veg_growth_fn = (pop, w, p, day) -> begin
+    veg = delay_total(pop.stages[1].delay)
+    dd = degree_days(cotton_dev, w.T_mean)
+    # Vegetative growth ramps up through canopy closure (~day 90), then declines
+    season_factor = day <= 105 ? 1.0 : max(0.0, 1.0 - (day - 105) / 45.0)
+    return season_factor * 0.0045 * dd * max(veg, 25.0) * (1.0 / (1.0 + veg / 1200.0))
+end
+
+prob = PBDMProblem(DensityDependent(), cotton, weather, (1, 180))
+sol = solve(prob, DirectIteration(); reproduction_fn = veg_growth_fn)
 
 cdd = cumulative_degree_days(sol)
 veg_traj = stage_trajectory(sol, 1)
 fruit_traj = stage_trajectory(sol, 2)
+@assert argmax(veg_traj) > 15 "Vegetative biomass should grow beyond day 1"
+@assert maximum(fruit_traj) > 50.0 "Fruiting biomass should accumulate during the season"
 
 println("\n--- 180-Day Growing Season Summary ---")
 println("Total degree-days accumulated: $(round(cdd[end], digits=0))")
@@ -218,25 +227,24 @@ for d in [1, 30, 60, 90, 120, 150, 180]
 end
 ```
 
-
     --- 180-Day Growing Season Summary ---
     Total degree-days accumulated: 2521.0
-    Phenology (50% maturation):    day 92
-    Peak vegetative biomass:       243.2 (day 1)
-    Peak fruiting biomass:         99.2 (day 51)
-    Final fruit biomass:           0.0
-    Net growth rate (λ):           0.8157
+    Phenology (50% maturation):    day 151
+    Peak vegetative biomass:       959.7 (day 111)
+    Peak fruiting biomass:         447.1 (day 145)
+    Final fruit biomass:           176.9
+    Net growth rate (λ):           0.9982
 
     --- Crop Biomass Trajectory ---
     Day | DD (cum) | Vegetative | Fruiting | Total
     -------------------------------------------------------
-        1 |   10.0 |     243.2 |     4.3 |   247.4
-       30 |  302.0 |      90.8 |    81.2 |   172.0
-       60 |  620.0 |       5.5 |    93.2 |    98.7
-       90 |  990.0 |       0.0 |    33.2 |    33.2
-      120 | 1432.0 |       0.0 |     1.3 |     1.3
-      150 | 1948.0 |       0.0 |     0.0 |     0.0
-      180 | 2521.0 |       0.0 |     0.0 |     0.0
+        1 |   10.0 |     252.7 |     4.1 |   256.8
+       30 |  302.0 |     375.0 |    79.5 |   454.5
+       60 |  620.0 |     599.9 |   122.5 |   722.4
+       90 |  990.0 |     837.2 |   216.3 |  1053.5
+      120 | 1432.0 |     922.8 |   357.7 |  1280.5
+      150 | 1948.0 |     316.5 |   441.3 |   757.8
+      180 | 2521.0 |       4.3 |   176.9 |   181.2
 
 ### Cotton biomass trajectories over the kharif season
 
@@ -252,9 +260,7 @@ axislegend(ax, position=:rt, framevisible=false)
 fig
 ```
 
-<img
-src="09_bt_cotton_india_files/figure-commonmark/cell-7-output-1.png"
-width="820" height="460" />
+![](09_bt_cotton_india_files/figure-commonmark/cell-7-output-1.png)
 
 ## 2. Pink Bollworm Pest Model
 
@@ -271,16 +277,16 @@ distributed delays and temperature-dependent development.
 # PBW development rate (base 13 °C)
 pbw_dev = LinearDevelopmentRate(13.0, 35.0)
 
-# 4-stage lifecycle with distributed delays
-egg_delay   = DistributedDelay(10, 80.0;  W0=0.0)   # ~80 DD egg period
+# 4-stage lifecycle with distributed delays (per-DD mortality μ)
+egg_delay   = DistributedDelay(10, 80.0;  W0=2.0)   # ~80 DD egg period
 larva_delay = DistributedDelay(15, 200.0; W0=0.5)   # ~200 DD larval feeding
 pupa_delay  = DistributedDelay(12, 150.0; W0=0.0)   # ~150 DD pupation
-adult_delay = DistributedDelay(8,  100.0; W0=0.0)   # ~100 DD adult lifespan
+adult_delay = DistributedDelay(8,  100.0; W0=0.5)   # ~100 DD adult lifespan
 
-egg_stage   = LifeStage(:egg,   egg_delay,   pbw_dev, 0.05)
-larva_stage = LifeStage(:larva, larva_delay, pbw_dev, 0.03)
-pupa_stage  = LifeStage(:pupa,  pupa_delay,  pbw_dev, 0.02)
-adult_stage = LifeStage(:adult, adult_delay, pbw_dev, 0.04)
+egg_stage   = LifeStage(:egg,   egg_delay,   pbw_dev, 0.0020)
+larva_stage = LifeStage(:larva, larva_delay, pbw_dev, 0.0015)
+pupa_stage  = LifeStage(:pupa,  pupa_delay,  pbw_dev, 0.0010)
+adult_stage = LifeStage(:adult, adult_delay, pbw_dev, 0.0030)
 
 pbw = Population(:pink_bollworm, [egg_stage, larva_stage, pupa_stage, adult_stage])
 
@@ -328,7 +334,6 @@ println("\n→ High supply/demand: larvae acquire close to their full demand")
 println("→ Low supply/demand: competition limits per-capita feeding")
 ```
 
-
     --- Larval Feeding Functional Response ---
     Boll Supply | Larval Demand | Acquired | Supply/Demand Ratio
     -----------------------------------------------------------------
@@ -348,8 +353,14 @@ We drive the PBW lifecycle through the same kharif season weather to
 observe stage-structured population trajectories.
 
 ``` julia
-pbw_prob = PBDMProblem(pbw, weather, (1, 180))
-pbw_sol = solve(pbw_prob, DirectIteration())
+pbw_repro = (pop, w, p, day) -> begin
+    adults = delay_total(pop.stages[4].delay)
+    dd = degree_days(pbw_dev, w.T_mean)
+    tot = total_population(pop)
+    return 0.035 * dd * adults / (1.0 + tot / 2500.0)
+end
+pbw_prob = PBDMProblem(DensityDependent(), pbw, weather, (1, 180))
+pbw_sol = solve(pbw_prob, DirectIteration(); reproduction_fn = pbw_repro)
 
 pbw_cdd = cumulative_degree_days(pbw_sol)
 egg_traj = stage_trajectory(pbw_sol, 1)
@@ -357,6 +368,7 @@ larva_traj = stage_trajectory(pbw_sol, 2)
 pupa_traj = stage_trajectory(pbw_sol, 3)
 adult_traj = stage_trajectory(pbw_sol, 4)
 pbw_total = total_population(pbw_sol)
+@assert pbw_total[end] > 10.0 "PBW population should persist across the kharif season"
 
 println("\n--- PBW Season Dynamics ---")
 println("Day | DD (cum) |  Eggs  | Larvae | Pupae  | Adults | Total")
@@ -368,17 +380,16 @@ for d in [1, 30, 60, 90, 120, 150, 180]
 end
 ```
 
-
     --- PBW Season Dynamics ---
     Day | DD (cum) |  Eggs  | Larvae | Pupae  | Adults | Total
     ----------------------------------------------------------------------
-        1 |    9.0 |   0.0 |   5.1 |   0.3 |   0.0 |    5.4
-       30 |  272.0 |   0.0 |   0.0 |   0.0 |   0.0 |    0.0
-       60 |  560.0 |   0.0 |   0.0 |   0.0 |   0.0 |    0.0
-       90 |  900.0 |   0.0 |   0.0 |   0.0 |   0.0 |    0.0
-      120 | 1312.0 |   0.0 |   0.0 |   0.0 |   0.0 |    0.0
-      150 | 1798.0 |   0.0 |   0.0 |   0.0 |   0.0 |    0.0
-      180 | 2341.0 |   0.0 |   0.0 |   0.0 |   0.0 |    0.0
+        1 |    9.0 |  18.6 |   9.3 |   0.3 |   3.5 |   31.8
+       30 |  272.0 |   4.4 |   8.9 |  12.3 |   2.6 |   28.3
+       60 |  560.0 |   9.9 |  25.7 |   5.9 |   2.9 |   44.3
+       90 |  900.0 |  17.4 |  22.6 |  10.5 |   7.7 |   58.3
+      120 | 1312.0 |  20.5 |  30.1 |  18.1 |   9.9 |   78.7
+      150 | 1798.0 |  28.1 |  48.0 |  25.3 |  13.4 |  114.8
+      180 | 2341.0 |  38.0 |  75.3 |  37.0 |  18.1 |  168.4
 
 ### Bollworm damage function
 
@@ -404,7 +415,6 @@ for larvae in [0.0, 0.5, 1.0, 2.0, 5.0, 8.79, 12.0, 20.0]
     println("  $(lpad(string(larvae), 9)) | $(lpad(string(pct), 13)) | $(lpad(string(round(loss, digits=1)), 10)) | $(lpad(string(round(actual, digits=1)), 14))")
 end
 ```
-
 
     --- PBW Yield Damage Table ---
     Larvae/boll | Yield Loss (%) | Lost (kg/ha) | Actual Yield (kg/ha)
@@ -501,7 +511,6 @@ println("\nAt standard Bt expression (~1.0 μg/g): $(round(100 * mortality_proba
 println("At half expression  (~0.5 μg/g): $(round(100 * mortality_probability(bt_dose, 0.5), digits=1))% kill")
 ```
 
-
     --- Bt Cry1Ac Dose-Response (Susceptible Insects) ---
     Dose (μg/g) | Mortality (%)
     ------------------------------
@@ -555,7 +564,6 @@ for gen in 0:20
 end
 ```
 
-
     --- Resistance Evolution (5% Refuge, 20 Generations) ---
     Gen | R allele |   SS (%) |   SR (%) |   RR (%) | Bt Efficacy (%)
     ----------------------------------------------------------------------
@@ -607,7 +615,6 @@ for refuge in [0.0, 0.05, 0.10, 0.20, 0.40]
 end
 ```
 
-
     --- Refuge Size vs Resistance Timeline ---
     Refuge (%) | Gens to R > 0.50 | Gens to Bt failure (<50% efficacy)
     -----------------------------------------------------------------
@@ -643,9 +650,7 @@ axislegend(ax, position=:rt, framevisible=false)
 fig
 ```
 
-<img
-src="09_bt_cotton_india_files/figure-commonmark/cell-17-output-1.png"
-width="920" height="620" />
+![](09_bt_cotton_india_files/figure-commonmark/cell-17-output-1.png)
 
 ### Two-toxin pyramid: Bollgard II
 
@@ -671,7 +676,6 @@ println("→ Dual-Bt dramatically reduces initial resistance frequency,")
 println("  but each locus still evolves independently once the other toxin fails")
 ```
 
-
     --- Dual-Bt (Bollgard II) Resistance ---
     Cry1Ac: R = 0.005, RR freq = 2.5e-5
     Cry2Ab: R = 0.001, RR freq = 1.0e-6
@@ -695,7 +699,6 @@ for (nss, nsr, nrr) in [(100, 0, 0), (95, 5, 0), (80, 18, 2), (50, 40, 10), (10,
     println("  $(lpad(string(nss), 4)) | $(lpad(string(nsr), 4)) | $(lpad(string(nrr), 4)) | $(lpad(string(round(R_est, digits=4)), 8))")
 end
 ```
-
 
     --- Allele Frequency from Adult Counts ---
       n_SS | n_SR | n_RR | Estimated R
@@ -775,7 +778,6 @@ println("Benefit-cost ratio  | $(lpad(string(round(benefit_cost_ratio(bt_rev, to
 println("Daily income (\$/day)| \$$(lpad(string(round(daily_income(bt_profit_irr), digits=2)), 9)) | \$$(lpad(string(round(daily_income(conv_profit_irr), digits=2)), 9))")
 ```
 
-
     --- Irrigated Cotton Economics (671 kg/ha potential) ---
                         | Bt Cotton    | Conventional
     -------------------------------------------------------
@@ -814,7 +816,6 @@ end
 println("\n→ At low rainfall (<500mm), yields are low and the Bt seed premium")
 println("  buys little absolute protection — the advantage shrinks or inverts")
 ```
-
 
     --- Rainfed Profitability by Monsoon Rainfall ---
     Rain (mm) | Pot Yield | Bt Yield | Conv Yield | Bt Profit | Conv Profit | Bt Adv
@@ -900,7 +901,6 @@ for dd in [1500, 2000, 2500, 3000]
 end
 ```
 
-
     --- National Weather-Yield Model ---
     DD (°C·d) | Rain (mm) | Predicted Yield (kg/ha)
     --------------------------------------------------
@@ -940,7 +940,6 @@ println("\n→ The positive DD × Rain interaction (β = 0.000531) means that")
 println("  additional warmth pays off more in wet years — and vice versa.")
 println("  This partly explains why irrigated cotton shows larger Bt 'gains'.")
 ```
-
 
     --- Interaction Effect: How Warmth × Rain Amplify Yields ---
     At 400mm rain (drought):
@@ -1088,7 +1087,6 @@ for refuge in [0.0, 0.05, 0.10, 0.20, 0.40]
 end
 ```
 
-
     --- Refuge Policy Impact on 20-Year Economics ---
     Refuge | Bt NPV ($/ha) | Conv NPV | Year Bt<Conv | Final R  | Final Eff (%)
     --------------------------------------------------------------------------------
@@ -1135,7 +1133,6 @@ for rain in [400, 600, 750, 900, 1200]
 end
 ```
 
-
     --- 20-Year NPV by Rainfall and Refuge Policy ---
     Rain (mm) | Refuge 5% Bt | Refuge 20% Bt | Conventional
     ------------------------------------------------------------
@@ -1180,7 +1177,6 @@ println("→ Bt cotton initially lifts income well above poverty,")
 println("  but resistance erosion pushes returns toward conventional levels")
 println("  while seed costs remain elevated at \$53/ha.")
 ```
-
 
     --- Smallholder Daily Income (1.5 ha, 750mm rain) ---
     Scenario                                   | Yield (kg) | Annual ($) | $/day

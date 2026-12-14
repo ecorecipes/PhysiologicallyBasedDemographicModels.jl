@@ -411,8 +411,7 @@ Label(fig[0, :], "Bemisia tabaci MEAM1 — Biodemographic Functions (Gilioli et 
 fig
 ```
 
-<img src="25_bemisia_tabaci_files/figure-commonmark/cell-5-output-1.png"
-width="1000" height="900" />
+![](25_bemisia_tabaci_files/figure-commonmark/cell-5-output-1.png)
 
 ## Stage-Structured PBDM
 
@@ -480,6 +479,48 @@ climate profiles from two contrasting European regions:
     ~11°C, amplitude ~7°C. Winter limits persistence.
 
 ``` julia
+# Helper that couples Brière development, temperature-dependent fecundity (Table A3),
+# and daily thermal mortality (Table A2) with host carrying capacity via MultiSpeciesPBDMNew.
+function simulate_bemisia(sw::SinusoidalWeather, n_sim::Int; N0_adults::Float64 = 10.0)
+    stages = [
+        LifeStage(:immature, DistributedDelay(K_IMMATURE, TAU_IMMATURE; W0=0.0),
+                  immature_dev, 0.0),
+        LifeStage(:adult,    DistributedDelay(K_ADULT, TAU_ADULT; W0=N0_adults),
+                  adult_dev, 0.0),
+    ]
+    pop = Population(:bemisia, stages)
+    ws = WeatherSeries([get_weather(sw, d) for d in 1:n_sim]; day_offset=1)
+
+    mort_rule = StressRule(:thermal_mort, (sys, w, day, p) -> begin
+        T = w.T_mean
+        s_imm = clamp(1.0 - exp(-bemisia_immature_mortality(T)), 0.0, 0.99)
+        s_adt = clamp(1.0 - exp(-bemisia_adult_mortality(T)), 0.0, 0.99)
+        Dict(:bemisia => [s_imm, s_adt])
+    end)
+
+    repro_rule = ReproductionRule(:bemisia, (sys, w, day, p) -> begin
+        pop_b = sys[:bemisia].population
+        adults = delay_total(pop_b.stages[2].delay)
+        tot = total_population(pop_b)
+        # Gilioli et al. (2014): fec(T) is lifetime eggs/female (per adult stage-unit),
+        # so daily egg rate multiplies by adult developmental rate σ_adult(T)
+        r_ad = development_rate(adult_dev, w.T_mean)
+        0.5 * r_ad * bemisia_fecundity(w.T_mean) * adults / (1.0 + tot / 20_000.0)
+    end; stage=1)
+
+    sys = PopulationSystem(:bemisia => pop)
+    prob = PBDMProblem(MultiSpeciesPBDMNew(), sys, ws, (1, n_sim);
+                       stress_rules=AbstractStressRule[mort_rule],
+                       rules=AbstractInteractionRule[repro_rule])
+    sol = solve(prob, DirectIteration())
+    mat = sol.component_stage_totals[:bemisia]  # 2 × n_sim
+    imm = vec(mat[1, :])
+    adult = vec(mat[2, :])
+    tot = imm .+ adult
+    cdd = cumsum([degree_days(immature_dev, get_weather(sw, d).T_mean) for d in 1:n_sim])
+    return (t=collect(1:n_sim), imm=imm, adult=adult, total_pop=tot, cdd=cdd)
+end
+
 # Define representative climates
 climates = [
     ("Mediterranean (Rome, 42°N)",  16.0, 9.0),
@@ -490,56 +531,42 @@ results = Dict{String, Any}()
 
 for (name, T_mean, amplitude) in climates
     sw = SinusoidalWeather(T_mean, amplitude; phase=200.0)
-
-    # Fresh population for each location
-    stages = [
-        LifeStage(:immature, DistributedDelay(K_IMMATURE, TAU_IMMATURE; W0=0.0),
-                  immature_dev, MU_IMM_DD),
-        LifeStage(:adult,    DistributedDelay(K_ADULT, TAU_ADULT; W0=10.0),
-                  adult_dev, MU_ADT_DD),
-    ]
-    pop = Population(:bemisia, stages)
-
-    # Simulate two full years (730 days)
     n_sim = 730
-    weather_days = [get_weather(sw, d) for d in 1:n_sim]
-    ws = WeatherSeries(weather_days; day_offset=1)
+    sol = simulate_bemisia(sw, n_sim; N0_adults = 10.0)
 
-    prob = PBDMProblem(pop, ws, (1, n_sim))
-    sol = solve(prob, DirectIteration())
-
-    cdd = cumulative_degree_days(sol)
-    total_pop = total_population(sol)
-    peak_pop = maximum(total_pop)
+    cdd = sol.cdd
+    total_pop = sol.total_pop
+    # Year-2 peak after overwintering bottleneck
+    yr2_peak = maximum(total_pop[366:end])
     final_pop = total_pop[end]
 
-    results[name] = (sol=sol, cdd=cdd, peak=peak_pop, final_pop=final_pop,
+    results[name] = (sol=sol, cdd=cdd, peak=yr2_peak, final_pop=final_pop,
                      total_pop=total_pop, T_mean=T_mean, amplitude=amplitude)
 
-    # Count days above the immature lower threshold
-    active_days = sum(1 for d in 1:365 if
-        get_weather(sw, d).T_mean > 9.67)
+    active_days = sum(1 for d in 1:365 if get_weather(sw, d).T_mean > 9.67)
     cold_days = 365 - active_days
 
     println("$name:")
     println("  Active growing days: $active_days / 365")
     println("  Cold-limited days:   $cold_days")
-    println("  Peak population:     $(round(peak_pop, digits=1))")
+    println("  Year-2 peak pop.:    $(round(yr2_peak, digits=1))")
     println("  Final population:    $(round(final_pop, digits=1))")
     println()
 end
+@assert results["Mediterranean (Rome, 42°N)"].peak > 500.0 "Rome should sustain large B. tabaci populations"
+@assert results["Temperate (London, 51°N)"].peak < 5.0 "London winters should prevent outdoor B. tabaci establishment"
 ```
 
     Mediterranean (Rome, 42°N):
       Active growing days: 273 / 365
       Cold-limited days:   92
-      Peak population:     200.0
-      Final population:    0.0
+      Year-2 peak pop.:    158733.7
+      Final population:    7887.3
 
     Temperate (London, 51°N):
       Active growing days: 205 / 365
       Cold-limited days:   160
-      Peak population:     200.0
+      Year-2 peak pop.:    0.0
       Final population:    0.0
 
 ### Population dynamics figure
@@ -556,25 +583,14 @@ plot_locations = [
 
 for (idx, (name, T_mean, amplitude)) in enumerate(plot_locations)
     sw = SinusoidalWeather(T_mean, amplitude; phase=200.0)
-
-    stages = [
-        LifeStage(:immature, DistributedDelay(K_IMMATURE, TAU_IMMATURE; W0=0.0),
-                  immature_dev, MU_IMM_DD),
-        LifeStage(:adult,    DistributedDelay(K_ADULT, TAU_ADULT; W0=10.0),
-                  adult_dev, MU_ADT_DD),
-    ]
-    pop = Population(:bemisia, stages)
-
-    ws = WeatherSeries([get_weather(sw, d) for d in 1:365]; day_offset=1)
-    prob = PBDMProblem(pop, ws, (1, 365))
-    sol = solve(prob, DirectIteration())
+    sol = simulate_bemisia(sw, 365; N0_adults = 10.0)
 
     # Temperature profile
     temps = [get_weather(sw, d).T_mean for d in 1:365]
 
     # Stage trajectories
-    imm_traj   = stage_trajectory(sol, 1)
-    adult_traj = stage_trajectory(sol, 2)
+    imm_traj   = sol.imm
+    adult_traj = sol.adult
     days = sol.t
 
     # Left panel: population dynamics
@@ -623,8 +639,7 @@ Label(fig[0, :],
 fig
 ```
 
-<img src="25_bemisia_tabaci_files/figure-commonmark/cell-8-output-1.png"
-width="1000" height="700" />
+![](25_bemisia_tabaci_files/figure-commonmark/cell-8-output-1.png)
 
 ## Climate Warming Analysis
 
@@ -650,27 +665,17 @@ for lat in [33.0, 36.0, 39.0, 42.0, 45.0, 48.0, 51.0, 54.0]
 
     for (scenario, ΔT) in [("Baseline", 0.0), ("+1°C", 1.0), ("+2°C", 2.0)]
         sw = SinusoidalWeather(T_mean + ΔT, amplitude; phase=200.0)
+        # Run 2 years and evaluate Year-2 peak (post-winter persistence)
+        sol = simulate_bemisia(sw, 730; N0_adults = 10.0)
 
-        stages = [
-            LifeStage(:immature, DistributedDelay(K_IMMATURE, TAU_IMMATURE; W0=0.0),
-                      immature_dev, MU_IMM_DD),
-            LifeStage(:adult,    DistributedDelay(K_ADULT, TAU_ADULT; W0=10.0),
-                      adult_dev, MU_ADT_DD),
-        ]
-        pop = Population(:bemisia, stages)
-
-        ws = WeatherSeries([get_weather(sw, d) for d in 1:365]; day_offset=1)
-        prob = PBDMProblem(pop, ws, (1, 365))
-        sol = solve(prob, DirectIteration())
-
-        total_pop = total_population(sol)
-        peak_pop = maximum(total_pop)
+        total_pop = sol.total_pop
+        peak_pop = maximum(total_pop[366:end])
         active = sum(1 for d in 1:365 if
             get_weather(sw, d).T_mean > 9.67)
 
-        risk = peak_pop > 100 ? "High" :
-               peak_pop > 10  ? "Moderate" :
-               peak_pop > 1   ? "Low" : "Negligible"
+        risk = peak_pop > 500 ? "High" :
+               peak_pop > 50  ? "Moderate" :
+               peak_pop > 5   ? "Low" : "Negligible"
 
         println("  $(lpad(lat, 4))°N  | $(lpad(round(T_mean + ΔT, digits=1), 5))°C |" *
                 " $(rpad(scenario, 9)) |    $(lpad(active, 3))      |" *
@@ -684,37 +689,37 @@ end
     ===========================================================================
     Latitude | Mean T | Scenario  | Active days | Peak pop.  | Risk
     ---------------------------------------------------------------------------
-      33.0°N  |  22.0°C | Baseline  |    365      |     196.8 | High
-      33.0°N  |  23.0°C | +1°C      |    365      |     195.9 | High
-      33.0°N  |  24.0°C | +2°C      |    365      |     194.9 | High
+      33.0°N  |  22.0°C | Baseline  |    365      |  261517.6 | High
+      33.0°N  |  23.0°C | +1°C      |    365      |  256219.5 | High
+      33.0°N  |  24.0°C | +2°C      |    365      |  249828.7 | High
 
-      36.0°N  |  21.1°C | Baseline  |    365      |     198.0 | High
-      36.0°N  |  22.1°C | +1°C      |    365      |     197.2 | High
-      36.0°N  |  23.1°C | +2°C      |    365      |     196.3 | High
+      36.0°N  |  21.1°C | Baseline  |    365      |  260446.9 | High
+      36.0°N  |  22.1°C | +1°C      |    365      |  256698.0 | High
+      36.0°N  |  23.1°C | +2°C      |    365      |  250222.5 | High
 
-      39.0°N  |  20.2°C | Baseline  |    365      |     199.2 | High
-      39.0°N  |  21.2°C | +1°C      |    365      |     198.4 | High
-      39.0°N  |  22.2°C | +2°C      |    365      |     197.6 | High
+      39.0°N  |  20.2°C | Baseline  |    365      |  256541.6 | High
+      39.0°N  |  21.2°C | +1°C      |    365      |  256355.7 | High
+      39.0°N  |  22.2°C | +2°C      |    365      |  250791.7 | High
 
-      42.0°N  |  19.3°C | Baseline  |    365      |     200.0 | High
-      42.0°N  |  20.3°C | +1°C      |    365      |     199.5 | High
-      42.0°N  |  21.3°C | +2°C      |    365      |     198.8 | High
+      42.0°N  |  19.3°C | Baseline  |    365      |  250163.7 | High
+      42.0°N  |  20.3°C | +1°C      |    365      |  254335.8 | High
+      42.0°N  |  21.3°C | +2°C      |    365      |  250875.3 | High
 
-      45.0°N  |  18.4°C | Baseline  |    365      |     200.0 | High
-      45.0°N  |  19.4°C | +1°C      |    365      |     200.0 | High
-      45.0°N  |  20.4°C | +2°C      |    365      |     199.8 | High
+      45.0°N  |  18.4°C | Baseline  |    365      |  239681.1 | High
+      45.0°N  |  19.4°C | +1°C      |    365      |  250473.0 | High
+      45.0°N  |  20.4°C | +2°C      |    365      |  250197.1 | High
 
-      48.0°N  |  17.5°C | Baseline  |    305      |     200.0 | High
-      48.0°N  |  18.5°C | +1°C      |    343      |     200.0 | High
-      48.0°N  |  19.5°C | +2°C      |    365      |     200.0 | High
+      48.0°N  |  17.5°C | Baseline  |    305      |  224260.7 | High
+      48.0°N  |  18.5°C | +1°C      |    343      |  243211.2 | High
+      48.0°N  |  19.5°C | +2°C      |    365      |  248001.0 | High
 
-      51.0°N  |  16.6°C | Baseline  |    277      |     200.0 | High
-      51.0°N  |  17.6°C | +1°C      |    295      |     200.0 | High
-      51.0°N  |  18.6°C | +2°C      |    321      |     200.0 | High
+      51.0°N  |  16.6°C | Baseline  |    277      |  203077.0 | High
+      51.0°N  |  17.6°C | +1°C      |    295      |  231830.9 | High
+      51.0°N  |  18.6°C | +2°C      |    321      |  243370.1 | High
 
-      54.0°N  |  15.7°C | Baseline  |    255      |     200.0 | High
-      54.0°N  |  16.7°C | +1°C      |    271      |     200.0 | High
-      54.0°N  |  17.7°C | +2°C      |    287      |     200.0 | High
+      54.0°N  |  15.7°C | Baseline  |    255      |  175716.8 | High
+      54.0°N  |  16.7°C | +1°C      |    271      |  215551.8 | High
+      54.0°N  |  17.7°C | +2°C      |    287      |  235325.6 | High
 
 ### Climate warming comparison figure
 
@@ -749,21 +754,10 @@ for (label, ΔT, color) in scenarios
     for (ax, Tm, amp) in [(ax1, T_mean_rome, amplitude_rome),
                            (ax2, T_mean_london, amplitude_london)]
         sw = SinusoidalWeather(Tm + ΔT, amp; phase=200.0)
+        sol = simulate_bemisia(sw, 730; N0_adults = 10.0)
 
-        stages = [
-            LifeStage(:immature, DistributedDelay(K_IMMATURE, TAU_IMMATURE; W0=0.0),
-                      immature_dev, MU_IMM_DD),
-            LifeStage(:adult,    DistributedDelay(K_ADULT, TAU_ADULT; W0=10.0),
-                      adult_dev, MU_ADT_DD),
-        ]
-        pop = Population(:bemisia, stages)
-
-        ws = WeatherSeries([get_weather(sw, d) for d in 1:365]; day_offset=1)
-        prob = PBDMProblem(pop, ws, (1, 365))
-        sol = solve(prob, DirectIteration())
-
-        total_pop = total_population(sol)
-        lines!(ax, sol.t, total_pop, color=color, linewidth=2, label=label)
+        total_pop = sol.total_pop[366:end]
+        lines!(ax, 1:365, total_pop, color=color, linewidth=2, label=label)
     end
 end
 
@@ -777,9 +771,7 @@ Label(fig[0, :],
 fig
 ```
 
-<img
-src="25_bemisia_tabaci_files/figure-commonmark/cell-10-output-1.png"
-width="1000" height="500" />
+![](25_bemisia_tabaci_files/figure-commonmark/cell-10-output-1.png)
 
 ### Invasion risk index across latitudes
 
@@ -807,20 +799,9 @@ for (scenario, ΔT, color, lstyle) in [
         amplitude = 6.0 + 0.20 * (lat - 33.0)
 
         sw = SinusoidalWeather(T_mean, amplitude; phase=200.0)
+        sol = simulate_bemisia(sw, 730; N0_adults = 10.0)
 
-        stages = [
-            LifeStage(:immature, DistributedDelay(K_IMMATURE, TAU_IMMATURE; W0=0.0),
-                      immature_dev, MU_IMM_DD),
-            LifeStage(:adult,    DistributedDelay(K_ADULT, TAU_ADULT; W0=10.0),
-                      adult_dev, MU_ADT_DD),
-        ]
-        pop = Population(:bemisia, stages)
-
-        ws = WeatherSeries([get_weather(sw, d) for d in 1:365]; day_offset=1)
-        prob = PBDMProblem(pop, ws, (1, 365))
-        sol = solve(prob, DirectIteration())
-
-        push!(peak_pops, maximum(total_population(sol)))
+        push!(peak_pops, maximum(sol.total_pop[366:end]))
     end
 
     lines!(ax, latitudes, peak_pops, color=color, linewidth=2.5,
@@ -839,9 +820,7 @@ axislegend(ax, position=:rt, framevisible=false)
 fig
 ```
 
-<img
-src="25_bemisia_tabaci_files/figure-commonmark/cell-11-output-1.png"
-width="900" height="500" />
+![](25_bemisia_tabaci_files/figure-commonmark/cell-11-output-1.png)
 
 ## Key Insights
 

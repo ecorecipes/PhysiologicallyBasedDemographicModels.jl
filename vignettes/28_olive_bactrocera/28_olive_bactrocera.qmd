@@ -23,7 +23,6 @@ format:
 execute:
   eval: true
   echo: true
-  warning: false
 bibliography: ../references.bib
 ---
 
@@ -408,12 +407,13 @@ scale).
 ```{julia}
 k_fly = 20  # Substages per stage
 
-# Stage durations (DD above 10°C) from Gutierrez et al. (2009) / Wang et al. (2009)
+# Stage durations (DD above 10°C) from Gutierrez et al. (2009) / Ponti et al. (2009)
+# Use `fly_linear` (units: DD/day) to match `τ` in degree-days.
 fly_stages = [
-    LifeStage(:egg,   DistributedDelay(k_fly, FLY_DD_EGG;   W0=0.0),  fly_dev, 0.010),
-    LifeStage(:larva, DistributedDelay(k_fly, FLY_DD_LARVA; W0=0.0),  fly_dev, 0.008),
-    LifeStage(:pupa,  DistributedDelay(k_fly, FLY_DD_PUPA;  W0=0.0),  fly_dev, 0.005),
-    LifeStage(:adult, DistributedDelay(k_fly, FLY_DD_ADULT; W0=0.0),  fly_dev, 0.003),
+    LifeStage(:egg,   DistributedDelay(k_fly, FLY_DD_EGG;   W0=0.0), fly_linear, 0.0020),
+    LifeStage(:larva, DistributedDelay(k_fly, FLY_DD_LARVA; W0=0.0), fly_linear, 0.0015),
+    LifeStage(:pupa,  DistributedDelay(k_fly, FLY_DD_PUPA;  W0=0.0), fly_linear, 0.0010),
+    LifeStage(:adult, DistributedDelay(k_fly, FLY_DD_ADULT; W0=0.0), fly_linear, 0.0015),
 ]
 fly = Population(:olive_fly, fly_stages)
 
@@ -491,20 +491,42 @@ olive_sim = Population(:olive, [
     LifeStage(:fruit, DistributedDelay(k, 1400.0; W0=0.0),   olive_dev, 0.001),
 ])
 
-# Olive fly with overwintering adults
+# Olive fly with overwintering adults (linear DD/day matched to τ in DD)
 fly_sim = Population(:olive_fly, [
-    LifeStage(:egg,   DistributedDelay(k_fly, FLY_DD_EGG;   W0=0.0),   fly_dev, 0.010),
-    LifeStage(:larva, DistributedDelay(k_fly, FLY_DD_LARVA; W0=0.0),   fly_dev, 0.008),
-    LifeStage(:pupa,  DistributedDelay(k_fly, FLY_DD_PUPA;  W0=0.0),   fly_dev, 0.005),
-    LifeStage(:adult, DistributedDelay(k_fly, FLY_DD_ADULT; W0=50.0),  fly_dev, 0.003),
+    LifeStage(:egg,   DistributedDelay(k_fly, FLY_DD_EGG;   W0=0.0),  fly_linear, 0.0020),
+    LifeStage(:larva, DistributedDelay(k_fly, FLY_DD_LARVA; W0=0.0),  fly_linear, 0.0015),
+    LifeStage(:pupa,  DistributedDelay(k_fly, FLY_DD_PUPA;  W0=0.0),  fly_linear, 0.0010),
+    LifeStage(:adult, DistributedDelay(k_fly, FLY_DD_ADULT; W0=2.5),  fly_linear, 0.0015),
 ])
 
 # Simulate full year under Sardinia baseline climate
 prob_olive = PBDMProblem(olive_sim, sardinia_weather, (1, 365))
 sol_olive = solve(prob_olive, DirectIteration())
+cdd_olive_vec = cumulative_degree_days(sol_olive)
 
-prob_fly = PBDMProblem(fly_sim, sardinia_weather, (1, 365))
-sol_fly = solve(prob_fly, DirectIteration())
+# Temperature-dependent daily fecundity (eggs/female/day; active 15–32°C, peak ~24°C)
+function fly_fecundity(T)
+    (T <= 15.0 || T >= 32.0) && return 0.0
+    return 12.0 * max(0.0, 1.0 - ((T - 24.0) / 8.5)^2)
+end
+
+# Fruit-gated oviposition: flies lay eggs only after olive pit hardening (~900 DD),
+# with a small background immigration of overwintered adults into receptive groves.
+function make_fly_repro(cdd_olive_ref)
+    return (pop, w, p, day) -> begin
+        idx = clamp(day, 1, length(cdd_olive_ref))
+        cdd_olive_ref[idx] < DD_PIT_HARDEN && return 0.0
+        adults = delay_total(pop.stages[4].delay)
+        tot = total_population(pop)
+        f = fly_fecundity(w.T_mean)
+        return 0.5 * f * 0.35 * (adults + 0.8) / (1.0 + tot / 5000.0)
+    end
+end
+
+prob_fly = PBDMProblem(DensityDependent(), fly_sim, sardinia_weather, (1, 365))
+sol_fly = solve(prob_fly, DirectIteration(); reproduction_fn = make_fly_repro(cdd_olive_vec))
+@assert cumulative_degree_days(sol_fly)[end] > 1800.0 "Olive fly should accumulate >1800 DD in Sardinia"
+@assert maximum(stage_trajectory(sol_fly, 2)) > 50.0 "Olive fly larvae must build up after pit hardening"
 
 # Track olive phenological milestones
 cdd_olive = cumulative_degree_days(sol_olive)
@@ -1148,14 +1170,15 @@ println("-"^80)
 
 for reg in sardinia_regions
     sw = SinusoidalWeather(reg.T_mean, reg.amplitude; phase=200.0, radiation=20.0)
+    cdd_ol_reg = cumsum([degree_days(olive_dev, get_weather(sw, d).T_mean) for d in 1:365])
     fly_reg = Population(:olive_fly, [
-        LifeStage(:egg,   DistributedDelay(k_fly, FLY_DD_EGG;   W0=0.0),  fly_dev, 0.010),
-        LifeStage(:larva, DistributedDelay(k_fly, FLY_DD_LARVA; W0=0.0),  fly_dev, 0.008),
-        LifeStage(:pupa,  DistributedDelay(k_fly, FLY_DD_PUPA;  W0=0.0),  fly_dev, 0.005),
-        LifeStage(:adult, DistributedDelay(k_fly, FLY_DD_ADULT; W0=50.0), fly_dev, 0.003),
+        LifeStage(:egg,   DistributedDelay(k_fly, FLY_DD_EGG;   W0=0.0), fly_linear, 0.0020),
+        LifeStage(:larva, DistributedDelay(k_fly, FLY_DD_LARVA; W0=0.0), fly_linear, 0.0015),
+        LifeStage(:pupa,  DistributedDelay(k_fly, FLY_DD_PUPA;  W0=0.0), fly_linear, 0.0010),
+        LifeStage(:adult, DistributedDelay(k_fly, FLY_DD_ADULT; W0=2.5), fly_linear, 0.0015),
     ])
-    prob_reg = PBDMProblem(fly_reg, sw, (60, 330))
-    sol_reg = solve(prob_reg, DirectIteration())
+    prob_reg = PBDMProblem(DensityDependent(), fly_reg, sw, (60, 330))
+    sol_reg = solve(prob_reg, DirectIteration(); reproduction_fn = make_fly_repro(cdd_ol_reg))
     adult_traj = stage_trajectory(sol_reg, 4)
     peak_adults = maximum(adult_traj)
     final_total = sum(sol_reg.u[end])

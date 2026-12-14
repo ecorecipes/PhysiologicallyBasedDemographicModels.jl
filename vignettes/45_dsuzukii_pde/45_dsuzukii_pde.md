@@ -44,7 +44,9 @@ differential equation** framework. The PDE tracks the density of
 individuals as a function of calendar time $t$ and physiological age
 $x$:
 
-$$\frac{\partial N}{\partial t} + \frac{\partial (G \cdot N)}{\partial x} = -M \cdot N$$
+$$
+\frac{\partial N}{\partial t} + \frac{\partial (G \cdot N)}{\partial x} = -M \cdot N
+$$
 
 where:
 
@@ -55,7 +57,9 @@ where:
 
 The boundary condition at $x = 0$ represents the birth flux:
 
-$$N(t, 0) = \int_0^{x_{\max}} \beta(t, x') \, N(t, x') \, dx'$$
+$$
+N(t, 0) = \int_0^{x_{\max}} \beta(t, x') \, N(t, x') \, dx'
+$$
 
 where $\beta$ is the age- and temperature-dependent fecundity rate.
 
@@ -74,7 +78,9 @@ This vignette implements the model in two complementary ways:
 Development rate follows the Brière nonlinear model (Eq. 3 in Rossini et
 al. (2020), best-fit parameters):
 
-$$G(T) = a \cdot T \cdot (T - T_L) \cdot \sqrt{T_M - T}$$
+$$
+G(T) = a \cdot T \cdot (T - T_L) \cdot \sqrt{T_M - T}
+$$
 
 with $a = 1.20 \times 10^{-4}$, $T_L = 3.0\,°\text{C}$,
 $T_M = 30.0\,°\text{C}$. The function is positive only for
@@ -126,7 +132,9 @@ end
 Mortality follows a quadratic function of temperature (Eq. 6), with a
 minimum near 15 °C and increasing rates at both cold and warm extremes:
 
-$$M(T) = 0.00035 \cdot (T - 15)^2 + 0.01$$
+$$
+M(T) = 0.00035 \cdot (T - 15)^2 + 0.01
+$$
 
 ``` julia
 # ── Mortality rate (Eq. 6, Rossini et al. 2020) ──
@@ -153,7 +161,6 @@ for T in [5.0, 10.0, 15.0, 20.0, 25.0, 28.0, 30.0]
 end
 ```
 
-
     Mortality rate M(T) at selected temperatures:
     T (°C) | M (1/day)
     ------------------------------
@@ -170,7 +177,9 @@ end
 Fecundity combines an age-dependent component (adult emergence timing)
 with a temperature-dependent component (Eq. 11):
 
-$$\beta(t_{ac}, T) = \text{SR} \cdot \frac{H \cdot t_{ac}}{L^{t_{ac}}} \cdot \max\!\left(0,\; 1 - \left(\frac{T - T_1}{T_2}\right)^2\right)$$
+$$
+\beta(t_{ac}, T) = \text{SR} \cdot \frac{H \cdot t_{ac}}{L^{t_{ac}}} \cdot \max\!\left(0,\; 1 - \left(\frac{T - T_1}{T_2}\right)^2\right)
+$$
 
 where $t_{ac}$ is physiological age since adult emergence (days), SR =
 0.5 is the sex ratio, $H = 0.585$ eggs/day is the peak fecundity
@@ -250,7 +259,6 @@ for T in [10.0, 15.0, 20.0, 25.0, 28.0, 30.0]
 end
 ```
 
-
     Fecundity components:
 
     Age-dependent component β₁(t_ac):
@@ -318,8 +326,7 @@ lines!(ax4, collect(ages), [fecundity_age(a) for a in ages],
 fig_params
 ```
 
-<img src="45_dsuzukii_pde_files/figure-commonmark/cell-5-output-1.png"
-width="900" height="700" />
+![](45_dsuzukii_pde_files/figure-commonmark/cell-5-output-1.png)
 
 ## Temperature Forcing
 
@@ -328,7 +335,9 @@ climate, where *D. suzukii* is well-established. The mean annual
 temperature is 20 °C with an amplitude of 8 °C and peak warmth around
 day 200 (mid-July):
 
-$$T(t) = 20 + 8 \sin\!\left(\frac{2\pi(t - 80)}{365}\right)$$
+$$
+T(t) = 20 + 8 \sin\!\left(\frac{2\pi(t - 80)}{365}\right)
+$$
 
 ``` julia
 # ── Sinusoidal temperature forcing (Italian climate) ──
@@ -360,8 +369,7 @@ axislegend(ax_temp, position=:rb)
 fig_temp
 ```
 
-<img src="45_dsuzukii_pde_files/figure-commonmark/cell-6-output-1.png"
-width="800" height="300" />
+![](45_dsuzukii_pde_files/figure-commonmark/cell-6-output-1.png)
 
 ## Approach 1: Discrete-Time PBDM Approximation
 
@@ -495,7 +503,7 @@ println("  Peak day: $peak_day (T = $(round(temperature(peak_day), digits=1)) °
     PBDM simulation complete:
       Days: 365
       Return code: Success
-      Peak total population: 47382.4
+      Peak total population: 47241.6
       Peak day: 134 (T = 26.4 °C)
 
 ### PBDM Results
@@ -527,8 +535,7 @@ axislegend(ax_stages, position=:rt)
 fig_pbdm
 ```
 
-<img src="45_dsuzukii_pde_files/figure-commonmark/cell-10-output-1.png"
-width="900" height="600" />
+![](45_dsuzukii_pde_files/figure-commonmark/cell-10-output-1.png)
 
 ### Degree-Day Accumulation
 
@@ -543,8 +550,7 @@ lines!(ax_dd, sol.t, cdd, linewidth=2, color=:steelblue)
 fig_dd
 ```
 
-<img src="45_dsuzukii_pde_files/figure-commonmark/cell-11-output-1.png"
-width="800" height="400" />
+![](45_dsuzukii_pde_files/figure-commonmark/cell-11-output-1.png)
 
 ## Approach 2: Von Foerster PDE via `PSPMSpecies` API
 
@@ -655,8 +661,7 @@ axislegend(ax_pde, position=:lt)
 fig_pde
 ```
 
-<img src="45_dsuzukii_pde_files/figure-commonmark/cell-14-output-1.png"
-width="800" height="500" />
+![](45_dsuzukii_pde_files/figure-commonmark/cell-14-output-1.png)
 
 ### Age-Structure Snapshots
 
@@ -690,8 +695,7 @@ axislegend(ax_age, position=:rt)
 fig_age
 ```
 
-<img src="45_dsuzukii_pde_files/figure-commonmark/cell-15-output-1.png"
-width="900" height="500" />
+![](45_dsuzukii_pde_files/figure-commonmark/cell-15-output-1.png)
 
 ### Discretisation Method Comparison
 
@@ -737,9 +741,7 @@ fig_mc
 
 <div id="fig-method-comparison">
 
-<img
-src="45_dsuzukii_pde_files/figure-commonmark/fig-method-comparison-output-2.png"
-width="900" height="500" />
+![](45_dsuzukii_pde_files/figure-commonmark/fig-method-comparison-output-2.png)
 
 Figure 1: Total population dynamics under four discretisation methods.
 
@@ -779,8 +781,7 @@ axislegend(ax_cmp, position=:lt)
 fig_compare
 ```
 
-<img src="45_dsuzukii_pde_files/figure-commonmark/cell-17-output-1.png"
-width="800" height="500" />
+![](45_dsuzukii_pde_files/figure-commonmark/cell-17-output-1.png)
 
 ## Plausibility Checks
 
@@ -854,7 +855,7 @@ println("\n", "═"^60)
        Summer peak expected: Jul–Aug (days 180–240)
 
     5. Population magnitude:
-       PBDM peak: 47382.4
+       PBDM peak: 47241.6
        PDE peak:  9869.5
        Plausible range: 10s to low 1000s per unit area
 

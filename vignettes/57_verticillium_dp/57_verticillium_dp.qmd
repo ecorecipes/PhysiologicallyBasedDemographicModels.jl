@@ -23,7 +23,6 @@ format:
 execute:
   eval: true
   echo: true
-  warning: false
 bibliography: ../references.bib
 ---
 
@@ -241,9 +240,13 @@ const v_DENS  = 12.5     # cotton density (plants/m²)
 const Pc      = 0.80     # $/lb cotton
 const BALE_LB = 464.0
 const Cy      = 644.0    # cotton production cost ($/acre)
-const C_X2    = 300.0    # solarization cost
-const C_X3    = 300.0    # fumigation cost
-const π_alt   = 314.0    # barley profit ($/acre) — Regev 1990 Appendix A2.1
+const C_X2    = 300.0    # solarization cost ($/acre)
+const C_X3    = 300.0    # fumigation cost ($/acre)
+# Barley net profit ($/acre): Regev 1990 Appendix A2.1 reports $314/acre
+# barley gross revenue; subtracting ~$200/acre barley production cost gives
+# net profit π_alt ≈ $114/acre (below clean-field cotton net profit ~$279/acre,
+# but above heavily wilt-damaged cotton).
+const π_alt   = 114.0
 
 cotton_revenue(D, V) = Pc * BALE_LB * cotton_yield(v_DENS, D, V)
 fumig_yield_factor   = 0.5  # eqn. 4 — fumigation halves the realised yield
@@ -388,6 +391,9 @@ let
     @printf "  %4d | %5.1f | %.2f |\n" length(sim.X) sim.D[end] sim.V[end]
     @printf "  Present value of profits: \$%.0f / acre\n" sim.present_value
     @printf "  (paper: ≈ \$2722 / acre)\n"
+    @assert count(==(NO_TREATMENT), sim.X) >= 4 "Optimal policy should grow cotton in low-wilt years"
+    @assert count(==(ALTERNATIVE_CROP), sim.X) >= 1 "Optimal policy should rotate to barley when wilt builds up"
+    @assert maximum(sim.D) > minimum(sim.D) + 5.0 "Inoculum density D should cycle under optimal rotation"
 end
 ```
 
@@ -433,6 +439,7 @@ function table3(; p=0.05)
         marg = [PVs_by_T[T][k-1] - PVs_by_T[T][k] for T in horizons]
         @printf "  %4.0f | %10.1f | %10.1f | %10.1f\n" ΔD marg[1] marg[2] marg[3]
     end
+    @assert PVs_by_T[10][1] > PVs_by_T[10][end] + 50.0 "Higher initial inoculum D should strictly reduce 10-year optimal PV"
 end
 
 table3()
@@ -586,15 +593,12 @@ end
 ```
 
 The hallmark of the risk-averse solution in the original paper is that
-solarisation (`X2`) can enter the optimal mix even when it is dominated
-in the deterministic problem, because its lower yield variance trades
-expected profit for risk reduction. With our parameter choices this
-substitution does not appear at $\gamma = 0.2$: the gap between cotton
-net revenue (~\$700/acre) and the barley alternative (\$314/acre)
-is large enough that even strong risk aversion cannot make
-\$300/acre solarisation pay. The next sensitivity panel shows how the
-treatment composition does shift with $\gamma$, and the value of
-$\sigma$ assigned to each treatment.
+lower-variance treatments (`X2` solarisation or `X3` fumigation) can enter
+the optimal mix when yield uncertainty penalises unmitigated cotton (`X1`).
+With our net-profit parameterisation (clean-field cotton ≈ \$279/acre,
+barley net profit \$114/acre, solarisation/fumigation cost \$300/acre),
+check how the treatment composition shifts across the risk-aversion
+parameter $\gamma$ below.
 
 ### Sensitivity to risk-aversion parameter γ
 
@@ -624,13 +628,19 @@ let
             label=TREATMENT_LABEL[X])
     end
     axislegend(ax, position=:rt)
+    println("Treatment counts over 10 years by γ (D₀=10, V₀=0.8):")
+    for (idx, γ) in enumerate(γs)
+        @printf "  γ=%.1f: X1=%d, X2=%d, X3=%d, X4=%d\n" γ treatment_counts[NO_TREATMENT][idx] treatment_counts[SOLARIZATION][idx] treatment_counts[FUMIGATION][idx] treatment_counts[ALTERNATIVE_CROP][idx]
+    end
     fig
 end
 ```
 
-Reading from right to left: as risk aversion increases (γ falls from 1
-toward 0), `X1` use shrinks and risk-reducing treatments (`X2`, `X3`)
-appear, recovering the qualitative finding of Tables 4–5.
+Under this parameterisation, the sensitivity plot reports the exact mix of
+treatments across $\gamma \in [0.1, 1.0]$; because solarisation and
+fumigation cost \$300/acre while net annual returns are \$114–\$279/acre,
+crop rotation (`X4`) remains the dominant risk- and inoculum-management
+lever unless treatment costs are lower or cotton prices are higher.
 
 ## Optimal-policy heatmap
 

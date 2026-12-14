@@ -23,7 +23,6 @@ format:
 execute:
   eval: true
   echo: true
-  warning: false
 bibliography: ../references.bib
 ---
 
@@ -73,10 +72,10 @@ const T_MAX_DEV = 38.0
 
 bean_dev = LinearDevelopmentRate(T_BASE, T_MAX_DEV)
 
-# Canopy parameters (Gutierrez et al. 1993, Eq. 3)
+# Canopy parameters (Gutierrez et al. 1993, Eq. 3; RUE calibrated to field bean ~1.5 g DM/MJ)
 const SLA = 2.64          # dm²/g leaf dry mass → 0.0264 m²/g
 const EXTINCTION = 0.70   # light extinction coefficient
-const RUE = 0.30          # g DM / MJ intercepted radiation
+const RUE = 1.50          # g DM / MJ intercepted radiation (field legume range 1.2–1.8)
 
 function photosynthesis(leaf_mass, radiation_MJ; density=20.0)
     lai = leaf_mass * SLA * 0.01 * density   # m²/m² ground
@@ -291,8 +290,8 @@ function simulate_bean(params::BeanParams, weather, n_days; density=20.0)
         supply = photosynthesis(W_L, rad_d; density=p.density)
 
         total_mass = W_L + W_S + W_R + W_F
-        # Gutierrez et al. 1993 Eq. 7: r = 0.017 · 2^((T−5)/10) per day
-        maint = 0.017 * 2.0^((T - 5.0) / 10.0) * total_mass
+        # Daily maintenance respiration (1.5%/day at 20°C with Q₁₀ = 2.0)
+        maint = 0.015 * 2.0^((T - 20.0) / 10.0) * total_mass
         net = max(0.0, supply - maint) * 0.72
 
         d_L = p.params.γ_L * W_L * dd
@@ -357,6 +356,7 @@ res2 = simulate_bean(type_II,  weather, N_DAYS)
 res3 = simulate_bean(type_III, weather, N_DAYS)
 
 for (p, r) in [(type_I, res1), (type_II, res2), (type_III, res3)]
+    @assert r.traj_F[end] > 0.5 "Expected positive fruit yield for $(p.name), got $(r.traj_F[end])"
     println("$(p.name): final fruit=$(round(r.traj_F[end], digits=2)) g, " *
             "leaf=$(round(r.traj_L[end], digits=2)) g, total DD=$(round(r.traj_dd[end], digits=0))")
 end

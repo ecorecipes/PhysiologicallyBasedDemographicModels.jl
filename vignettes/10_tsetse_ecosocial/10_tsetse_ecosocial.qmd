@@ -328,12 +328,32 @@ println("  Total vectors:              ", round(total_vectors(tsetse_vector), di
 
 ```{julia}
 # --- Simulate 3 years of endemic transmission ---
-const BITE_RATE = 0.25  # bites per fly per day (one blood meal every 3–4 days)
+# Trypanosomosis does not confer lifelong sterile immunity (waning ≈ 90 d)
+# and tsetse populations turn over (~45 d adult lifespan), sustaining endemicity.
+const BITE_RATE = 0.25  # max bites per fly per day (one blood meal every 4 days)
+const WANING_RATE = 1.0 / 90.0
+const VECTOR_TURNOVER = 1.0 / 45.0
+const PER_FLY_CATTLE_CONTACT = 1.0  # baseline blood-meal contact scaling
 n_sim = 365 * 3
 
 prev_history = Float64[]
 vector_inf_history = Float64[]
 cattle_alive_history = Float64[]
+
+function step_endemic_tryp!(host::DiseaseState, vec::VectorState,
+                            disease::VectorBorneDisease, eff_bite::Real)
+    step_vector_disease!(host, vec, disease, eff_bite)
+    # Waning immunity (R -> S) and herd replacement of disease deaths
+    waning = WANING_RATE * host.R
+    host.R -= waning
+    host.S += waning
+    # Vector demographic turnover (dying flies replaced by newborn susceptible flies)
+    v_tot = total_vectors(vec)
+    vec.S = vec.S * (1.0 - VECTOR_TURNOVER) + VECTOR_TURNOVER * v_tot
+    vec.E *= (1.0 - VECTOR_TURNOVER)
+    vec.I *= (1.0 - VECTOR_TURNOVER)
+    return nothing
+end
 
 # Reset states for clean simulation
 host_state = DiseaseState(
@@ -346,11 +366,12 @@ vec_state.E = 0.05 * TSETSE_INITIAL_POP
 vec_state.I = 0.05 * TSETSE_INITIAL_POP
 
 for day in 1:n_sim
-    host_inf, vec_inf = step_vector_disease!(host_state, vec_state, tryp, BITE_RATE)
+    step_endemic_tryp!(host_state, vec_state, tryp, BITE_RATE * PER_FLY_CATTLE_CONTACT)
     push!(prev_history, prevalence(host_state))
     push!(vector_inf_history, vec_state.I / max(1.0, total_vectors(vec_state)))
     push!(cattle_alive_history, total_alive(host_state))
 end
+@assert prev_history[end] > 0.10 "Endemic cattle trypanosomosis prevalence should remain positive"
 
 println("\nEndemic equilibrium (3-year simulation):")
 println("Year | Cattle prev. | Vector inf. | Cattle alive")
@@ -431,9 +452,9 @@ We build this using `TrophicLink` and `TrophicWeb`.
 # --- Trophic links ---
 
 # Tsetse → Cattle: blood-feeding (Holling Type II)
-# Attack rate: 0.25 bites/fly/day
-# Handling time: 0.05 day/bite (20 min blood meal)
-tsetse_cattle_fr = HollingTypeII(BITE_RATE, 0.05)
+# Max biting rate = 1/h = BITE_RATE = 0.25 bites/fly/day (h = 4.0 days between meals)
+# Search efficiency a = 0.015 km²/(host·day)
+tsetse_cattle_fr = HollingTypeII(0.015, 1.0 / BITE_RATE)
 
 # Blood removed per bite ≈ 25 µL → negligible mass, but disease cost is high
 # Conversion efficiency: blood → tsetse reproduction
@@ -504,6 +525,7 @@ println("-"^50)
 for density in [5.0, 20.0, 50.0, 100.0, 200.0, 500.0]
     bites = functional_response(tsetse_cattle_fr, density)
     success = bites / BITE_RATE
+    @assert 0.0 <= success <= 1.0 "Feeding success fraction must lie in [0, 1]"
     println("  $(rpad(round(Int, density), 10)) | " *
             "$(rpad(round(bites, digits=3), 14))| " *
             "$(round(success * 100, digits=1))%")
@@ -513,18 +535,18 @@ end
 ## Tsetse Control Intervention
 
 The Luke, Ethiopia tsetse control project deployed **NGU traps** across
-3000 ha of rangeland: 242 traps at a density of ~4 traps/km². Each trap
+3000 ha (30 km²) of rangeland: 242 traps (~8.1 traps/km²). Each trap
 removes a fraction of the tsetse population daily. We simulate 5 years
 of trapping and track the cascading effects on disease prevalence, herd
 size, and household income.
 
 ```{julia}
 # --- Trapping parameters ---
-const TRAP_DENSITY = 4.0           # traps per km²
-const TRAP_EFFICIENCY = 0.012      # daily capture probability per fly per trap
 const CONTROL_AREA_HA = 3000.0     # hectares
 const CONTROL_AREA_KM2 = CONTROL_AREA_HA / 100.0  # = 30 km²
 const N_TRAPS = 242
+const TRAP_DENSITY = N_TRAPS / CONTROL_AREA_KM2   # ≈ 8.07 traps per km²
+const TRAP_EFFICIENCY = 0.006      # daily capture probability per fly per trap
 const CONTROL_START_DAY = 365      # start trapping after year 1 (baseline)
 
 # Daily removal rate: fraction of tsetse population removed by trapping
@@ -599,8 +621,8 @@ for day in 1:n_control
     end
 
     # --- Disease transmission ---
-    effective_bite = BITE_RATE * (tsetse_N / max(1.0, TSETSE_INITIAL_POP))
-    step_vector_disease!(host_ctrl, vec_ctrl, tryp, effective_bite)
+    effective_bite = BITE_RATE * PER_FLY_CATTLE_CONTACT * (tsetse_N / max(1.0, TSETSE_INITIAL_POP))
+    step_endemic_tryp!(host_ctrl, vec_ctrl, tryp, effective_bite)
 
     # --- Cattle herd dynamics ---
     curr_prev = prevalence(host_ctrl)
@@ -925,4 +947,4 @@ println("entomological, and development economics perspectives.")
 | Milk yield | 0.12 l/cow/day | 1.30 l/cow/day | Luke project |
 | Household income | 130 Birr/mo | 500 Birr/mo | Baumgärtner 2007 |
 | Per capita income | \$0.15/day | \$0.40/day | Baumgärtner 2007 |
-| Trap deployment | — | 4 traps/km² | Gutierrez 2009 |
+| Trap deployment | — | ~8.1 traps/km² (242 traps / 30 km²) | Luke project |

@@ -73,7 +73,9 @@ nothing
 Insecticide-induced mortality of CBB and free-living parasitoids decays
 exponentially after spray application (Cure et al. 2020, eqn. 1):
 
-$$\mu_{\text{ai}}(t) = \gamma_{\text{ai}} \, e^{-0.1\, t},$$
+$$
+\mu_{\text{ai}}(t) = \gamma_{\text{ai}} \, e^{-0.1\, t},
+$$
 
 where $t$ is days since spray. Three active ingredients are used in
 rotation: chlorpyrifos, fenitrothion, and phenthoate, with peak
@@ -104,9 +106,7 @@ let
 end
 ```
 
-<img
-src="58_cbb_bioeconomics_files/figure-commonmark/cell-3-output-1.png"
-width="700" height="350" />
+![](58_cbb_bioeconomics_files/figure-commonmark/cell-3-output-1.png)
 
 ### Entomopathogenic fungi
 
@@ -115,13 +115,17 @@ follow logit functions of cumulative degree-days after spray
 ($\text{dda}$) and daily relative humidity (RH; fraction) (Cure et al.
 2020, eqns. 2–3):
 
-$$\mu_{\text{BB}} = \frac{e^{\eta_{\text{BB}}}}{1 + e^{\eta_{\text{BB}}}},
+$$
+\mu_{\text{BB}} = \frac{e^{\eta_{\text{BB}}}}{1 + e^{\eta_{\text{BB}}}},
 \quad
 \eta_{\text{BB}} = -24.19 + 4.225 \times 10^{-3}\,\text{dda} -
-4.51 \times 10^{-6}\,\text{dda}^2 + 25.28\,\text{RH}$$
+4.51 \times 10^{-6}\,\text{dda}^2 + 25.28\,\text{RH}
+$$
 
-$$\eta_{\text{MA}} = -28.30 + 4.591 \times 10^{-3}\,\text{dda}^2 -
-5.672 \times 10^{-6}\,\text{dda}^2 + 29.38\,\text{RH}$$
+$$
+\eta_{\text{MA}} = -28.30 + 4.591 \times 10^{-3}\,\text{dda}^2 -
+5.672 \times 10^{-6}\,\text{dda}^2 + 29.38\,\text{RH}
+$$
 
 (NB: the published MA equation uses $\text{dda}^2$ in both linear and
 quadratic terms — we follow it verbatim and flag the unusual form.)
@@ -187,9 +191,7 @@ let
 end
 ```
 
-<img
-src="58_cbb_bioeconomics_files/figure-commonmark/cell-5-output-1.png"
-width="900" height="380" />
+![](58_cbb_bioeconomics_files/figure-commonmark/cell-5-output-1.png)
 
 These mortality kernels are the inputs the full PBDM consumes; the next
 section uses the published regression coefficients to summarise the PBDM
@@ -201,7 +203,9 @@ The Cure *et al.* analysis runs the full PBDM under all combinations of
 the binary control switches and fits a negative-binomial regression
 (Cure et al. 2020, eqn. 6):
 
-$$\log_e I = a + \sum_i \beta_i\, x_i + \sum_{i,j} \beta_{ij}\, x_i\, x_j$$
+$$
+\log_e I = a + \sum_i \beta_i\, x_i + \sum_{i,j} \beta_{ij}\, x_i\, x_j
+$$
 
 where $I$ is cumulative CBB-infested berries per year. The marginal
 proportional infestation after the action of tactic $X$ is
@@ -324,9 +328,7 @@ end
       Pn      0.9718
       Cs      0.9746
 
-<img
-src="58_cbb_bioeconomics_files/figure-commonmark/cell-8-output-2.png"
-width="750" height="350" />
+![](58_cbb_bioeconomics_files/figure-commonmark/cell-8-output-2.png)
 
 ### Reproduce Brazil ranking and the strikingly large $H$ effect
 
@@ -344,7 +346,6 @@ let
     @printf "\nA_H ratio (Brazil / Colombia) = %.1f×\n" exp(-4.3176702) / exp(-1.5835)
 end
 ```
-
 
     Brazil marginal proportions A_X = exp(β_X):
       H       0.0133
@@ -521,9 +522,7 @@ let
 end
 ```
 
-<img
-src="58_cbb_bioeconomics_files/figure-commonmark/cell-13-output-1.png"
-width="900" height="460" />
+![](58_cbb_bioeconomics_files/figure-commonmark/cell-13-output-1.png)
 
 ### Brazil comparison — does the optimum change?
 

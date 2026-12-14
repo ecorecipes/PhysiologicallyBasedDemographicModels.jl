@@ -137,7 +137,6 @@ for T in [18.0, 20.0, 22.0, 25.0, 28.0, 30.0, 33.0]
 end
 ```
 
-
     Tsetse pupal duration at different temperatures:
     T (°C) | DD/day | Pupal days | Adult lifespan (days)
     ------------------------------------------------------------
@@ -198,13 +197,12 @@ for (i, name) in enumerate([:pupa, :teneral, :mature_adult])
 end
 ```
 
-
     Baseline tsetse dynamics (7 years):
       Total degree-days: 38325.0
       DD/year (mean):    5475.0
-      pupa: mean=255.7, peak=47205.1
-      teneral: mean=38.7, peak=4677.1
-      mature_adult: mean=606.6, peak=48713.5
+      pupa: mean=265.3, peak=47260.1
+      teneral: mean=37.1, peak=4660.8
+      mature_adult: mean=610.1, peak=48714.9
 
 ### Tsetse stage trajectories through the baseline simulation
 
@@ -223,9 +221,7 @@ axislegend(ax, position=:rt, framevisible=false)
 fig
 ```
 
-<img
-src="10_tsetse_ecosocial_files/figure-commonmark/cell-6-output-1.png"
-width="860" height="480" />
+![](10_tsetse_ecosocial_files/figure-commonmark/cell-6-output-1.png)
 
 ## Cattle Population Model
 
@@ -263,7 +259,6 @@ println("\nCattle herd model:")
 println("  Stages:          ", n_stages(cattle))
 println("  Initial herd:    ", round(total_population(cattle), digits=0), " head")
 ```
-
 
     Cattle herd model:
       Stages:          3
@@ -308,7 +303,6 @@ for month in 1:12
             "| $(round(acq, digits=1))")
 end
 ```
-
 
     Pasture supply/demand through the year:
     Month | Supply (kg/ha) | Demand | S/D ratio | Acquisition
@@ -363,7 +357,6 @@ for (label, amount) in zip([:maintenance, :lactation, :growth, :reproduction], a
     println("  $label: $(round(amount, digits=1)) allocated")
 end
 ```
-
 
     Metabolic allocation (wet season, 316 cows):
       Supply/demand index: 1.0
@@ -425,12 +418,32 @@ println("  Total vectors:              ", round(total_vectors(tsetse_vector), di
 
 ``` julia
 # --- Simulate 3 years of endemic transmission ---
-const BITE_RATE = 0.25  # bites per fly per day (one blood meal every 3–4 days)
+# Trypanosomosis does not confer lifelong sterile immunity (waning ≈ 90 d)
+# and tsetse populations turn over (~45 d adult lifespan), sustaining endemicity.
+const BITE_RATE = 0.25  # max bites per fly per day (one blood meal every 4 days)
+const WANING_RATE = 1.0 / 90.0
+const VECTOR_TURNOVER = 1.0 / 45.0
+const PER_FLY_CATTLE_CONTACT = 1.0  # baseline blood-meal contact scaling
 n_sim = 365 * 3
 
 prev_history = Float64[]
 vector_inf_history = Float64[]
 cattle_alive_history = Float64[]
+
+function step_endemic_tryp!(host::DiseaseState, vec::VectorState,
+                            disease::VectorBorneDisease, eff_bite::Real)
+    step_vector_disease!(host, vec, disease, eff_bite)
+    # Waning immunity (R -> S) and herd replacement of disease deaths
+    waning = WANING_RATE * host.R
+    host.R -= waning
+    host.S += waning
+    # Vector demographic turnover (dying flies replaced by newborn susceptible flies)
+    v_tot = total_vectors(vec)
+    vec.S = vec.S * (1.0 - VECTOR_TURNOVER) + VECTOR_TURNOVER * v_tot
+    vec.E *= (1.0 - VECTOR_TURNOVER)
+    vec.I *= (1.0 - VECTOR_TURNOVER)
+    return nothing
+end
 
 # Reset states for clean simulation
 host_state = DiseaseState(
@@ -443,11 +456,12 @@ vec_state.E = 0.05 * TSETSE_INITIAL_POP
 vec_state.I = 0.05 * TSETSE_INITIAL_POP
 
 for day in 1:n_sim
-    host_inf, vec_inf = step_vector_disease!(host_state, vec_state, tryp, BITE_RATE)
+    step_endemic_tryp!(host_state, vec_state, tryp, BITE_RATE * PER_FLY_CATTLE_CONTACT)
     push!(prev_history, prevalence(host_state))
     push!(vector_inf_history, vec_state.I / max(1.0, total_vectors(vec_state)))
     push!(cattle_alive_history, total_alive(host_state))
 end
+@assert prev_history[end] > 0.10 "Endemic cattle trypanosomosis prevalence should remain positive"
 
 println("\nEndemic equilibrium (3-year simulation):")
 println("Year | Cattle prev. | Vector inf. | Cattle alive")
@@ -461,13 +475,12 @@ for yr in 1:3
 end
 ```
 
-
     Endemic equilibrium (3-year simulation):
     Year | Cattle prev. | Vector inf. | Cattle alive
     -------------------------------------------------------
-      1    | 5.6         | 64.8        | 526.0
-      2    | 0.2         | 67.0        | 524.0
-      3    | 0.0         | 67.0        | 524.0
+      1    | 43.2        | 9.9         | 506.0
+      2    | 44.6        | 10.0        | 445.0
+      3    | 46.0        | 10.3        | 390.0
 
 ### Endemic disease prevalence and cattle survival
 
@@ -491,9 +504,7 @@ axislegend(ax, position=:rt, framevisible=false)
 fig
 ```
 
-<img
-src="10_tsetse_ecosocial_files/figure-commonmark/cell-12-output-1.png"
-width="900" height="420" />
+![](10_tsetse_ecosocial_files/figure-commonmark/cell-12-output-1.png)
 
 ### Disease Impact on Productivity
 
@@ -526,7 +537,6 @@ for prev in [0.0, 0.10, 0.20, 0.29, 0.40, 0.50]
 end
 ```
 
-
     Disease stress on cattle productivity:
     Tryp. prev. | S_tryp | S_tbd | S_malaria | Combined stress
     -----------------------------------------------------------------
@@ -553,9 +563,9 @@ We build this using `TrophicLink` and `TrophicWeb`.
 # --- Trophic links ---
 
 # Tsetse → Cattle: blood-feeding (Holling Type II)
-# Attack rate: 0.25 bites/fly/day
-# Handling time: 0.05 day/bite (20 min blood meal)
-tsetse_cattle_fr = HollingTypeII(BITE_RATE, 0.05)
+# Max biting rate = 1/h = BITE_RATE = 0.25 bites/fly/day (h = 4.0 days between meals)
+# Search efficiency a = 0.015 km²/(host·day)
+tsetse_cattle_fr = HollingTypeII(0.015, 1.0 / BITE_RATE)
 
 # Blood removed per bite ≈ 25 µL → negligible mass, but disease cost is high
 # Conversion efficiency: blood → tsetse reproduction
@@ -614,11 +624,10 @@ for link in household_links
 end
 ```
 
-
     Trophic web structure:
     ==================================================
     Predators on cattle: 2
-      glossina_pallidipes → borana_cattle: f(500) = 17.24
+      glossina_pallidipes → borana_cattle: f(500) = 0.24
       pastoralist_household → borana_cattle: f(500) = 80.0
     Cattle forages on: 1
       borana_cattle → pasture
@@ -637,38 +646,38 @@ println("-"^50)
 for density in [5.0, 20.0, 50.0, 100.0, 200.0, 500.0]
     bites = functional_response(tsetse_cattle_fr, density)
     success = bites / BITE_RATE
+    @assert 0.0 <= success <= 1.0 "Feeding success fraction must lie in [0, 1]"
     println("  $(rpad(round(Int, density), 10)) | " *
             "$(rpad(round(bites, digits=3), 14))| " *
             "$(round(success * 100, digits=1))%")
 end
 ```
 
-
     Tsetse blood-feeding rate (Holling Type II):
     Cattle/km² | Bites/fly/day | Feeding success
     --------------------------------------------------
-      5          | 1.176         | 470.6%
-      20         | 4.0           | 1600.0%
-      50         | 7.692         | 3076.9%
-      100        | 11.111        | 4444.4%
-      200        | 14.286        | 5714.3%
-      500        | 17.241        | 6896.6%
+      5          | 0.058         | 23.1%
+      20         | 0.136         | 54.5%
+      50         | 0.188         | 75.0%
+      100        | 0.214         | 85.7%
+      200        | 0.231         | 92.3%
+      500        | 0.242         | 96.8%
 
 ## Tsetse Control Intervention
 
 The Luke, Ethiopia tsetse control project deployed **NGU traps** across
-3000 ha of rangeland: 242 traps at a density of ~4 traps/km². Each trap
+3000 ha (30 km²) of rangeland: 242 traps (~8.1 traps/km²). Each trap
 removes a fraction of the tsetse population daily. We simulate 5 years
 of trapping and track the cascading effects on disease prevalence, herd
 size, and household income.
 
 ``` julia
 # --- Trapping parameters ---
-const TRAP_DENSITY = 4.0           # traps per km²
-const TRAP_EFFICIENCY = 0.012      # daily capture probability per fly per trap
 const CONTROL_AREA_HA = 3000.0     # hectares
 const CONTROL_AREA_KM2 = CONTROL_AREA_HA / 100.0  # = 30 km²
 const N_TRAPS = 242
+const TRAP_DENSITY = N_TRAPS / CONTROL_AREA_KM2   # ≈ 8.07 traps per km²
+const TRAP_EFFICIENCY = 0.006      # daily capture probability per fly per trap
 const CONTROL_START_DAY = 365      # start trapping after year 1 (baseline)
 
 # Daily removal rate: fraction of tsetse population removed by trapping
@@ -683,11 +692,11 @@ println("  Monthly removal:    $(round((1 - (1 - daily_trap_removal)^30) * 100, 
 ```
 
     Tsetse trapping parameters:
-      Trap density:       4.0 traps/km²
+      Trap density:       8.066666666666666 traps/km²
       N traps:            242 over 3000 ha
-      Per-trap efficiency: 0.012/fly/day
-      Daily removal rate: 4.71%
-      Monthly removal:    76.5%
+      Per-trap efficiency: 0.006/fly/day
+      Daily removal rate: 4.74%
+      Monthly removal:    76.7%
 
 ### Five-Year Control Simulation
 
@@ -750,8 +759,8 @@ for day in 1:n_control
     end
 
     # --- Disease transmission ---
-    effective_bite = BITE_RATE * (tsetse_N / max(1.0, TSETSE_INITIAL_POP))
-    step_vector_disease!(host_ctrl, vec_ctrl, tryp, effective_bite)
+    effective_bite = BITE_RATE * PER_FLY_CATTLE_CONTACT * (tsetse_N / max(1.0, TSETSE_INITIAL_POP))
+    step_endemic_tryp!(host_ctrl, vec_ctrl, tryp, effective_bite)
 
     # --- Cattle herd dynamics ---
     curr_prev = prevalence(host_ctrl)
@@ -801,17 +810,16 @@ for yr in 0:5
 end
 ```
 
-
     Tsetse control simulation results:
     ===========================================================================
     Year | Tsetse/km² | Prevalence | Herd size | Milk (l/d) | Calving/yr
     ---------------------------------------------------------------------------
-      0    | 5995.0     | 5.4%       | 595.0     | 384.7      | 0.506
-      1    | 0.0        | 0.2%       | 704.0     | 463.0      | 0.516
-      2    | 0.0        | 0.0%       | 837.0     | 551.2      | 0.516
-      3    | 0.0        | 0.0%       | 997.0     | 655.7      | 0.516
-      4    | 0.0        | 0.0%       | 1186.0    | 779.0      | 0.515
-      5    | 0.0        | 0.0%       | 1411.0    | 922.9      | 0.512
+      0    | 5995.0     | 48.6%      | 547.0     | 298.9      | 0.428
+      1    | 0.0        | 2.0%       | 605.0     | 395.5      | 0.512
+      2    | 0.0        | 0.1%       | 718.0     | 472.7      | 0.516
+      3    | 0.0        | 0.0%       | 855.0     | 562.6      | 0.516
+      4    | 0.0        | 0.0%       | 1017.0    | 669.2      | 0.516
+      5    | 0.0        | 0.0%       | 1211.0    | 794.8      | 0.514
 
 ### Control Effectiveness Summary
 
@@ -852,16 +860,15 @@ for (name, pre, post) in metrics
 end
 ```
 
-
     Pre- vs post-control comparison:
     ============================================================
     Metric                  | Pre-control | Post-control | Change
     ------------------------------------------------------------
       Tsetse (flies/km²)      | 5995.18     | 0.0          | -100.0%
-      Disease prevalence (%)  | 5.38        | 0.0          | -100.0%
-      Herd size (head)        | 595.26      | 1411.22      | +137.1%
-      Milk (l/cow/day)        | 1.17        | 1.19         | +1.2%
-      Calving rate (/yr)      | 0.51        | 0.51         | +1.2%
+      Disease prevalence (%)  | 48.6        | 0.0          | -100.0%
+      Herd size (head)        | 546.58      | 1210.59      | +121.5%
+      Milk (l/cow/day)        | 0.99        | 1.19         | +20.1%
+      Calving rate (/yr)      | 0.43        | 0.51         | +20.1%
 
 ## Economic Impact
 
@@ -957,17 +964,16 @@ for yr in 0:5
 end
 ```
 
-
     Household economic trajectory:
     ===========================================================================
     Year | Herd/HH | Milk Birr/mo | Income Birr/mo | USD/cap/day | Poverty?
     ---------------------------------------------------------------------------
-      0    | 11.9    | 1622.0       | 1769.0         | 0.29        | YES
-      1    | 14.1    | 2034.0       | 2165.0         | 0.36        | YES
-      2    | 16.7    | 2429.0       | 2593.0         | 0.43        | NO
-      3    | 19.9    | 2891.0       | 3094.0         | 0.52        | NO
-      4    | 23.7    | 3440.0       | 3690.0         | 0.61        | NO
-      5    | 28.2    | 4089.0       | 4394.0         | 0.73        | NO
+      0    | 10.9    | 1479.0       | 1614.0         | 0.27        | YES
+      1    | 12.1    | 1692.0       | 1799.0         | 0.3         | YES
+      2    | 14.4    | 2081.0       | 2215.0         | 0.37        | YES
+      3    | 17.1    | 2479.0       | 2647.0         | 0.44        | NO
+      4    | 20.3    | 2951.0       | 3159.0         | 0.53        | NO
+      5    | 24.2    | 3511.0       | 3767.0         | 0.63        | NO
 
 ### Benefit–Cost Analysis
 
@@ -997,15 +1003,14 @@ println("  NPV per household:   $(round(project_npv / N_HOUSEHOLDS, digits=0)) B
 println("  NPV per capita:      $(round(project_npv / (N_HOUSEHOLDS * PERSONS_PER_HH), digits=0)) Birr")
 ```
 
-
     Economic evaluation (5-year horizon):
     ==================================================
       Discount rate:        10.0%
-      NPV of benefits:     3.332735e6 Birr
+      NPV of benefits:     2.566393e6 Birr
       Total control cost:  127719.0 Birr
-      Benefit-cost ratio:  33.8
-      NPV per household:   66655.0 Birr
-      NPV per capita:      8887.0 Birr
+      Benefit-cost ratio:  26.3
+      NPV per household:   51328.0 Birr
+      NPV per capita:      6844.0 Birr
 
 ### Luke Field Results Comparison
 
@@ -1040,17 +1045,16 @@ println("\nNote: income/USD figures from Baumgärtner et al. (2007) Table 3.")
 println("Model captures the direction and approximate magnitude of change.")
 ```
 
-
     Validation against Luke field results:
     =================================================================
     Metric                | Observed (Luke) | Model        | Ratio
     -----------------------------------------------------------------
       Cattle (pre)          | 574             | 574.0        | —
-      Cattle (post)         | 2872            | 1411.225     | 5.0×
-      Calving pre (/yr)     | 0.068           | 0.506        | —
-      Calving post (/yr)    | 0.56            | 0.512        | 8.2×
-      Milk pre (l/d)        | 0.12            | 1.175        | —
-      Milk post (l/d)       | 1.3             | 1.189        | 10.8×
+      Cattle (post)         | 2872            | 1210.588     | 5.0×
+      Calving pre (/yr)     | 0.068           | 0.428        | —
+      Calving post (/yr)    | 0.56            | 0.514        | 8.2×
+      Milk pre (l/d)        | 0.12            | 0.994        | —
+      Milk post (l/d)       | 1.3             | 1.194        | 10.8×
       Income pre (Birr/mo)  | 130             | —            | —
       Income post (Birr/mo) | 500             | —            | 3.8×
       USD/cap/day pre       | 0.15            | —            | —
@@ -1096,7 +1100,6 @@ for tsetse_density in [5000, 3000, 1500, 500, 100, 10]
             "$(rpad(round(usd_cap, digits=2), 12))| $(poverty)")
 end
 ```
-
 
     Poverty trap analysis:
     Tsetse/km² | Prevalence | Herd size | USD/cap/day | Below poverty?
@@ -1144,7 +1147,6 @@ println("for evaluating One Health interventions that bridge veterinary,")
 println("entomological, and development economics perspectives.")
 ```
 
-
     ============================================================
     ECOSOCIAL PBDM — KEY FINDINGS
     ============================================================
@@ -1167,16 +1169,16 @@ println("entomological, and development economics perspectives.")
 
 ## Summary Table
 
-| Component          | Pre-Control    | Post-Control (5 yr) | Source           |
-|:-------------------|:---------------|:--------------------|:-----------------|
-| Tsetse density     | ~5000/km²      | \<100/km²           | Model            |
-| Disease prevalence | 29%            | \<10%               | Baumgärtner 2007 |
-| Herd size          | 574 head       | ~2872 head          | Luke project     |
-| Calving rate       | 0.068/yr       | 0.56/yr             | Luke project     |
-| Milk yield         | 0.12 l/cow/day | 1.30 l/cow/day      | Luke project     |
-| Household income   | 130 Birr/mo    | 500 Birr/mo         | Baumgärtner 2007 |
-| Per capita income  | \$0.15/day     | \$0.40/day          | Baumgärtner 2007 |
-| Trap deployment    | —              | 4 traps/km²         | Gutierrez 2009   |
+| Component | Pre-Control | Post-Control (5 yr) | Source |
+|:---|:---|:---|:---|
+| Tsetse density | ~5000/km² | \<100/km² | Model |
+| Disease prevalence | 29% | \<10% | Baumgärtner 2007 |
+| Herd size | 574 head | ~2872 head | Luke project |
+| Calving rate | 0.068/yr | 0.56/yr | Luke project |
+| Milk yield | 0.12 l/cow/day | 1.30 l/cow/day | Luke project |
+| Household income | 130 Birr/mo | 500 Birr/mo | Baumgärtner 2007 |
+| Per capita income | \$0.15/day | \$0.40/day | Baumgärtner 2007 |
+| Trap deployment | — | ~8.1 traps/km² (242 traps / 30 km²) | Luke project |
 
 <div id="refs" class="references csl-bib-body hanging-indent">
 

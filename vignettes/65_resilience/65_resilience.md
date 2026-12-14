@@ -105,9 +105,7 @@ fig1
 
 <div id="fig-cr-temperature">
 
-<img
-src="65_resilience_files/figure-commonmark/fig-cr-temperature-output-1.png"
-width="820" height="360" />
+![](65_resilience_files/figure-commonmark/fig-cr-temperature-output-1.png)
 
 Figure 1: Return rate (resilience) and reactivity of the
 consumer–resource equilibrium against temperature. Shading marks where
@@ -261,9 +259,7 @@ fig2
 
 <div id="fig-floquet">
 
-<img
-src="65_resilience_files/figure-commonmark/fig-floquet-output-1.png"
-width="820" height="360" />
+![](65_resilience_files/figure-commonmark/fig-floquet-output-1.png)
 
 Figure 2: Floquet multipliers of the oleander scale’s annual cycle
 against mean temperature. The parasitoid’s multiplier is its growth
@@ -290,9 +286,10 @@ a realistic, irregular weather record for a Mediterranean climate, not
 as a site where this scale–parasitoid pair has been studied.
 
 ``` julia
+wx_local = joinpath(@__DIR__, "wx_1985_1986.txt")
 wx_url = "https://raw.githubusercontent.com/ecorecipes/pascal-pbdm-cassava-fpc/" *
          "296d825f761ef104afe1a80ccd5c0ef9aae01613/cassava/wx.det.txt"
-lines_wx = readlines(Downloads.download(wx_url))
+lines_wx = isfile(wx_local) ? readlines(wx_local) : readlines(Downloads.download(wx_url))
 rows = [split(l) for l in lines_wx[4:end] if !isempty(strip(l))]
 years = [parse(Int, r[3]) for r in rows]
 tmax = [parse(Float64, r[4]) for r in rows]
@@ -342,9 +339,7 @@ fig3
 
 <div id="fig-recovery">
 
-<img
-src="65_resilience_files/figure-commonmark/fig-recovery-output-1.png"
-width="820" height="360" />
+![](65_resilience_files/figure-commonmark/fig-recovery-output-1.png)
 
 Figure 3: Distance in scale density between sprayed and unsprayed runs
 under 1985–86 AgMERRA weather, relative to the amount removed, for a
