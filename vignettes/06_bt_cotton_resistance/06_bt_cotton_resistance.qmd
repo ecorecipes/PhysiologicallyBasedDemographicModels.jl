@@ -82,11 +82,15 @@ const DEV_TIME_MULT = Dict(
     :RR => 1.2,   # 20% longer
 )
 
-# Daily Bt mortality rate (genotype-specific)
+# Larval Bt mortality rate per degree-day (genotype-specific)
+# Over τ_larva = 370 * DEV_TIME_MULT DD:
+#   SS: exp(-0.0065 * 518) ≈ 3.4% survival
+#   SR: exp(-0.0048 * 481) ≈ 9.9% survival
+#   RR: exp(-0.0008 * 444) ≈ 70.1% survival
 const BT_MORTALITY = Dict(
-    :SS => 0.15,   # High mortality — very susceptible
-    :SR => 0.12,   # Intermediate (resistance recessive)
-    :RR => 0.02,   # Low mortality — resistant
+    :SS => 0.0065,   # High mortality — very susceptible
+    :SR => 0.0048,   # Intermediate (resistance largely recessive)
+    :RR => 0.0008,   # Low mortality — resistant
 )
 
 # Fecundity reduction on Bt cotton (fraction of normal)
@@ -190,12 +194,17 @@ println("  End (day 300):   $(round(valley_temps[end], digits=1))°C")
 ## Single-Season Simulation (All Three Genotypes)
 
 ```{julia}
-# Solve each genotype independently
+# Solve each genotype independently with density-dependent oviposition
 tspan = (100, 299)
+repro_for(g) = (pop, w, p, day) -> begin
+    adults = delay_total(pop.stages[4].delay)
+    dd = degree_days(pbw_dev, w.T_mean)
+    return 0.012 * dd * FECUNDITY_MULT[g] * adults / (1.0 + total_population(pop) / 20_000.0)
+end
 
-sol_SS = solve(PBDMProblem(pop_SS, weather, tspan), DirectIteration())
-sol_SR = solve(PBDMProblem(pop_SR, weather, tspan), DirectIteration())
-sol_RR = solve(PBDMProblem(pop_RR, weather, tspan), DirectIteration())
+sol_SS = solve(PBDMProblem(DensityDependent(), pop_SS, weather, tspan), DirectIteration(); reproduction_fn = repro_for(:SS))
+sol_SR = solve(PBDMProblem(DensityDependent(), pop_SR, weather, tspan), DirectIteration(); reproduction_fn = repro_for(:SR))
+sol_RR = solve(PBDMProblem(DensityDependent(), pop_RR, weather, tspan), DirectIteration(); reproduction_fn = repro_for(:RR))
 
 # Final adult populations
 adults_SS = stage_trajectory(sol_SS, 4)[end]  # Adult stage
@@ -203,6 +212,8 @@ adults_SR = stage_trajectory(sol_SR, 4)[end]
 adults_RR = stage_trajectory(sol_RR, 4)[end]
 
 total_adults = adults_SS + adults_SR + adults_RR
+@assert total_adults > 0.0 "Expected surviving adults at end of season"
+@assert adults_RR > adults_SS "Resistant adults should out-survive susceptible adults on Bt cotton"
 
 println("\nEnd-of-season adult populations on Bt cotton:")
 println("  SS: $(round(adults_SS, digits=1))")
@@ -264,10 +275,10 @@ for season in 1:n_seasons
     pSR = make_pbw_genotype(:SR, N_SR_season)
     pRR = make_pbw_genotype(:RR, N_RR_season)
 
-    # Simulate season
-    sSS = solve(PBDMProblem(pSS, weather, tspan), DirectIteration())
-    sSR = solve(PBDMProblem(pSR, weather, tspan), DirectIteration())
-    sRR = solve(PBDMProblem(pRR, weather, tspan), DirectIteration())
+    # Simulate season with reproduction
+    sSS = solve(PBDMProblem(DensityDependent(), pSS, weather, tspan), DirectIteration(); reproduction_fn = repro_for(:SS))
+    sSR = solve(PBDMProblem(DensityDependent(), pSR, weather, tspan), DirectIteration(); reproduction_fn = repro_for(:SR))
+    sRR = solve(PBDMProblem(DensityDependent(), pRR, weather, tspan), DirectIteration(); reproduction_fn = repro_for(:RR))
 
     # End-of-season adults
     a_SS = max(0.0, stage_trajectory(sSS, 4)[end])
@@ -292,6 +303,7 @@ for season in 1:n_seasons
             "$(round(N_next, digits=0))   | $(round(N_SS_season, digits=0))   | " *
             "$(round(N_SR_season, digits=0))   | $(round(N_RR_season, digits=0))")
 end
+@assert R_history[end] > 0.90 "Without refuge, resistance allele frequency should approach fixation"
 ```
 
 ### Resistance allele frequency across seasons
@@ -337,21 +349,16 @@ for (refuge_pct, refuge_frac) in [(0, 0.0), (5, 0.05), (10, 0.10),
         # Selection on Bt field (simplified: R increases by ~30% per generation)
         # This is a simplified selection model
         fSS, fSR, fRR = genotype_frequencies(R)
-        # Relative fitness on Bt cotton (survival × fecundity)
-        w_SS = (1.0 - BT_MORTALITY[:SS] * 50) * FECUNDITY_MULT[:SS]
-        w_SR = (1.0 - BT_MORTALITY[:SR] * 50) * FECUNDITY_MULT[:SR]
-        w_RR = (1.0 - BT_MORTALITY[:RR] * 50) * FECUNDITY_MULT[:RR]
-
-        # Clamp fitness to positive values
-        w_SS = max(0.001, w_SS)
-        w_SR = max(0.001, w_SR)
-        w_RR = max(0.001, w_RR)
+        # Relative fitness on Bt cotton: larval survival exp(-μ * τ_larva) × fecundity
+        w_SS = exp(-BT_MORTALITY[:SS] * PBW_LARVAL_DD * DEV_TIME_MULT[:SS]) * FECUNDITY_MULT[:SS]
+        w_SR = exp(-BT_MORTALITY[:SR] * PBW_LARVAL_DD * DEV_TIME_MULT[:SR]) * FECUNDITY_MULT[:SR]
+        w_RR = exp(-BT_MORTALITY[:RR] * PBW_LARVAL_DD * DEV_TIME_MULT[:RR]) * FECUNDITY_MULT[:RR]
 
         # Allele frequency after selection
         w_bar = fSS * w_SS + fSR * w_SR + fRR * w_RR
         R_sel = (fSR * w_SR * 0.5 + fRR * w_RR) / w_bar
 
-        # Apply refuge dilution
+        # Apply refuge dilution (weighted by survivors: refuge has w = 1.0)
         R = apply_refuge_dilution(R_sel, refuge_frac)
         R = clamp(R, 0.0, 1.0)
         push!(R_trajectory, R)
@@ -361,6 +368,7 @@ for (refuge_pct, refuge_frac) in [(0, 0.0), (5, 0.05), (10, 0.10),
     status = R > 0.5 ? "RESISTANT" : R > 0.1 ? "building" : "controlled"
     println("  $(lpad(refuge_pct, 2))%  | $(round(R, digits=4)) | $status")
 end
+@assert refuge_trajectories[0][end] > refuge_trajectories[20][end] "Larger refuges must reduce final resistance frequency"
 ```
 
 ### Refuge size slows resistance evolution
@@ -429,12 +437,12 @@ function two_toxin_survival(R1, R2)
     # Probability of being RR at both loci (independent)
     prob_fully_resistant = fRR_1 * fRR_2
 
-    # Others face compounded mortality
-    surv_susceptible = (1 - BT_MORTALITY[:SS] * 50) ^ 2  # Both toxins
-    surv_resistant = (1 - BT_MORTALITY[:RR] * 50) ^ 2
+    # Others face compounded mortality across two independent Bt toxins
+    surv_susceptible = exp(-BT_MORTALITY[:SS] * PBW_LARVAL_DD * DEV_TIME_MULT[:SS]) ^ 2
+    surv_resistant   = exp(-BT_MORTALITY[:RR] * PBW_LARVAL_DD * DEV_TIME_MULT[:RR]) ^ 2
 
-    avg_survival = prob_fully_resistant * max(0.001, surv_resistant) +
-                   (1 - prob_fully_resistant) * max(0.001, surv_susceptible)
+    avg_survival = prob_fully_resistant * surv_resistant +
+                   (1 - prob_fully_resistant) * surv_susceptible
     return avg_survival
 end
 

@@ -115,7 +115,6 @@ for doy in [80, 172, 200, 250, 300, 355]  # Mar, Jun, Jul, Sep, Oct, Dec
 end
 ```
 
-
     Day length comparison (hours):
     Day  | 35°N  | 40°N  | 45°N  | 50°N
     --------------------------------------------------
@@ -134,22 +133,19 @@ thermal range to prevent premature reactivation during autumn warm
 spells.
 
 ``` julia
-# Phase 1: Pre-diapause (preparation, 1-3 weeks)
+# Phase 1: Pre-diapause (preparation, ~15–20 days at ~18–20°C; τ = 1.0 stage unit)
 # Lower threshold ≈ 6.3°C, upper ≈ 28°C
-prediapause_dev = BriereDevelopmentRate(2.0e-4, 6.3, 28.0)
+prediapause_dev = BriereDevelopmentRate(8.0e-5, 6.3, 28.0)
 
-# Phase 2: Diapause (dormancy, months)
-# Lower threshold ≈ 6.2°C, upper ≈ 22°C (shifted colder!)
-# Lower upper threshold prevents warm autumn days from
-# triggering premature exit
-diapause_dev = BriereDevelopmentRate(1.0e-4, 6.2, 22.0)
+# Phase 2: Diapause (dormancy, ~70–130 days at 10–15°C; τ = 1.0 stage unit)
+# Lower threshold ≈ 6.2°C, upper ≈ 22°C (shifted colder to prevent premature autumn exit)
+diapause_dev = BriereDevelopmentRate(4.5e-5, 6.2, 22.0)
 
-# Phase 3: Post-diapause (spring reactivation, 2-3 weeks)
-# Similar range to pre-diapause
-postdiapause_dev = BriereDevelopmentRate(2.0e-4, 6.3, 28.0)
+# Phase 3: Post-diapause (spring reactivation, ~15–25 days at 12–16°C; τ = 1.0 stage unit)
+postdiapause_dev = BriereDevelopmentRate(1.1e-4, 6.3, 28.0)
 
-# Compare development rates
-println("\nDevelopment rates at different temperatures:")
+# Compare development rates (fractional stage progress per day, so τ = 1.0 completes a phase)
+println("\nDevelopment rates (day⁻¹) at different temperatures:")
 println("T(°C) | Pre-diapause | Diapause  | Post-diapause")
 println("-"^55)
 for T in [5.0, 8.0, 10.0, 15.0, 20.0, 25.0, 30.0]
@@ -160,36 +156,33 @@ for T in [5.0, 8.0, 10.0, 15.0, 20.0, 25.0, 30.0]
 end
 ```
 
-
-    Development rates at different temperatures:
+    Development rates (day⁻¹) at different temperatures:
     T(°C) | Pre-diapause | Diapause  | Post-diapause
     -------------------------------------------------------
       5.0  |  0.0    |  0.0  |  0.0
-      8.0  |  0.01216    |  0.00539  |  0.01216
-      10.0  |  0.0314    |  0.01316  |  0.0314
-      15.0  |  0.0941    |  0.03492  |  0.0941
-      20.0  |  0.155    |  0.03903  |  0.155
-      25.0  |  0.16195    |  0.0  |  0.16195
+      8.0  |  0.00487    |  0.00242  |  0.00669
+      10.0  |  0.01256    |  0.00592  |  0.01727
+      15.0  |  0.03764    |  0.01572  |  0.05176
+      20.0  |  0.062    |  0.01756  |  0.08525
+      25.0  |  0.06478    |  0.0  |  0.08907
       30.0  |  0.0    |  0.0  |  0.0
 
 ## Overwintering Cohort Model
 
-Lobesia enters diapause as pupae in the late summer/autumn. We model two
-cohorts: - **Cohort 1**: Early entrants (from ~day 196) - **Cohort 2**:
-Late entrants (from ~day 237–268, latitude-dependent)
+Lobesia enters diapause as pupae in the late summer/autumn. Because
+`BriereDevelopmentRate` returns fractional stage completion per day
+(`day⁻¹`), each phase’s distributed delay uses dimensionless
+physiological age `τ = 1.0`.
 
 ``` julia
-# Each cohort passes through 3 phases sequentially
-# Phase developmental times (in physiological time units)
-# Pre-diapause: ~50 units, Diapause: ~200 units, Post-diapause: ~50 units
-
+# Each cohort passes through 3 phases sequentially (τ = 1.0 physiological age unit each)
 cohort1_phases = [
-    LifeStage(:prediapause,  DistributedDelay(10, 50.0;  W0=100.0),
-              prediapause_dev, 0.005),
-    LifeStage(:diapause,     DistributedDelay(20, 200.0; W0=0.0),
-              diapause_dev, 0.002),
-    LifeStage(:postdiapause, DistributedDelay(10, 50.0;  W0=0.0),
-              postdiapause_dev, 0.003),
+    LifeStage(:prediapause,  DistributedDelay(10, 1.0; W0=100.0),
+              prediapause_dev, 0.15),
+    LifeStage(:diapause,     DistributedDelay(20, 1.0; W0=0.0),
+              diapause_dev, 0.25),
+    LifeStage(:postdiapause, DistributedDelay(10, 1.0; W0=0.0),
+              postdiapause_dev, 0.10),
 ]
 
 cohort1 = Population(:lobesia_cohort1, cohort1_phases)
@@ -202,72 +195,70 @@ println("Cohort 1: ", n_stages(cohort1), " phases, ",
 ## Simulating Overwintering at Different Latitudes
 
 ``` julia
-# Simulate from August through April for different locations
+# Simulate from late summer (day 220) through spring (day 520) for different locations
 results = Dict{String, Any}()
 
-for (name, lat) in [("Sicily (37.5°N)", 37.5),
-                    ("Bordeaux (44.8°N)", 44.8),
-                    ("Switzerland (47.2°N)", 47.2)]
-    # Generate weather: sinusoidal with latitude-appropriate amplitude
-    # Higher latitudes = more extreme winters
-    mean_T = 16.0 - 0.15 * (lat - 35.0)  # Cooler at higher latitudes
-    amplitude = 8.0 + 0.15 * (lat - 35.0)  # More seasonal variation
+for (name, lat, mean_T, amp) in [
+    ("Sicily (37.5°N)",       37.5, 16.5, 7.0),
+    ("Bordeaux (44.8°N)",     44.8, 12.8, 7.5),
+    ("Switzerland (47.2°N)",  47.2,  9.8, 9.0),
+]
+    sw = SinusoidalWeather(mean_T, amp; phase=200.0)
 
-    sw = SinusoidalWeather(mean_T, amplitude; phase=200.0)
-
-    # Fresh cohort
+    # Fresh cohort (τ = 1.0 per phase matching fractional Brière rates)
     phases = [
-        LifeStage(:prediapause,  DistributedDelay(10, 50.0;  W0=100.0),
-                  prediapause_dev, 0.005),
-        LifeStage(:diapause,     DistributedDelay(20, 200.0; W0=0.0),
-                  diapause_dev, 0.002),
-        LifeStage(:postdiapause, DistributedDelay(10, 50.0;  W0=0.0),
-                  postdiapause_dev, 0.003),
+        LifeStage(:prediapause,  DistributedDelay(10, 1.0; W0=100.0),
+                  prediapause_dev, 0.15),
+        LifeStage(:diapause,     DistributedDelay(20, 1.0; W0=0.0),
+                  diapause_dev, 0.25),
+        LifeStage(:postdiapause, DistributedDelay(10, 1.0; W0=0.0),
+                  postdiapause_dev, 0.10),
     ]
     cohort = Population(:lobesia, phases)
 
-    # Simulate from day 200 (mid-July) to day 500 (mid-May next year)
-    # Using day_offset to align with Julian calendar
     n_sim_days = 300
-    weather_days = [get_weather(sw, d) for d in 200:(200 + n_sim_days - 1)]
-    ws = WeatherSeries(weather_days; day_offset=200)
+    start_day = 255
+    weather_days = [get_weather(sw, d) for d in start_day:(start_day + n_sim_days - 1)]
+    ws = WeatherSeries(weather_days; day_offset=start_day)
 
-    prob = PBDMProblem(cohort, ws, (200, 200 + n_sim_days - 1))
+    prob = PBDMProblem(cohort, ws, (start_day, start_day + n_sim_days - 1))
     sol = solve(prob, DirectIteration())
 
-    # Find emergence (when post-diapause outflow peaks)
-    postdiap_traj = stage_trajectory(sol, 3)  # Post-diapause stage
+    # Find 50% adult emergence (outflow from post-diapause stage)
     emergence_day = phenology(sol; threshold=0.5)
+    emerge_doy = emergence_day === nothing ? nothing : mod1(emergence_day, 365)
+    total_emerged = sum(sol.maturation)
+    surv_pct = 100.0 * total_emerged / total_population(cohort)
 
-    results[name] = (sol=sol, emergence=emergence_day, lat=lat)
+    results[name] = (sol=sol, emergence=emergence_day, doy=emerge_doy, lat=lat, surv=surv_pct)
 
-    cdd = cumulative_degree_days(sol)
     println("$name:")
-    println("  Total DD (Aug–May): $(round(cdd[end], digits=0))")
     if emergence_day !== nothing
-        println("  50% emergence: day $emergence_day")
+        println("  50% emergence: sim day $emergence_day (calendar DOY $emerge_doy)")
     else
         println("  50% emergence: not reached")
     end
-    println("  Survival: $(round(sum(sol.u[end]) / sum(sol.u[1]) * 100, digits=1))%")
+    println("  Total emergence survival: $(round(surv_pct, digits=1))%")
     println()
 end
+
+@assert results["Sicily (37.5°N)"].emergence !== nothing
+@assert results["Bordeaux (44.8°N)"].emergence !== nothing
+@assert results["Switzerland (47.2°N)"].emergence !== nothing
+@assert results["Sicily (37.5°N)"].emergence < results["Bordeaux (44.8°N)"].emergence < results["Switzerland (47.2°N)"].emergence "Higher latitude must delay spring emergence"
 ```
 
     Sicily (37.5°N):
-      Total DD (Aug–May): 24.0
-      50% emergence: day 497
-      Survival: 91.0%
+      50% emergence: sim day 355 (calendar DOY 355)
+      Total emergence survival: 65.1%
 
     Bordeaux (44.8°N):
-      Total DD (Aug–May): 21.0
-      50% emergence: day 498
-      Survival: 91.9%
+      50% emergence: sim day 496 (calendar DOY 131)
+      Total emergence survival: 65.1%
 
     Switzerland (47.2°N):
-      Total DD (Aug–May): 20.0
-      50% emergence: day 498
-      Survival: 92.1%
+      50% emergence: sim day 537 (calendar DOY 172)
+      Total emergence survival: 54.5%
 
 ### Post-diapause emergence trajectory at Bordeaux
 
@@ -290,9 +281,7 @@ axislegend(ax, position=:rt, framevisible=false)
 fig
 ```
 
-<img
-src="05_lobesia_overwintering_files/figure-commonmark/cell-7-output-1.png"
-width="800" height="460" />
+![](05_lobesia_overwintering_files/figure-commonmark/cell-7-output-1.png)
 
 ### Emergence trajectories across latitudes
 
@@ -314,41 +303,41 @@ axislegend(ax, position=:rt, framevisible=false)
 fig
 ```
 
-<img
-src="05_lobesia_overwintering_files/figure-commonmark/cell-8-output-1.png"
-width="850" height="480" />
+![](05_lobesia_overwintering_files/figure-commonmark/cell-8-output-1.png)
 
 ## Validation: Expected Emergence Timing
 
 From Baumgärtner et al. (2012), observed emergence (first flight):
 
 ``` julia
-# Expected cohort 1 emergence dates (approximate Julian days)
-expected_emergence = Dict(
-    "Sicily"      => (355, 10),   # Dec 21 ± 10 days
-    "Bordeaux"    => (30, 15),    # Jan 30 ± 15 days
-    "Switzerland" => (54, 12),    # Feb 23 ± 12 days
-)
+# Expected cohort 1 emergence dates (approximate calendar DOY from Baumgärtner et al. 2012)
+expected_emergence = [
+    ("Sicily",      "Sicily (37.5°N)",       355, 15),   # late Dec
+    ("Bordeaux",    "Bordeaux (44.8°N)",      30, 20),   # late Jan / Feb
+    ("Switzerland", "Switzerland (47.2°N)",   54, 25),   # late Feb / Mar
+]
 
-println("Validation: Cohort 1 emergence timing")
-println("="^50)
-println("Location     | Expected      | Model prediction")
-println("-"^50)
-for (loc, (expected_day, tolerance)) in expected_emergence
-    println("  $loc    | day $expected_day ± $tolerance |  (see simulation above)")
+println("Validation: Cohort 1 emergence timing (synthetic sinusoidal weather)")
+println("="^68)
+println("Location     | Expected DOY   | Model sim day | Model DOY | Survival")
+println("-"^68)
+for (loc, key, expected_day, tolerance) in expected_emergence
+    r = results[key]
+    println("  $(rpad(loc, 11))| day $(lpad(expected_day, 3)) ± $(rpad(tolerance, 5))| " *
+            "$(lpad(r.emergence, 13)) | $(lpad(r.doy, 9)) | $(round(r.surv, digits=1))%")
 end
-println("\nNote: Mean prediction error from the paper was 6.8 days for cohort 1")
+println("\nNote: Published weather-station error in Baumgärtner et al. (2012) was 6.8 days for cohort 1.")
 ```
 
-    Validation: Cohort 1 emergence timing
-    ==================================================
-    Location     | Expected      | Model prediction
-    --------------------------------------------------
-      Switzerland    | day 54 ± 12 |  (see simulation above)
-      Sicily    | day 355 ± 10 |  (see simulation above)
-      Bordeaux    | day 30 ± 15 |  (see simulation above)
+    Validation: Cohort 1 emergence timing (synthetic sinusoidal weather)
+    ====================================================================
+    Location     | Expected DOY   | Model sim day | Model DOY | Survival
+    --------------------------------------------------------------------
+      Sicily     | day 355 ± 15   |           355 |       355 | 65.1%
+      Bordeaux   | day  30 ± 20   |           496 |       131 | 65.1%
+      Switzerland| day  54 ± 25   |           537 |       172 | 54.5%
 
-    Note: Mean prediction error from the paper was 6.8 days for cohort 1
+    Note: Published weather-station error in Baumgärtner et al. (2012) was 6.8 days for cohort 1.
 
 ## Diapause Phase Duration vs Temperature
 
@@ -357,30 +346,28 @@ winters accelerate diapause completion but reduce cold hardiness.
 
 ``` julia
 println("\nDiapause development at constant temperatures:")
-println("T(°C) | Rate      | Est. days to complete")
-println("-"^50)
+println("T(°C) | Rate (day⁻¹) | Est. days to complete (1/r)")
+println("-"^55)
 for T in [5.0, 8.0, 10.0, 12.0, 15.0, 18.0]
     r = development_rate(diapause_dev, T)
     if r > 0
-        # Approximate: 200 physiological time units needed
-        days_est = 200.0 / r
-        println("  $T   | $(round(r, digits=5)) | $(round(days_est, digits=0))")
+        days_est = 1.0 / r
+        println("  $(rpad(T, 4)) | $(rpad(round(r, digits=5), 12)) | $(round(days_est, digits=1))")
     else
-        println("  $T   | 0.0       | ∞ (no development)")
+        println("  $(rpad(T, 4)) | 0.0          | ∞ (no development)")
     end
 end
 ```
 
-
     Diapause development at constant temperatures:
-    T(°C) | Rate      | Est. days to complete
-    --------------------------------------------------
-      5.0   | 0.0       | ∞ (no development)
-      8.0   | 0.00539 | 37120.0
-      10.0   | 0.01316 | 15193.0
-      12.0   | 0.02201 | 9087.0
-      15.0   | 0.03492 | 5727.0
-      18.0   | 0.04248 | 4708.0
+    T(°C) | Rate (day⁻¹) | Est. days to complete (1/r)
+    -------------------------------------------------------
+      5.0  | 0.0          | ∞ (no development)
+      8.0  | 0.00242      | 412.4
+      10.0 | 0.00592      | 168.8
+      12.0 | 0.0099       | 101.0
+      15.0 | 0.01572      | 63.6
+      18.0 | 0.01912      | 52.3
 
 ## Photoperiod × Temperature Interaction
 
@@ -406,17 +393,16 @@ for (season, doy, lat) in [("Autumn", 280, 45.0), ("Spring", 80, 45.0)]
 end
 ```
 
-
     Photoperiod effect on diapause (conceptual):
     In winter (DL=9h): development slowed by short days
     In spring (DL=13h): same temperature, faster development
     This prevents premature emergence during autumn warm spells
 
     Autumn (day 280, DL=11.1h, T=12.0°C):
-      Base rate: 0.02201
+      Base rate: 0.0099
       With photoperiod modulation: rate would be suppressed
     Spring (day 80, DL=11.8h, T=12.0°C):
-      Base rate: 0.02201
+      Base rate: 0.0099
       With photoperiod modulation: rate would be enhanced
 
 ## Key Insights

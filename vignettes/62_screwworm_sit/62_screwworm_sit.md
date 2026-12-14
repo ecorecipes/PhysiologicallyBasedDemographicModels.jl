@@ -101,9 +101,7 @@ end
 
 <div id="fig-thermal">
 
-<img
-src="62_screwworm_sit_files/figure-commonmark/fig-thermal-output-1.png"
-width="820" height="320" />
+![](62_screwworm_sit_files/figure-commonmark/fig-thermal-output-1.png)
 
 Figure 1: Thermal-biology functions for screwworm. (a) Concave
 reproduction scalar φ_T(T), peaking near 28 °C between viable bounds
@@ -117,9 +115,11 @@ mortality penalty μ_cold(T), active only below 10 °C.
 The lifetime expected viable-egg production per virgin female in the
 absence of sterile-male competition is
 
-$$R_0(T) \;=\; sr \cdot R \cdot \beta \cdot \phi_T(T) \cdot \int_0^\infty
+$$
+R_0(T) \;=\; sr \cdot R \cdot \beta \cdot \phi_T(T) \cdot \int_0^\infty
 \exp\!\big(-(\mu_0 + \mu_\text{cold}(T))\,a\big)\,da
-\;=\; \frac{sr \cdot R \cdot \beta \cdot \phi_T(T)}{\mu_0 + \mu_\text{cold}(T)},$$
+\;=\; \frac{sr \cdot R \cdot \beta \cdot \phi_T(T)}{\mu_0 + \mu_\text{cold}(T)},
+$$
 
 where $\beta \approx 0.025$ is the egg-to-adult survival lumped constant
 calibrated to give field-realised growth rates $r \approx 0.05$–$0.1$
@@ -154,8 +154,7 @@ end
 
 <div id="fig-r0">
 
-<img src="62_screwworm_sit_files/figure-commonmark/fig-r0-output-1.png"
-width="640" height="320" />
+![](62_screwworm_sit_files/figure-commonmark/fig-r0-output-1.png)
 
 Figure 2: Per-female lifetime daughters R₀(T) for screwworm. R₀ exceeds
 1 over a wide thermal window — the species has a high intrinsic
@@ -172,14 +171,18 @@ reproductive number** in the presence of $W_s$ sterile males per unit
 area, given $W_m$ wild mated females (equivalently wild males if sex
 ratio = 0.5), is
 
-$$R_\text{eff}(T; W_s, W_m) \;=\; R_0(T)\,\cdot\,
+$$
+R_\text{eff}(T; W_s, W_m) \;=\; R_0(T)\,\cdot\,
 \underbrace{\frac{W_m}{W_m + \phi_\text{comp}\,W_s}}
-_{\text{prob.\ of mating with a wild male}}.$$
+_{\text{prob.\ of mating with a wild male}}.
+$$
 
 The extinction criterion $R_\text{eff} < 1$ inverts to give the
 **critical sterile-male overflooding ratio**:
 
-$$W_s^\star(T) \;=\; \frac{R_0(T) - 1}{\phi_\text{comp}}\,W_m.$$
+$$
+W_s^\star(T) \;=\; \frac{R_0(T) - 1}{\phi_\text{comp}}\,W_m.
+$$
 
 In the field, mating competitiveness $\phi_\text{comp} \in (0, 1]$
 captures the loss of efficacy of irradiated, mass-reared, aerially
@@ -234,9 +237,7 @@ end
 
 <div id="fig-knipling">
 
-<img
-src="62_screwworm_sit_files/figure-commonmark/fig-knipling-output-1.png"
-width="1000" height="360" />
+![](62_screwworm_sit_files/figure-commonmark/fig-knipling-output-1.png)
 
 Figure 3: Knipling extinction criterion. (a) Critical sterile-male
 flooding ratio W_s★/W_m vs T for full-competitive (φ_comp=1) and
@@ -362,9 +363,7 @@ end
 
 <div id="fig-overflood">
 
-<img
-src="62_screwworm_sit_files/figure-commonmark/fig-overflood-output-1.png"
-width="820" height="380" />
+![](62_screwworm_sit_files/figure-commonmark/fig-overflood-output-1.png)
 
 Figure 4: Comparison of PBDM-predicted critical sterile-male release
 rates with observed SW US releases (Gutierrez et al. 2019, Fig. 3B; Novy
@@ -415,9 +414,7 @@ end
 
 <div id="fig-allee">
 
-<img
-src="62_screwworm_sit_files/figure-commonmark/fig-allee-output-1.png"
-width="700" height="380" />
+![](62_screwworm_sit_files/figure-commonmark/fig-allee-output-1.png)
 
 Figure 5: Effective R₀ at McAllen during a typical July (T=28 °C) as a
 function of wild-female density W_m, with field-realistic SIT release at

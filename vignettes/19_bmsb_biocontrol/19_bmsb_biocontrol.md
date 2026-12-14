@@ -559,9 +559,9 @@ end
 
     Baseline BMSB (year 1, no biocontrol):
       egg: peak = 1500.0
-      nymph: peak = 1331.0
-      preovip: peak = 926.0
-      adult: peak = 725.0
+      nymph: peak = 1303.0
+      preovip: peak = 831.0
+      adult: peak = 695.0
 
 ## Scenario Comparison
 
@@ -612,10 +612,12 @@ function run_scenario(;
                 egg_mort = 1.0 - exp(-α_egg * 1.5)
             end
 
-            # Tachinid suppression of adults → fewer eggs → fewer nymphs
+            # Tachinid suppression of adults: daily adult parasitism (~2–4%/day)
+            # compounds over a ~12-day reproductive window, removing future fecundity
             tach_mort = 0.0
             if include_tachinid && T > 12.75
-                tach_mort = 1.0 - exp(-0.00001 * dd * 200.0)
+                daily_tach = 0.025 * clamp(dd / 12.0, 0.0, 1.5)
+                tach_mort = 1.0 - exp(-daily_tach * 12.0)
             end
 
             # Hyperparasitoid reduces parasitoid efficacy
@@ -647,19 +649,24 @@ s4 = run_scenario(include_egg_parasitoids=true, include_tachinid=true,
                   include_hyperparasitoid=true, α_egg=0.2, α_hyper=0.1)
 
 println("Mean annual BMSB nymphs (years 2–6):")
+scen_pcts = Dict{String, Float64}()
 for (name, s) in [("No biocontrol", s1), ("Parasitoids only", s2),
                    ("Parasitoids + tachinid", s3), ("With hyperparasitoid", s4)]
     m = round(mean(s[2:end]), digits=0)
     pct = round(100.0 * (1.0 - mean(s[2:end]) / mean(s1[2:end])), digits=1)
+    scen_pcts[name] = pct
     println("  $name: $m  ($(pct)% reduction)")
 end
+tach_added = round(scen_pcts["Parasitoids + tachinid"] - scen_pcts["Parasitoids only"], digits=1)
+@assert tach_added > 15.0 "Tachinid adult parasitism should add substantial (>15 pp) suppression, got $(tach_added)"
+@assert scen_pcts["With hyperparasitoid"] < scen_pcts["Parasitoids + tachinid"] "Hyperparasitoid should reduce total suppression"
 ```
 
     Mean annual BMSB nymphs (years 2–6):
       No biocontrol: 8286.0  (0.0% reduction)
       Parasitoids only: 6139.0  (25.9% reduction)
-      Parasitoids + tachinid: 5967.0  (28.0% reduction)
-      With hyperparasitoid: 6008.0  (27.5% reduction)
+      Parasitoids + tachinid: 4246.0  (48.8% reduction)
+      With hyperparasitoid: 4288.0  (48.3% reduction)
 
 ### Plotting Scenario Comparison
 
@@ -685,9 +692,7 @@ axislegend(ax, position=:rt, framevisible=true, labelsize=11)
 fig
 ```
 
-<img
-src="19_bmsb_biocontrol_files/figure-commonmark/cell-15-output-1.png"
-width="900" height="500" />
+![](19_bmsb_biocontrol_files/figure-commonmark/cell-15-output-1.png)
 
 ## Effect of Egg Parasitoid Search Rate
 
@@ -732,9 +737,7 @@ text!(ax2, 2.5, maximum(nymph_pct) * 0.9,
 fig2
 ```
 
-<img
-src="19_bmsb_biocontrol_files/figure-commonmark/cell-16-output-1.png"
-width="700" height="400" />
+![](19_bmsb_biocontrol_files/figure-commonmark/cell-16-output-1.png)
 
 ## Hyperparasitoid Impact Analysis
 
@@ -777,9 +780,7 @@ axislegend(ax3, position=:rt)
 fig3
 ```
 
-<img
-src="19_bmsb_biocontrol_files/figure-commonmark/cell-17-output-1.png"
-width="700" height="400" />
+![](19_bmsb_biocontrol_files/figure-commonmark/cell-17-output-1.png)
 
 ## Development Rate Comparison
 
@@ -826,9 +827,7 @@ text!(ax4, 25.0, maximum(dd_bmsb_lin) * 0.95,
 fig4
 ```
 
-<img
-src="19_bmsb_biocontrol_files/figure-commonmark/cell-18-output-1.png"
-width="800" height="400" />
+![](19_bmsb_biocontrol_files/figure-commonmark/cell-18-output-1.png)
 
 ## Key Insights
 
@@ -839,10 +838,11 @@ width="800" height="400" />
     observed in the field.
 
 2.  **Tachinid parasitism punches above its weight**: Despite low daily
-    parasitism rates (2–4%), tachinid attack on adults has an outsized
-    impact because killing reproductive adults removes their entire
-    future fecundity. The model suggests the impact of *Trichopoda* spp.
-    roughly equals that of both egg parasitoids combined.
+    parasitism rates (2–4%), tachinid attack on adults removes their
+    subsequent lifetime fecundity. In our scenario comparison above,
+    adding *Trichopoda* spp. adds 22.9 percentage points of nymph
+    suppression on top of the 25.9% achieved by both egg parasitoids
+    alone (bringing total suppression to 48.8%).
 
 3.  **Hyperparasitism is a modest drag**: *A. sinicus* reduces the
     combined efficacy of the egg parasitoids by ~22%, with season-long
@@ -944,9 +944,7 @@ parameters above. Panel (a) shows the nonlinear BMSB development rate;
 panel (b) compares all four species; panel (c) shows stage-structured
 population dynamics at constant 25°C.
 
-<img src="../../scripts/figures/bmsb/fig4_combined.png"
-style="width:100.0%"
-alt="BMSB four-trophic development rates and stage dynamics — cf. Gutierrez et al. (2023)" />
+![](../../scripts/figures/bmsb/fig4_combined.png)
 
 <div id="refs" class="references csl-bib-body hanging-indent">
 

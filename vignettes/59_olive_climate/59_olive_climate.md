@@ -66,15 +66,19 @@ pest-control cost:
 
 ### Yield correction (Eqs. 1–2)
 
-$$Y_\text{index}
+$$
+Y_\text{index}
    \;=\; \frac{Y_{+1.8} - Y_0}{\Delta Y_{\max} - \Delta Y_{\min}},
 \qquad
-\Delta Y \;=\; Y_\text{obs} \cdot Y_\text{index}.$$
+\Delta Y \;=\; Y_\text{obs} \cdot Y_\text{index}.
+$$
 
 ### Quality-adjusted oil price (in-line)
 
-$$\hat{p}_0(I) \;=\; p_0\, e^{-\alpha\, I},
-\qquad \alpha = 0.5\;\;(\text{$\approx$61\% price at }I=100\%).$$
+$$
+\hat{p}_0(I) \;=\; p_0\, e^{-\alpha\, I},
+\qquad \alpha = 0.5\;\;(\text{$\approx$61\% price at }I=100\%).
+$$
 
 ### Spray count (Eq. 4)
 
@@ -82,14 +86,18 @@ The number of insecticide applications scales linearly with infestation
 between an action threshold $I_\text{th} = 4\%$ and a saturation
 $I_{\max} = 85\%$:
 
-$$n(I) \;=\; \mathrm{clamp}\!\left(7\cdot\tfrac{I - I_\text{th}}{I_{\max} - I_\text{th}},\;0,\;7\right),
+$$
+n(I) \;=\; \mathrm{clamp}\!\left(7\cdot\tfrac{I - I_\text{th}}{I_{\max} - I_\text{th}},\;0,\;7\right),
 \qquad
-\Delta n \;=\; n(I_{+1.8}) - n(I_0).$$
+\Delta n \;=\; n(I_{+1.8}) - n(I_0).
+$$
 
 ### Net profit change (Eq. 3)
 
-$$\Delta\Pi \;=\; \theta \cdot \Delta Y \cdot \hat p_0(I_{+1.8})
-            \;-\; \Delta n \cdot p_x.$$
+$$
+\Delta\Pi \;=\; \theta \cdot \Delta Y \cdot \hat p_0(I_{+1.8})
+            \;-\; \Delta n \cdot p_x.
+$$
 
 ``` julia
 "Ponti et al. 2014 bioeconomic constants."
@@ -232,8 +240,7 @@ let
 end
 ```
 
-<img src="59_olive_climate_files/figure-commonmark/cell-7-output-1.png"
-width="900" height="380" />
+![](59_olive_climate_files/figure-commonmark/cell-7-output-1.png)
 
 ## 4 · Synthetic geographic ensemble — winners-and-losers histogram
 
@@ -290,8 +297,7 @@ let
 end
 ```
 
-<img src="59_olive_climate_files/figure-commonmark/cell-8-output-1.png"
-width="950" height="600" />
+![](59_olive_climate_files/figure-commonmark/cell-8-output-1.png)
 
 The model recovers the paper’s headline pattern of **percentage of cells
 with declining profit**:
@@ -348,8 +354,7 @@ let
 end
 ```
 
-<img src="59_olive_climate_files/figure-commonmark/cell-9-output-1.png"
-width="950" height="380" />
+![](59_olive_climate_files/figure-commonmark/cell-9-output-1.png)
 
 The Middle East (the paper’s lone losing region) is fairly insensitive
 to either parameter — its ΔΠ remains negative across the entire

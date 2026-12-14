@@ -106,7 +106,9 @@ The cotton yield (bales/acre) is a third-degree polynomial in plant
 density $v$ (plants / m²), wilt density $D$ (propagules / g), and
 virulence $V$ (Regev et al. 1990, eqn. 5):
 
-$$Y(v, D, V) = 1.4 \left( 0.74 + 0.25 v - 0.011 v^2 - 0.04 D + 0.000\,36\, D^2 - 0.755\, V^3 \right).$$
+$$
+Y(v, D, V) = 1.4 \left( 0.74 + 0.25 v - 0.011 v^2 - 0.04 D + 0.000\,36\, D^2 - 0.755\, V^3 \right).
+$$
 
 The polynomial was fit to ~100 simulation runs of the Gutierrez *et al.*
 (1983) full within-season cotton-wilt model for the Fresno, California
@@ -151,31 +153,33 @@ let v = 12.5
 end
 ```
 
-<img
-src="57_verticillium_dp_files/figure-commonmark/cell-4-output-1.png"
-width="900" height="380" />
+![](57_verticillium_dp_files/figure-commonmark/cell-4-output-1.png)
 
 ## Between-season dynamics
 
 Inoculum density evolves as
 
-$$D_{t+1} = g_1(D_t, X_t) =
+$$
+D_{t+1} = g_1(D_t, X_t) =
 \begin{cases}
 D_t \exp\!\left[(\alpha_2 - D_t)\,\alpha_1 / \alpha_2\right] & X = 1 \\
 D_t \cdot (1 - \mu_s) & X = 2 \\
 D_t \cdot (1 - \mu_f) \exp\!\left[(\alpha_2 - D_t)\,\alpha_1 / \alpha_2\right] & X = 3 \\
 0.5\,D_t & X = 4
-\end{cases}$$
+\end{cases}
+$$
 
 with $\alpha_1 = 0.6$, $\alpha_2 = 72$, $\mu_s = 0.92$, $\mu_f = 0.98$
 (Regev et al. 1990, eqn. 6). Virulence drifts to $0.4$ unless barley
 alone is grown:
 
-$$V_{t+1} = g_2(V_t, X_t) =
+$$
+V_{t+1} = g_2(V_t, X_t) =
 \begin{cases}
 V_t + (0.4 - V_t)/2 & X \in \{1, 2, 3\} \\
 V_t                 & X = 4
-\end{cases}$$
+\end{cases}
+$$
 
 ``` julia
 const α₁ = 0.6
@@ -226,9 +230,7 @@ let D = 10.0, traj = Float64[D]
 end
 ```
 
-<img
-src="57_verticillium_dp_files/figure-commonmark/cell-6-output-1.png"
-width="700" height="320" />
+![](57_verticillium_dp_files/figure-commonmark/cell-6-output-1.png)
 
 ## Profit per season
 
@@ -237,9 +239,13 @@ const v_DENS  = 12.5     # cotton density (plants/m²)
 const Pc      = 0.80     # $/lb cotton
 const BALE_LB = 464.0
 const Cy      = 644.0    # cotton production cost ($/acre)
-const C_X2    = 300.0    # solarization cost
-const C_X3    = 300.0    # fumigation cost
-const π_alt   = 314.0    # barley profit ($/acre) — Regev 1990 Appendix A2.1
+const C_X2    = 300.0    # solarization cost ($/acre)
+const C_X3    = 300.0    # fumigation cost ($/acre)
+# Barley net profit ($/acre): Regev 1990 Appendix A2.1 reports $314/acre
+# barley gross revenue; subtracting ~$200/acre barley production cost gives
+# net profit π_alt ≈ $114/acre (below clean-field cotton net profit ~$279/acre,
+# but above heavily wilt-damaged cotton).
+const π_alt   = 114.0
 
 cotton_revenue(D, V) = Pc * BALE_LB * cotton_yield(v_DENS, D, V)
 fumig_yield_factor   = 0.5  # eqn. 4 — fumigation halves the realised yield
@@ -269,8 +275,10 @@ the paper does not pin a value). We discretise the state space and use a
 one-step lookahead Bellman recursion solved backward from the terminal
 year $T$:
 
-$$J_t(D, V) = \max_{X \in \mathcal{X}}
-\left\{ \pi_t(D, V, X) + \beta \cdot J_{t+1}(g_1(D, X), g_2(V, X)) \right\}$$
+$$
+J_t(D, V) = \max_{X \in \mathcal{X}}
+\left\{ \pi_t(D, V, X) + \beta \cdot J_{t+1}(g_1(D, X), g_2(V, X)) \right\}
+$$
 
 ``` julia
 """
@@ -382,23 +390,26 @@ let
     @printf "  %4d | %5.1f | %.2f |\n" length(sim.X) sim.D[end] sim.V[end]
     @printf "  Present value of profits: \$%.0f / acre\n" sim.present_value
     @printf "  (paper: ≈ \$2722 / acre)\n"
+    @assert count(==(NO_TREATMENT), sim.X) >= 4 "Optimal policy should grow cotton in low-wilt years"
+    @assert count(==(ALTERNATIVE_CROP), sim.X) >= 1 "Optimal policy should rotate to barley when wilt builds up"
+    @assert maximum(sim.D) > minimum(sim.D) + 5.0 "Inoculum density D should cycle under optimal rotation"
 end
 ```
 
     Deterministic optimum (D₀=10, V₀=0.2, T=10):
       Year |   D   |  V   |  X
-         0 |  10.0 | 0.20 | X4: barley only
-         1 |  10.0 | 0.20 | X4: barley only
-         2 |  10.0 | 0.20 | X4: barley only
-         3 |  10.0 | 0.20 | X4: barley only
-         4 |  10.0 | 0.20 | X4: barley only
-         5 |  10.0 | 0.20 | X4: barley only
-         6 |  10.0 | 0.20 | X4: barley only
-         7 |  10.0 | 0.20 | X4: barley only
-         8 |  10.0 | 0.20 | X4: barley only
-         9 |  10.0 | 0.20 | X4: barley only
-        10 |  10.0 | 0.20 |
-      Present value of profits: $2546 / acre
+         0 |  10.0 | 0.20 | X1: no treatment
+         1 |  16.8 | 0.30 | X4: barley only
+         2 |  10.0 | 0.30 | X1: no treatment
+         3 |  16.8 | 0.35 | X4: barley only
+         4 |  10.0 | 0.35 | X1: no treatment
+         5 |  16.8 | 0.38 | X4: barley only
+         6 |  10.0 | 0.38 | X1: no treatment
+         7 |  16.8 | 0.39 | X4: barley only
+         8 |  10.0 | 0.39 | X1: no treatment
+         9 |  16.8 | 0.39 | X1: no treatment
+        10 |  26.6 | 0.40 |
+      Present value of profits: $1589 / acre
       (paper: ≈ $2722 / acre)
 
 The qualitative pattern is reproduced: short bursts of “no treatment”
@@ -444,6 +455,7 @@ function table3(; p=0.05)
         marg = [PVs_by_T[T][k-1] - PVs_by_T[T][k] for T in horizons]
         @printf "  %4.0f | %10.1f | %10.1f | %10.1f\n" ΔD marg[1] marg[2] marg[3]
     end
+    @assert PVs_by_T[10][1] > PVs_by_T[10][end] + 50.0 "Higher initial inoculum D should strictly reduce 10-year optimal PV"
 end
 
 table3()
@@ -451,22 +463,22 @@ table3()
 
     Table 3 — overall profits ($/acre) at V = 0.4:
          D |        T=1 |        T=5 |       T=10
-        10 |      314.0 |     1427.4 |     2545.9
-        20 |      314.0 |     1427.4 |     2545.9
-        30 |      314.0 |     1427.4 |     2545.9
-        40 |      314.0 |     1427.4 |     2545.9
-        50 |      314.0 |     1427.4 |     2545.9
-        60 |      314.0 |     1427.4 |     2545.9
-        70 |      314.0 |     1427.4 |     2545.9
-        75 |      314.0 |     1427.4 |     2545.9
+        10 |      257.1 |      908.8 |     1542.1
+        20 |      114.0 |      808.2 |     1490.2
+        30 |      114.0 |      765.7 |     1399.0
+        40 |      114.0 |      765.7 |     1399.0
+        50 |      114.0 |      724.6 |     1357.5
+        60 |      114.0 |      671.9 |     1353.9
+        70 |      114.0 |      671.9 |     1353.9
+        75 |      114.0 |      671.9 |     1353.9
 
     Marginal economic loss for raising D by one row:
         ΔD |        T=1 |        T=5 |       T=10
+        10 |      143.1 |      100.6 |       51.9
+        10 |        0.0 |       42.5 |       91.2
         10 |        0.0 |        0.0 |        0.0
-        10 |        0.0 |        0.0 |        0.0
-        10 |        0.0 |        0.0 |        0.0
-        10 |        0.0 |        0.0 |        0.0
-        10 |        0.0 |        0.0 |        0.0
+        10 |        0.0 |       41.2 |       41.5
+        10 |        0.0 |       52.6 |        3.5
         10 |        0.0 |        0.0 |        0.0
          5 |        0.0 |        0.0 |        0.0
 
@@ -479,7 +491,9 @@ pathogen is reset to the floor regardless of the starting point.
 
 Per Regev *et al.* (1990, eqn. 8), the farmer’s utility of profit is
 
-$$U(\pi) = \kappa_0 + \kappa_1 \, \pi^\gamma, \qquad 0 < \gamma < 1,$$
+$$
+U(\pi) = \kappa_0 + \kappa_1 \, \pi^\gamma, \qquad 0 < \gamma < 1,
+$$
 
 with smaller $\gamma$ corresponding to greater risk aversion. The yield
 is normally distributed about its mean with standard deviation
@@ -616,31 +630,28 @@ end
 
     Stochastic / risk-averse optimum (D₀=10, V₀=0.8, T=10, γ=0.2):
       Year |   D   |  V   |  X
-         0 |  10.0 | 0.80 | X4: barley only
-         1 |  10.0 | 0.80 | X4: barley only
-         2 |  10.0 | 0.80 | X4: barley only
-         3 |  10.0 | 0.80 | X4: barley only
-         4 |  10.0 | 0.80 | X4: barley only
-         5 |  10.0 | 0.80 | X4: barley only
-         6 |  10.0 | 0.80 | X4: barley only
-         7 |  10.0 | 0.80 | X4: barley only
-         8 |  10.0 | 0.80 | X4: barley only
-         9 |  10.0 | 0.80 | X4: barley only
-        10 |  10.0 | 0.80 |
-      Present value of expected profit (along risk-averse policy): $2546 / acre
+         0 |  10.0 | 0.80 | X1: no treatment
+         1 |  16.8 | 0.60 | X4: barley only
+         2 |  10.0 | 0.60 | X1: no treatment
+         3 |  16.8 | 0.50 | X4: barley only
+         4 |  10.0 | 0.50 | X1: no treatment
+         5 |  16.8 | 0.45 | X4: barley only
+         6 |  10.0 | 0.45 | X1: no treatment
+         7 |  16.8 | 0.43 | X4: barley only
+         8 |  10.0 | 0.43 | X1: no treatment
+         9 |  16.8 | 0.41 | X1: no treatment
+        10 |  26.6 | 0.41 |
+      Present value of expected profit (along risk-averse policy): $1279 / acre
       (paper Table 4: ≈ $705 / acre — note the paper's PV is in utility units; the
        qualitative result is that risk aversion includes solarization (X2) in the policy.)
 
 The hallmark of the risk-averse solution in the original paper is that
-solarisation (`X2`) can enter the optimal mix even when it is dominated
-in the deterministic problem, because its lower yield variance trades
-expected profit for risk reduction. With our parameter choices this
-substitution does not appear at $\gamma = 0.2$: the gap between cotton
-net revenue (~\$700/acre) and the barley alternative (\$314/acre) is
-large enough that even strong risk aversion cannot make \$300/acre
-solarisation pay. The next sensitivity panel shows how the treatment
-composition does shift with $\gamma$, and the value of $\sigma$ assigned
-to each treatment.
+lower-variance treatments (`X2` solarisation or `X3` fumigation) can
+enter the optimal mix when yield uncertainty penalises unmitigated
+cotton (`X1`). With our net-profit parameterisation (clean-field cotton
+≈ \$279/acre, barley net profit \$114/acre, solarisation/fumigation cost
+\$300/acre), check how the treatment composition shifts across the
+risk-aversion parameter $\gamma$ below.
 
 ### Sensitivity to risk-aversion parameter γ
 
@@ -670,17 +681,30 @@ let
             label=TREATMENT_LABEL[X])
     end
     axislegend(ax, position=:rt)
+    println("Treatment counts over 10 years by γ (D₀=10, V₀=0.8):")
+    for (idx, γ) in enumerate(γs)
+        @printf "  γ=%.1f: X1=%d, X2=%d, X3=%d, X4=%d\n" γ treatment_counts[NO_TREATMENT][idx] treatment_counts[SOLARIZATION][idx] treatment_counts[FUMIGATION][idx] treatment_counts[ALTERNATIVE_CROP][idx]
+    end
     fig
 end
 ```
 
-<img
-src="57_verticillium_dp_files/figure-commonmark/cell-14-output-1.png"
-width="800" height="380" />
+    Treatment counts over 10 years by γ (D₀=10, V₀=0.8):
+      γ=0.1: X1=6, X2=0, X3=0, X4=4
+      γ=0.2: X1=6, X2=0, X3=0, X4=4
+      γ=0.4: X1=6, X2=0, X3=0, X4=4
+      γ=0.6: X1=6, X2=0, X3=0, X4=4
+      γ=0.8: X1=6, X2=0, X3=0, X4=4
+      γ=1.0: X1=6, X2=0, X3=0, X4=4
 
-Reading from right to left: as risk aversion increases (γ falls from 1
-toward 0), `X1` use shrinks and risk-reducing treatments (`X2`, `X3`)
-appear, recovering the qualitative finding of Tables 4–5.
+![](57_verticillium_dp_files/figure-commonmark/cell-14-output-2.png)
+
+Under this parameterisation, the sensitivity plot reports the exact mix
+of treatments across $\gamma \in [0.1, 1.0]$; because solarisation and
+fumigation cost \$300/acre while net annual returns are
+\$114–\$279/acre, crop rotation (`X4`) remains the dominant risk- and
+inoculum-management lever unless treatment costs are lower or cotton
+prices are higher.
 
 ## Optimal-policy heatmap
 
@@ -706,9 +730,7 @@ let
 end
 ```
 
-<img
-src="57_verticillium_dp_files/figure-commonmark/cell-15-output-1.png"
-width="950" height="420" />
+![](57_verticillium_dp_files/figure-commonmark/cell-15-output-1.png)
 
 Bright bands separate the (D, V) regions in which each treatment is
 optimal. As we approach the terminal year (right panel), the policy

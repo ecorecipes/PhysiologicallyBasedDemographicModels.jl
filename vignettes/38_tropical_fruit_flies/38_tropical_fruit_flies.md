@@ -390,9 +390,7 @@ axislegend(ax; position=:lt, fontsize=9)
 fig_wx
 ```
 
-<img
-src="38_tropical_fruit_flies_files/figure-commonmark/cell-6-output-1.png"
-width="750" height="400" />
+![](38_tropical_fruit_flies_files/figure-commonmark/cell-6-output-1.png)
 
 ## Implementation
 
@@ -585,7 +583,6 @@ for sp in all_species
 end
 ```
 
-
     Annual normalized favorability index (log-scaled pupal abundance):
     Species                       Current FI     RCP 8.5 FI
     Mediterranean fruit fly       0.619          1.0 (+61.7%)
@@ -628,9 +625,7 @@ end
 fig
 ```
 
-<img
-src="38_tropical_fruit_flies_files/figure-commonmark/cell-10-output-1.png"
-width="900" height="800" />
+![](38_tropical_fruit_flies_files/figure-commonmark/cell-10-output-1.png)
 
 ### Cumulative Pupal Production
 
@@ -663,9 +658,7 @@ axislegend(ax; position=:lt, fontsize=8)
 fig2
 ```
 
-<img
-src="38_tropical_fruit_flies_files/figure-commonmark/cell-11-output-1.png"
-width="800" height="450" />
+![](38_tropical_fruit_flies_files/figure-commonmark/cell-11-output-1.png)
 
 ### Comparative Range Maps
 
@@ -735,9 +728,7 @@ axislegend(ax; position=:rt, fontsize=8)
 fig3
 ```
 
-<img
-src="38_tropical_fruit_flies_files/figure-commonmark/cell-12-output-1.png"
-width="900" height="500" />
+![](38_tropical_fruit_flies_files/figure-commonmark/cell-12-output-1.png)
 
 ## Analysis: Climate Winners and Losers
 
@@ -843,9 +834,7 @@ axislegend(ax; position=:lt)
 fig4
 ```
 
-<img
-src="38_tropical_fruit_flies_files/figure-commonmark/cell-14-output-1.png"
-width="700" height="400" />
+![](38_tropical_fruit_flies_files/figure-commonmark/cell-14-output-1.png)
 
 ## Discussion
 

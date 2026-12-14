@@ -47,13 +47,24 @@ The core ideas are:
 
 ## Installation
 
+To run the vignettes in this repository, activate the `vignettes/`
+environment (which declares `PhysiologicallyBasedDemographicModels`,
+`CairoMakie`, `OrdinaryDiffEq`, and the sibling ecorecipes packages):
+
 ``` julia
-println("using Pkg")
-println("Pkg.develop(path=joinpath(@__DIR__, \"..\", \"..\"))")
+using Pkg
+Pkg.activate("vignettes")
+Pkg.instantiate()
 ```
 
-    using Pkg
-    Pkg.develop(path=joinpath(@__DIR__, "..", ".."))
+Or install `PhysiologicallyBasedDemographicModels.jl` into your own
+environment via the Ecorecipes registry:
+
+``` julia
+using Pkg
+Pkg.Registry.add(RegistrySpec(url = "https://github.com/ecorecipes/EcorecipesRegistry"))
+Pkg.add("PhysiologicallyBasedDemographicModels")
+```
 
 ## A Minimal Example: Single-Stage Insect Cohort
 
@@ -129,22 +140,22 @@ using Statistics
 cdd = cumulative_degree_days(sol)
 println("Total DD after 30 days: ", round(cdd[end], digits=1))  # 450.0
 
-# Population trajectory over time
+# Population trajectory over time (`solve` does not mutate `pop`)
 initial_total = total_population(pop)
 tp = total_population(sol)
+@assert initial_total == 20_000.0
+@assert tp[1] < initial_total
 println("Initial:     ", round(initial_total, digits=1))
 println("After day 1: ", round(tp[1], digits=1))
 println("Final:       ", round(tp[end], digits=1))
-
-# Per-step growth rates
-println("Mean λ: ", round(mean(sol.lambdas), digits=4))
+println("Total matured out of egg stage: ", round(sum(sol.maturation), digits=1))
 ```
 
     Total DD after 30 days: 450.0
-    Initial:     0.0
-    After day 1: 15707.3
+    Initial:     20000.0
+    After day 1: 15770.8
     Final:       0.0
-    Mean λ: 0.1483
+    Total matured out of egg stage: 15589.2
 
 ### Population and degree-day trajectory
 
@@ -170,9 +181,7 @@ Legend(fig[1, 2],
 fig
 ```
 
-<img
-src="01_getting_started_files/figure-commonmark/cell-7-output-1.png"
-width="700" height="400" />
+![](01_getting_started_files/figure-commonmark/cell-6-output-1.png)
 
 ## Multi-Stage Lifecycle
 
@@ -240,9 +249,7 @@ axislegend(ax, position=:rt, framevisible=false)
 fig
 ```
 
-<img
-src="01_getting_started_files/figure-commonmark/cell-9-output-1.png"
-width="800" height="500" />
+![](01_getting_started_files/figure-commonmark/cell-8-output-1.png)
 
 ## The Supply/Demand Framework
 

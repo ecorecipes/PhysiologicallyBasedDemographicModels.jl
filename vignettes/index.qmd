@@ -63,3 +63,20 @@ The tutorials progress from basic concepts to full bioeconomic systems:
 | 47 | Consumer-Resource | Generic PSPM | De Roos biomass model, PSPM simplification |
 | 48 | Xylella Eco-Epi | *Xylella fastidiosa* | Vector–disease coupling, control scenarios |
 | 49 | Bombus HSP Engineering | *Bombus terrestris* | GM thermal tolerance, pleiotropic costs, pollination |
+| 50 | Type Hierarchy Reference | Core types | Abstract types, inheritance, model structure |
+| 51 | State Variables & Callbacks | State machinery | State variables, bulk populations, callbacks |
+| 52 | Extended Rules & Events | Rules framework | Events, scheduling, model updates |
+| 53 | Theory Helpers | Analysis utilities | Compensation, isoclines, assembly rules |
+| 54 | Continuous-Time & PSPM | Continuous models | Continuous time, PSPM, transport equations |
+| 55 | Management & Economics | Optimization | Economics, optimization, control tactics |
+| 56 | Ensembles & Weather | Simulation utilities | Ensembles, filters, weather data |
+| 57 | Verticillium DP Management | Verticillium wilt | Dynamic programming, control, seasonality |
+| 58 | CBB Bioeconomics | Coffee berry borer | Bioeconomics, control tactics, optimization |
+| 59 | Olive–Fly Bioeconomics | Olive–olive fly | Climate warming, bioeconomics, pest management |
+| 60 | *Tuta absoluta* Mechanistic PBDM | *Tuta absoluta* invasion | Invasion risk, mechanistic PBDM, climate |
+| 61 | Lobesia Voltinism Shifts | *Lobesia botrana* | Voltinism, climate warming, phenology |
+| 62 | Screwworm SIT Overflooding | *Cochliomyia* SIT | SIT, overflooding ratio, eradication |
+| 63 | Bayesian Stage Mortality | Stage-structured inference | Bayesian inference, mortality, stage structure |
+| 64 | BMSB Tritrophic Biocontrol | Tritrophic stink bug | Tritrophic interactions, biocontrol, parasitoids |
+| 65 | Resilience of PBDMs | Temperature & annual cycles | Dynamical resilience, Floquet multipliers, recovery |
+| 66 | PBDM → MPM Coarse-Graining Bridge | Generic structured insect | Erlang substages vs Lefkovitch MPM, Euler–Lotka |

@@ -638,9 +638,9 @@ fig3
   *Epidinocarsis lopezi* and its host *Phenacoccus manihoti*: host-feeding and
   food-web dynamics. *Entomologia Experimentalis et Applicata* 47:297–306.
 
-- Gutierrez AP, Neuenschwander P, van Alphen JJM (2007). A regional analysis
-  of weather-mediated competition between a parasitoid and a coccinellid
-  predator of cassava mealybug. *Environmental Entomology* 36:765–777.
+- Gutierrez AP, Neuenschwander P, van Alphen JJM (1993). Factors affecting
+  biological control of cassava mealybug by exotic parasitoids: a ratio-dependent
+  supply–demand driven model. *Journal of Applied Ecology* 30:706–721.
 
 - Herren HR, Neuenschwander P (1991). Biological control of cassava pests
   in Africa. *Annual Review of Entomology* 36:257–283.

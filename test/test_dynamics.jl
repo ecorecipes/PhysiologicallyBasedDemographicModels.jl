@@ -59,6 +59,40 @@
         @test delay_total(dd_hot) ≈ delay_total(dd_cool) atol = 1.0e-6
     end
 
+    @testset "step_delay! Erlang mean and variance independent of DD/day" begin
+        # PhysiologicallyBasedDemographicModels-004: pulse through k=40, τ=100 DD
+        # should have mean ≈ 100 and variance ≈ τ²/k = 250 independent of dd/day.
+        function _pulse_moments(k, τ, dd_per_day; n_days = 400)
+            delay = DistributedDelay(k, τ; W0 = 0.0)
+            total_out = 0.0
+            sum_t = 0.0
+            sum_t2 = 0.0
+            for day in 1:n_days
+                inflow = day == 1 ? 1.0 : 0.0
+                res = step_delay!(delay, dd_per_day, inflow)
+                t_mid = (day - 0.5) * dd_per_day
+                total_out += res.outflow
+                sum_t += res.outflow * t_mid
+                sum_t2 += res.outflow * t_mid^2
+            end
+            mean_t = sum_t / total_out
+            var_t = sum_t2 / total_out - mean_t^2
+            return (mean = mean_t, var = var_t, mass = total_out)
+        end
+
+        for dd_rate in (2.0, 7.0, 10.0)
+            m40 = _pulse_moments(40, 100.0, dd_rate; n_days = ceil(Int, 400.0 / dd_rate))
+            @test m40.mass ≈ 1.0 atol = 1.0e-4
+            @test isapprox(m40.mean, 100.0; rtol = 0.03)
+            @test isapprox(m40.var, 250.0; rtol = 0.06)
+        end
+
+        m10 = _pulse_moments(10, 100.0, 10.0; n_days = 60)
+        @test m10.mass ≈ 1.0 atol = 1.0e-4
+        @test isapprox(m10.mean, 100.0; rtol = 0.03)
+        @test isapprox(m10.var, 1000.0; rtol = 0.05)
+    end
+
     @testset "step_population!" begin
         dr = LinearDevelopmentRate(10.0, 35.0)
         stages = [

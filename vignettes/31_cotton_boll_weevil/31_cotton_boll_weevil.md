@@ -183,7 +183,6 @@ println("  Total immature: $(egg_delay.τ + larva_delay.τ + pupa_delay.τ) DD")
 println("  Initial adults: $(total_population(weevil))")
 ```
 
-
     Boll weevil lifecycle:
       Egg:    τ = 57.0 DD  (k=12)
       Larva:  τ = 110.0 DD  (k=20)
@@ -204,7 +203,6 @@ for T in [10.0, 12.0, 15.0, 20.0, 25.0, 30.0, 35.0]
     println("  $(lpad(string(T), 5)) °C  |  $(lpad(string(round(dd_c, digits=1)), 7)) DD   |  $(lpad(string(round(dd_w, digits=1)), 7)) DD")
 end
 ```
-
 
     --- Degree-Day Accumulation ---
       T (°C)  |  Cotton (>12°C)  |  Weevil (>10.8°C)
@@ -245,7 +243,6 @@ for (supply, demand) in [(500.0, 10.0), (200.0, 20.0), (100.0, 50.0),
     println("  $(lpad(string(Int(supply)), 14)) | $(lpad(string(Int(demand)), 11)) | $(lpad(string(round(acq, digits=2)), 7)) | $(lpad(string(round(φ, digits=3)), 8))")
 end
 ```
-
 
     --- Weevil Oviposition Functional Response ---
     Squares (supply) | Weevil demand | Acquired | φ (S/D ratio)
@@ -462,8 +459,8 @@ end
     --- Cotton Growth Summary ---
       Scenario         | Final Leaf | Final Fruit | Total DD (cotton)
     -----------------------------------------------------------------
-      No weevil          |       0.0 |       0.56 |     2623.0
-      With weevil        |       0.0 |       0.56 |     2623.0
+      No weevil          |       0.0 |       0.53 |     2623.0
+      With weevil        |       0.0 |       0.53 |     2623.0
 
 ## 6. Visualization
 
@@ -508,9 +505,7 @@ axislegend(ax2, position=:lt)
 fig
 ```
 
-<img
-src="31_cotton_boll_weevil_files/figure-commonmark/cell-12-output-1.png"
-width="950" height="800" />
+![](31_cotton_boll_weevil_files/figure-commonmark/cell-12-output-1.png)
 
 ### Boll weevil population dynamics
 
@@ -545,9 +540,7 @@ ylims!(ax4a, 0, nothing)
 fig2
 ```
 
-<img
-src="31_cotton_boll_weevil_files/figure-commonmark/cell-13-output-1.png"
-width="950" height="700" />
+![](31_cotton_boll_weevil_files/figure-commonmark/cell-13-output-1.png)
 
 ## 7. Yield Loss Analysis
 
@@ -584,7 +577,7 @@ end
                  0.0 |           0.0 |        0.0 |     1800.0
                  5.0 |           0.0 |        0.0 |     1800.0
                 10.0 |           0.0 |        0.0 |     1800.0
-                23.6 |           0.1 |        1.0 |     1799.0
+                24.3 |           0.1 |        1.0 |     1799.0
                 20.0 |           0.1 |        1.0 |     1799.0
                 30.0 |           0.1 |        2.0 |     1798.0
 
@@ -614,7 +607,6 @@ println("  With boll weevil   | $(lpad(string(round(infested_yield, digits=0)), 
 # Economic injury level
 println("\nEconomic injury level (profit = 0): $(round(production_cost / 1.80, digits=0)) kg/ha minimum yield")
 ```
-
 
     --- Economic Analysis ---
     Scenario           | Yield (kg/ha) | Revenue (USD) | Profit (USD/ha)
@@ -657,9 +649,7 @@ axislegend(ax5, position=:rt)
 fig3
 ```
 
-<img
-src="31_cotton_boll_weevil_files/figure-commonmark/cell-16-output-1.png"
-width="800" height="500" />
+![](31_cotton_boll_weevil_files/figure-commonmark/cell-16-output-1.png)
 
 ## 8. Parameter Sources
 

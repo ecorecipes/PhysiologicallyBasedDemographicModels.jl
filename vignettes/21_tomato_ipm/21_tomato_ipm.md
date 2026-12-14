@@ -206,7 +206,6 @@ for T in [5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 32.0, 35.0, 38.0]
 end
 ```
 
-
     --- Tomato Development Rate vs Temperature ---
     Temp (°C) | Degree-Days/day
     ------------------------------
@@ -254,7 +253,6 @@ for T_max in [28.0, 30.0, 32.0, 34.0, 36.0, 38.0, 40.0]
     println("  $(lpad(string(T_max), 8)) | $(lpad(string(round(stress, digits=3)), 12))")
 end
 ```
-
 
     --- Heat Stress on Fruiting ---
     T_max (°C) | Abortion Stress Rate
@@ -324,21 +322,20 @@ for d_offset in [1, 25, 50, 75, 100, 125, 150]
 end
 ```
 
-
     --- 150-Day Growing Season Summary ---
     Total degree-days accumulated: 2324.0
-    Phenology (50% maturation):    day 166
+    Phenology (50% maturation):    day 165
     Peak vegetative biomass:       96.0 (day 100)
-    Peak fruiting biomass:         63.1 (day 125)
+    Peak fruiting biomass:         58.8 (day 126)
     Final ripe fruit biomass:      0.0
 
     --- Crop Biomass Trajectory ---
     Day | DD (cum) | Vegetative | Fruiting | Ripening | Total
     ------------------------------------------------------------
       100 |    9.0 |      96.0 |     3.1 |     0.0 |    99.1
-      124 |  261.0 |       5.8 |    62.6 |     0.0 |    68.4
-      149 |  604.0 |       0.0 |    20.7 |    14.5 |    35.2
-      174 | 1011.0 |       0.0 |     0.0 |     2.1 |     2.1
+      124 |  261.0 |       9.6 |    58.4 |     0.0 |    67.9
+      149 |  604.0 |       0.0 |    21.1 |    13.7 |    34.9
+      174 | 1011.0 |       0.0 |     0.1 |     4.2 |     4.3
       199 | 1455.0 |       0.0 |     0.0 |     0.0 |     0.0
       224 | 1899.0 |       0.0 |     0.0 |     0.0 |     0.0
       249 | 2309.0 |       0.0 |     0.0 |     0.0 |     0.0
@@ -364,8 +361,7 @@ axislegend(ax, position=:lt)
 fig_crop
 ```
 
-<img src="21_tomato_ipm_files/figure-commonmark/cell-8-output-1.png"
-width="800" height="500" />
+![](21_tomato_ipm_files/figure-commonmark/cell-8-output-1.png)
 
 ## 2. Tomato Fruitworm Pest Model
 
@@ -401,11 +397,11 @@ const FW_LARVA_K = 15
 const FW_PUPA_K = 12
 const FW_ADULT_K = 8
 
-## --- Fruitworm stage mortality rates (assumed) ---
-const FW_EGG_MORT = 0.10     # egg predation/parasitism
-const FW_LARVA_MORT = 0.05   # larval mortality
-const FW_PUPA_MORT = 0.02    # pupal mortality
-const FW_ADULT_MORT = 0.04   # adult mortality
+## --- Fruitworm stage mortality rates (per DD, assumed) ---
+const FW_EGG_MORT = 0.005    # per-DD egg predation/parasitism (~78% stage survival)
+const FW_LARVA_MORT = 0.002  # per-DD larval mortality (~61% stage survival)
+const FW_PUPA_MORT = 0.0015  # per-DD pupal mortality (~76% stage survival)
+const FW_ADULT_MORT = 0.003  # per-DD adult mortality
 
 # Fruitworm development rate (Wilson & Barnett 1983)
 fw_dev = LinearDevelopmentRate(FW_BASE_TEMP, FW_UPPER_TEMP)
@@ -463,11 +459,11 @@ const BAW_UPPER_TEMP = 35.0   # °C; assumed
 const BAW_LARVA_DD = 200.0    # DD for larval period (assumed)
 const BAW_ADULT_DD = 150.0    # DD for adult lifespan (assumed)
 
-## --- Beet armyworm substages and mortality (assumed) ---
+## --- Beet armyworm substages and mortality (per DD, assumed) ---
 const BAW_LARVA_K = 10
 const BAW_ADULT_K = 8
-const BAW_LARVA_MORT = 0.08   # larval mortality
-const BAW_ADULT_MORT = 0.03   # adult mortality
+const BAW_LARVA_MORT = 0.003  # per-DD larval mortality (~55% stage survival)
+const BAW_ADULT_MORT = 0.002  # per-DD adult mortality
 
 baw_dev = LinearDevelopmentRate(BAW_BASE_TEMP, BAW_UPPER_TEMP)
 
@@ -485,7 +481,6 @@ println("  Stages:     $(n_stages(beet_armyworm))")
 println("  Substages:  $(n_substages(beet_armyworm))")
 println("  Generation: $(BAW_LARVA_DD + BAW_ADULT_DD) DD (base $(BAW_BASE_TEMP)°C)")
 ```
-
 
     Beet armyworm population model (paper §2.2):
       Base temperature: 12.0 °C (assumed)
@@ -519,7 +514,6 @@ for (supply, demand) in [(500.0, 5.0), (200.0, 20.0), (100.0, 50.0),
     println("  $(lpad(string(Int(supply)), 10)) | $(lpad(string(Int(demand)), 11)) | $(lpad(string(round(acq, digits=2)), 7)) | $(lpad(string(round(sdr, digits=3)), 7))")
 end
 ```
-
 
     --- Fruitworm Larval Feeding Response ---
     Fruit Supply | Larval Demand | Acquired | S/D Ratio
@@ -574,12 +568,11 @@ for d_offset in [1, 25, 50, 75, 100, 125, 150]
 end
 ```
 
-
     --- Fruitworm Season Dynamics ---
     Day | Eggs   | Larvae | Pupae  | Adults | Total
     -------------------------------------------------------
-      100 |   0.0 |   0.0 |  1.91 |  0.09 |    2.0
-      124 |   0.0 |   0.0 |   0.0 |   0.0 |    0.0
+      100 |   0.0 |   0.0 |  2.27 |   0.1 |   2.37
+      124 |   0.0 |   0.0 |  0.04 |  0.17 |   0.21
       149 |   0.0 |   0.0 |   0.0 |   0.0 |    0.0
       174 |   0.0 |   0.0 |   0.0 |   0.0 |    0.0
       199 |   0.0 |   0.0 |   0.0 |   0.0 |    0.0
@@ -605,8 +598,7 @@ axislegend(ax_pest, position=:lt)
 fig_pest
 ```
 
-<img src="21_tomato_ipm_files/figure-commonmark/cell-13-output-1.png"
-width="800" height="500" />
+![](21_tomato_ipm_files/figure-commonmark/cell-13-output-1.png)
 
 ## 3. Damage Functions and Yield Loss
 
@@ -671,7 +663,6 @@ for baw_per_plant in [0, 10, 25, 50, 100, 200, 500]
     println("  $(lpad(string(baw_per_plant), 10)) | $(lpad(string(round(100 * damage_frac, digits=1)), 14)) | $(lpad(string(round(multiplier, digits=3)), 12))")
 end
 ```
-
 
     --- Beet Armyworm Quality Damage Table ---
     BAW/plant    | Quality Loss (%) | Quality Multiplier
@@ -802,7 +793,7 @@ function pesticide_efficacy(strategy::Symbol, crop_day, fw_density, baw_density;
 end
 ```
 
-    Main.Notebook.pesticide_efficacy
+    pesticide_efficacy (generic function with 1 method)
 
 ## 5. Integrated Simulation: Comparing IPM Strategies (Coupled API)
 
@@ -864,6 +855,38 @@ function simulate_season(strategy::Symbol;
     )
 
     # --- Rules ---
+    # Crop growth and pest reproduction rule (closes the pest lifecycle so
+    # overwintering pupae emerge into adults, lay eggs, and produce damaging larvae)
+    bio_rule = CustomRule(:crop_pest_biology, (sys, w, day, p) -> begin
+        dd_tom = degree_days(tom_dev, w.T_mean)
+        dd_fw  = degree_days(fw_dv, w.T_mean)
+        dd_baw = degree_days(baw_dv, w.T_mean)
+
+        # Vegetative crop growth during first 90 days
+        c_pop = sys[:crop].population
+        c_veg = delay_total(c_pop.stages[1].delay)
+        if day - t0 < 90
+            c_pop.stages[1].delay.W[1] += 0.015 * dd_tom * max(c_veg, 10.0) / (1.0 + c_veg / 250.0)
+        end
+
+        # Fruitworm adult oviposition into egg stage
+        fw = sys[:fruitworm].population
+        fw_adults = delay_total(fw.stages[4].delay)
+        fw_tot = total_population(fw)
+        fw.stages[1].delay.W[1] += 0.22 * dd_fw * fw_adults / (1.0 + fw_tot / 25.0)
+
+        # Beet armyworm adult reproduction into larval stage
+        baw = sys[:armyworm].population
+        baw_adults = delay_total(baw.stages[2].delay)
+        baw_tot = total_population(baw)
+        baw.stages[1].delay.W[1] += 0.06 * dd_baw * baw_adults / (1.0 + baw_tot / 120.0)
+
+        return (fw_adults = fw_adults,)
+    end)
+
+    # Track minimum 14-day spray re-entry interval for IPM threshold sprays
+    last_spray_day = Ref(-100)
+
     # Pest management rule: applies strategy-dependent spray mortality
     spray_rule = CustomRule(:pest_management, (sys, w, day, p) -> begin
         crop_day = day - t0 + 1
@@ -871,14 +894,20 @@ function simulate_season(strategy::Symbol;
         baw_density = total_population(sys[:armyworm].population)
         fw_kill, baw_kill, sprayed = pesticide_efficacy(strategy, crop_day,
                                                          fw_density, baw_density)
+        if strategy == :ipm_threshold && sprayed && (crop_day - last_spray_day[] < 14)
+            sprayed = false
+            fw_kill = 0.0
+            baw_kill = 0.0
+        end
         if sprayed
+            last_spray_day[] = crop_day
             remove_fraction!(sys, :fruitworm, fw_kill)
             remove_fraction!(sys, :armyworm, baw_kill)
         end
         return (sprayed=sprayed, fw_kill=fw_kill, baw_kill=baw_kill)
     end)
 
-    rules = AbstractInteractionRule[spray_rule]
+    rules = AbstractInteractionRule[bio_rule, spray_rule]
 
     # --- Observables ---
     observables = [
@@ -967,7 +996,7 @@ function simulate_season(strategy::Symbol;
 end
 ```
 
-    Main.Notebook.simulate_season
+    simulate_season (generic function with 1 method)
 
 ### Running the comparison
 
@@ -1014,28 +1043,41 @@ end
 
                               | No Spray   | Calendar   | IPM Threshold
     ----------------------------------------------------------------------
-    Spray applications          |      0.0   |      4.0   |      0.0
-    Peak fruitworm larvae       |      0.0   |      0.0   |      0.0
-    Mean fruitworm larvae       |      0.0   |      0.0   |      0.0
-    Peak BAW density            |    21.38   |    21.38   |    21.38
-    Actual yield (t/ha)         |     90.0   |     90.0   |     90.0
-    Quality multiplier          |      0.9   |      0.9   |      0.9
-    Adjusted yield (t/ha)       |     84.0   |     84.0   |     84.0
+    Spray applications          |      0.0   |      4.0   |      8.0
+    Peak fruitworm larvae       |    41.19   |    10.62   |     1.41
+    Mean fruitworm larvae       |    20.07   |     4.01   |     0.32
+    Peak BAW density            |   387.28   |   190.93   |     50.0
+    Actual yield (t/ha)         |     88.8   |     89.8   |     90.0
+    Quality multiplier          |      0.3   |      0.5   |      0.9
+    Adjusted yield (t/ha)       |     25.2   |     48.3   |     76.5
 
 ### Profitability comparison
 
 ``` julia
-println("\n--- Economic Analysis (per hectare) ---")
+# Dynamic strategy cost helper (IPM pays $60/spray actually applied + $75 scouting)
+function strategy_cost(strategy::Symbol, n_sprays::Int)
+    base = total_cost(nospray_costs)
+    if strategy == :no_spray
+        return base
+    elseif strategy == :calendar
+        return base + 60.0 * n_sprays + 60.0  # spray rig & extra labor
+    else
+        return base + 60.0 * n_sprays + 75.0 + 15.0 * min(n_sprays, 2)  # scouting + targeted spray labor
+    end
+end
 
-for (label, result, costs) in [
-    ("No Spray",       results_nospray,  nospray_costs),
-    ("Calendar Spray", results_calendar, calendar_costs),
-    ("IPM Threshold",  results_ipm,      ipm_costs),
+println("\n--- Economic Analysis (per hectare) ---")
+strat_profits = Dict{String, Float64}()
+for (label, result) in [
+    ("No Spray",       results_nospray),
+    ("Calendar Spray", results_calendar),
+    ("IPM Threshold",  results_ipm),
 ]
     gross = revenue(tomato_price, result.adjusted_yield)
-    cost = total_cost(costs)
+    cost = strategy_cost(result.strategy, result.total_sprays)
     profit = net_profit(gross, cost)
     bcr = benefit_cost_ratio(gross, cost)
+    strat_profits[label] = profit
 
     println("\n  $label:")
     println("    Adjusted yield:  $(round(result.adjusted_yield, digits=1)) t/ha")
@@ -1045,34 +1087,36 @@ for (label, result, costs) in [
     println("    Benefit-cost:    $(round(bcr, digits=2))")
     println("    Spray count:     $(result.total_sprays)")
 end
+@assert results_nospray.peak_fw_larvae > 0.5 "Fruitworm larvae must build up under No Spray"
+@assert results_ipm.adjusted_yield > results_nospray.adjusted_yield "IPM should protect yield vs No Spray"
+@assert strat_profits["IPM Threshold"] > strat_profits["No Spray"] "IPM should outperform No Spray at baseline pest pressure"
 ```
-
 
     --- Economic Analysis (per hectare) ---
 
       No Spray:
-        Adjusted yield:  84.0 t/ha
-        Gross revenue:   $7136.0/ha
+        Adjusted yield:  25.2 t/ha
+        Gross revenue:   $2144.0/ha
         Total costs:     $2350.0/ha
-        Net profit:      $4786.0/ha
-        Benefit-cost:    3.04
+        Net profit:      $-206.0/ha
+        Benefit-cost:    0.91
         Spray count:     0
 
       Calendar Spray:
-        Adjusted yield:  84.0 t/ha
-        Gross revenue:   $7136.0/ha
+        Adjusted yield:  48.3 t/ha
+        Gross revenue:   $4102.0/ha
         Total costs:     $2650.0/ha
-        Net profit:      $4486.0/ha
-        Benefit-cost:    2.69
+        Net profit:      $1452.0/ha
+        Benefit-cost:    1.55
         Spray count:     4
 
       IPM Threshold:
-        Adjusted yield:  84.0 t/ha
-        Gross revenue:   $7136.0/ha
-        Total costs:     $2555.0/ha
-        Net profit:      $4581.0/ha
-        Benefit-cost:    2.79
-        Spray count:     0
+        Adjusted yield:  76.5 t/ha
+        Gross revenue:   $6501.0/ha
+        Total costs:     $2935.0/ha
+        Net profit:      $3566.0/ha
+        Benefit-cost:    2.22
+        Spray count:     8
 
 ### Strategy comparison plots
 
@@ -1111,8 +1155,7 @@ hlines!(ax3, [30.0], color=:black, linestyle=:dash, label="BAW threshold")
 fig_compare
 ```
 
-<img src="21_tomato_ipm_files/figure-commonmark/cell-21-output-1.png"
-width="900" height="700" />
+![](21_tomato_ipm_files/figure-commonmark/cell-21-output-1.png)
 
 ## 6. Sensitivity to Pest Pressure
 
@@ -1133,9 +1176,9 @@ for fw0 in fw_initials
     r_cal = simulate_season(:calendar; fw_initial=fw0)
     r_ipm = simulate_season(:ipm_threshold; fw_initial=fw0)
 
-    p_ns  = net_profit(revenue(tomato_price, r_ns.adjusted_yield), total_cost(nospray_costs))
-    p_cal = net_profit(revenue(tomato_price, r_cal.adjusted_yield), total_cost(calendar_costs))
-    p_ipm = net_profit(revenue(tomato_price, r_ipm.adjusted_yield), total_cost(ipm_costs))
+    p_ns  = net_profit(revenue(tomato_price, r_ns.adjusted_yield), strategy_cost(:no_spray, r_ns.total_sprays))
+    p_cal = net_profit(revenue(tomato_price, r_cal.adjusted_yield), strategy_cost(:calendar, r_cal.total_sprays))
+    p_ipm = net_profit(revenue(tomato_price, r_ipm.adjusted_yield), strategy_cost(:ipm_threshold, r_ipm.total_sprays))
 
     best = p_ns >= p_cal && p_ns >= p_ipm ? "No Spray" :
            p_ipm >= p_cal ? "IPM" : "Calendar"
@@ -1147,14 +1190,14 @@ end
     --- Profitability vs Initial Fruitworm Pressure ---
     FW Init | No-Spray $/ha | Calendar $/ha | IPM $/ha | Best Strategy
     ----------------------------------------------------------------------
-        0.0 | $   4786.0 | $     4486.0 | $4581.0 | No Spray
-       0.05 | $   4786.0 | $     4486.0 | $4581.0 | No Spray
-        0.1 | $   4786.0 | $     4486.0 | $4581.0 | No Spray
-        0.2 | $   4786.0 | $     4486.0 | $4581.0 | No Spray
-        0.5 | $   4786.0 | $     4486.0 | $4581.0 | No Spray
-        1.0 | $   4786.0 | $     4486.0 | $4581.0 | No Spray
-        2.0 | $   4786.0 | $     4486.0 | $4581.0 | No Spray
-        5.0 | $   4786.0 | $     4486.0 | $4581.0 | No Spray
+        0.0 | $   -177.0 | $     1463.0 | $3568.0 | IPM
+       0.05 | $   -196.0 | $     1459.0 | $3567.0 | IPM
+        0.1 | $   -201.0 | $     1456.0 | $3567.0 | IPM
+        0.2 | $   -206.0 | $     1452.0 | $3566.0 | IPM
+        0.5 | $   -214.0 | $     1445.0 | $3505.0 | IPM
+        1.0 | $   -221.0 | $     1438.0 | $3504.0 | IPM
+        2.0 | $   -228.0 | $     1430.0 | $3502.0 | IPM
+        5.0 | $   -239.0 | $     1418.0 | $3438.0 | IPM
 
 ### Profitability envelope plot
 
@@ -1175,9 +1218,9 @@ for fw0 in fw_range
     r_cal = simulate_season(:calendar; fw_initial=fw0)
     r_ipm = simulate_season(:ipm_threshold; fw_initial=fw0)
 
-    push!(profits_ns, net_profit(revenue(tomato_price, r_ns.adjusted_yield), total_cost(nospray_costs)))
-    push!(profits_cal, net_profit(revenue(tomato_price, r_cal.adjusted_yield), total_cost(calendar_costs)))
-    push!(profits_ipm, net_profit(revenue(tomato_price, r_ipm.adjusted_yield), total_cost(ipm_costs)))
+    push!(profits_ns, net_profit(revenue(tomato_price, r_ns.adjusted_yield), strategy_cost(:no_spray, r_ns.total_sprays)))
+    push!(profits_cal, net_profit(revenue(tomato_price, r_cal.adjusted_yield), strategy_cost(:calendar, r_cal.total_sprays)))
+    push!(profits_ipm, net_profit(revenue(tomato_price, r_ipm.adjusted_yield), strategy_cost(:ipm_threshold, r_ipm.total_sprays)))
 end
 
 lines!(ax_env, collect(fw_range), profits_ns, label="No Spray", color=:red, linewidth=2)
@@ -1188,8 +1231,7 @@ axislegend(ax_env, position=:rt)
 fig_envelope
 ```
 
-<img src="21_tomato_ipm_files/figure-commonmark/cell-23-output-1.png"
-width="800" height="500" />
+![](21_tomato_ipm_files/figure-commonmark/cell-23-output-1.png)
 
 ## 7. Temperature Sensitivity Analysis
 
@@ -1214,12 +1256,12 @@ end
     --- Temperature Sensitivity (IPM Strategy) ---
     T_mean | Total DD | Adj Yield (t/ha) | Net Profit ($/ha) | Peak FW Larvae
     ----------------------------------------------------------------------
-      18.0 | 1709.0 |           88.2 | $      4943.0 |        0.0
-      20.0 | 2009.0 |           83.6 | $      4549.0 |        0.0
-      22.0 | 2309.0 |           84.0 | $      4581.0 |        0.0
-      24.0 | 2609.0 |           85.2 | $      4691.0 |        0.0
-      26.0 | 2909.0 |           86.5 | $      4796.0 |        0.0
-      28.0 | 3170.0 |           87.5 | $      4878.0 |        0.0
+      18.0 | 1709.0 |           76.5 | $      3946.0 |       0.95
+      20.0 | 2009.0 |           76.5 | $      3946.0 |       1.12
+      22.0 | 2309.0 |           76.5 | $      3946.0 |       1.41
+      24.0 | 2609.0 |           76.5 | $      3946.0 |       2.15
+      26.0 | 2909.0 |           76.5 | $      3946.0 |       2.78
+      28.0 | 3170.0 |           76.5 | $      3946.0 |       3.25
 
 ``` julia
 fig_temp = Figure(size=(800, 400))
@@ -1249,8 +1291,7 @@ axislegend(ax_t2, position=:rb)
 fig_temp
 ```
 
-<img src="21_tomato_ipm_files/figure-commonmark/cell-25-output-1.png"
-width="800" height="400" />
+![](21_tomato_ipm_files/figure-commonmark/cell-25-output-1.png)
 
 ## 8. Discussion
 

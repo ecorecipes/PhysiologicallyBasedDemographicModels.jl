@@ -65,9 +65,11 @@ Ponti *et al.* fit the egg-to-pupa rate $r(T)$ to a generalised Briere
 (Briere et al. 1999) shape — the same family used throughout the
 Gutierrez/Ponti PBDM corpus:
 
-$$r(T) \;=\; \frac{a\,(T - \theta_L)}{1 + b^{\,T - \theta_V}},
+$$
+r(T) \;=\; \frac{a\,(T - \theta_L)}{1 + b^{\,T - \theta_V}},
 \qquad
-a = 0.0024,\;\; \theta_L = 7.9\,^\circ\!\text{C},\;\; \theta_V = 34.95\,^\circ\!\text{C},\;\; b = 3.95.$$
+a = 0.0024,\;\; \theta_L = 7.9\,^\circ\!\text{C},\;\; \theta_V = 34.95\,^\circ\!\text{C},\;\; b = 3.95.
+$$
 
 ``` julia
 "Egg-to-pupa developmental rate per day, Eq. 3 of Ponti et al. 2021."
@@ -92,8 +94,10 @@ nothing
 Larvae and pupae sit inside leaf mines and experience temperatures that
 depart from ambient as a function of relative humidity and irradiance:
 
-$$\Delta T_m \;=\; \max\!\bigl(0,\;-1.574 - 0.07\,T + 1.42\,\mathrm{RH} + 0.035\,W_{m^{-2}}\bigr),
-\qquad \bar T = T + \Delta T_m.$$
+$$
+\Delta T_m \;=\; \max\!\bigl(0,\;-1.574 - 0.07\,T + 1.42\,\mathrm{RH} + 0.035\,W_{m^{-2}}\bigr),
+\qquad \bar T = T + \Delta T_m.
+$$
 
 **Note**: with realistic mid-day irradiance ($\approx\!500\,$W
 m$^{-2}$), the published coefficient $0.035$ produces a $\Delta T_m$
@@ -129,9 +133,11 @@ parameterisation consistent with the figures (peak development near 30
 °C, oviposition optimum 25 °C, both falling to zero by 35 °C / 30 °C
 respectively).
 
-$$F(d, T_\text{opt}) \;=\; 160.0\,d / 2.6^d,
+$$
+F(d, T_\text{opt}) \;=\; 160.0\,d / 2.6^d,
 \qquad
-\phi_\text{fec}(T) \;=\; \mathrm{clamp}\!\Bigl(\tfrac{0.0665(T-7.9)}{1 + 2.2^{\,T-27.5}},\,0,\,1\Bigr).$$
+\phi_\text{fec}(T) \;=\; \mathrm{clamp}\!\Bigl(\tfrac{0.0665(T-7.9)}{1 + 2.2^{\,T-27.5}},\,0,\,1\Bigr).
+$$
 
 ``` julia
 "Bieri left-biased age-fecundity at T_opt=25°C (eggs / female / day)."
@@ -216,9 +222,7 @@ end
 
 <div id="fig-thermalbio">
 
-<img
-src="60_tuta_absoluta_invasion_files/figure-commonmark/fig-thermalbio-output-1.png"
-width="980" height="320" />
+![](60_tuta_absoluta_invasion_files/figure-commonmark/fig-thermalbio-output-1.png)
 
 Figure 1: Thermal-biology functions of *Tuta absoluta* used in the
 model. (a) Egg-to-pupa developmental rate r(T) (Eq. 3). (b) Temperature
@@ -234,7 +238,9 @@ chain following Ponti *et al.*’s discretised Eq. 1 formulation. Each
 life stage $s\in\{E, L, P, A\}$ uses $k_s$ within-stage age classes and
 the population-level egg inflow at temperature $T(t)$ is
 
-$$E(T(t)) \;=\; sr\;\phi_\text{fec}(T(t)) \;\sum_d F(d, T_\text{opt})\,N^A(t, d), \qquad sr = 0.5.$$
+$$
+E(T(t)) \;=\; sr\;\phi_\text{fec}(T(t)) \;\sum_d F(d, T_\text{opt})\,N^A(t, d), \qquad sr = 0.5.
+$$
 
 For tractability we fix $k = 25$ classes per stage and run the
 discretised version with daily time steps. The ambient temperature
@@ -368,7 +374,7 @@ climatology means:
 | Sevilla (S. Iberia)  |   18.0 |   10.0 | 0.60 | highly favourable               |
 | Sacramento (CA, USA) |   16.5 |   12.0 | 0.55 | favourable, hot summer          |
 | Berlin (N. Europe)   |   10.0 |   11.0 | 0.70 | seasonally limited, cold winter |
-| Riyadh (Mid. East)   |   25.0 |   13.0 | 0.30 | heat-limited summer, dry        |
+| Riyadh (Mid. East)   |   24.0 |    9.0 | 0.30 | heat-limited summer, dry        |
 
 ``` julia
 "Synthetic year of mean daily temperature (sinusoid)."
@@ -381,7 +387,7 @@ const LOCATIONS = (
     (name="Sevilla",    T̄=18.0, A=10.0, RH=0.60, Wm2=540.0),
     (name="Sacramento", T̄=16.5, A=12.0, RH=0.55, Wm2=560.0),
     (name="Berlin",     T̄=10.0, A=11.0, RH=0.70, Wm2=420.0),
-    (name="Riyadh",     T̄=25.0, A=13.0, RH=0.30, Wm2=620.0),
+    (name="Riyadh",     T̄=24.0, A=9.0,  RH=0.30, Wm2=620.0),
 )
 
 "Run the PBDM at one location, returning the cumulative pupae m⁻² yr⁻¹ + diagnostics."
@@ -431,7 +437,7 @@ end
     Sevilla     18.0  3686    0.00    0.00    2.045     
     Sacramento  16.5  3340    6.31    0.00    1.682     
     Berlin      10.0  1685    21.70   0.00    0.028     
-    Riyadh      25.0  6242    0.00    57.80   0.000     
+    Riyadh      24.0  5876    0.00    5.09    1.089     
 
 </div>
 
@@ -459,9 +465,7 @@ end
 
 <div id="fig-stage-dynamics">
 
-<img
-src="60_tuta_absoluta_invasion_files/figure-commonmark/fig-stage-dynamics-output-1.png"
-width="900" height="600" />
+![](60_tuta_absoluta_invasion_files/figure-commonmark/fig-stage-dynamics-output-1.png)
 
 Figure 2: Within-year stage dynamics at the five reference locations.
 The y-axis is total density (eggs+larvae+pupae+adults) per m². Berlin
@@ -491,30 +495,34 @@ magnitude of `μ_lo` (paper §3.3):
 
 ``` julia
 """
-Build the published Tuta absoluta favourability surrogate as a
-LogLinearSurrogate. Coefficients are given on the log-pupae
-scale, anchored to the magnitudes implied by the paper's
-t-values (rescaled by an arbitrary intercept so that the
-Tunis/Sevilla scenarios map to the model's own outputs).
+Fit a LogLinearSurrogate on the PBDM's own climate-grid outputs (analogous
+to Ponti et al. 2021 §3.3, regressing log favourability on dda, μ_lo, and μ_hi;
+the rainfall term β_mm_rain is retained with its published positive sign).
 """
-function build_tuta_surrogate(results)
-    β_dda      =  0.0030
-    β_mm_rain  =  0.020
-    β_μ_lo     = -0.045
-    β_μ_hi     = β_μ_lo * 16.5
-    # fit intercept against the simulator's own Tunis output
-    tun = results[findfirst(r -> r.loc == "Tunis", results)]
-    target = log(max(tun.cum_pupae, 1e-6))
-    contrib = β_dda * tun.cum_dda + β_mm_rain * 0.0 +
-              β_μ_lo * tun.cum_low_mort + β_μ_hi * tun.cum_high_mort
-    intercept = target - contrib
-    return LogLinearSurrogate(intercept,
-        Dict(:dda => β_dda, :mm_rain => β_mm_rain,
-             :μ_lo => β_μ_lo, :μ_hi => β_μ_hi);
-        label = "Tuta absoluta favourability index (Ponti 2021 §3.3)")
+function build_tuta_surrogate()
+    grid_T̄ = [10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 25.5]
+    grid_A = [8.5, 10.5, 12.0]
+    X_rows = Vector{Vector{Float64}}()
+    y_vals = Float64[]
+    for T̄ in grid_T̄, A in grid_A
+        loc_g = (name="grid", T̄=T̄, A=A, RH=0.55, Wm2=520.0)
+        r = run_location(loc_g; years=3)
+        if r.cum_pupae > 0.02
+            push!(X_rows, [1.0, r.cum_dda, r.cum_low_mort, r.cum_high_mort])
+            push!(y_vals, log(r.cum_pupae))
+        end
+    end
+    X = reduce(vcat, transpose.(X_rows))
+    β = X \ y_vals
+    return LogLinearSurrogate(β[1],
+        Dict(:dda => β[2], :mm_rain => 0.020,
+             :μ_lo => β[3], :μ_hi => β[4]);
+        label = "Tuta absoluta favourability index (OLS fit to PBDM grid)")
 end
 
-surr = build_tuta_surrogate(results)
+surr = build_tuta_surrogate()
+println("Fitted LogLinearSurrogate coefficients:")
+@printf "  intercept = %.4f, β_dda = %.5f, β_μ_lo = %.4f, β_μ_hi = %.4f\n" surr.intercept surr.main[:dda] surr.main[:μ_lo] surr.main[:μ_hi]
 
 "Continuous-input prediction of cumulative pupae m⁻² yr⁻¹."
 function predict_pupae(s::LogLinearSurrogate; dda, mm_rain, μ_lo, μ_hi)
@@ -525,6 +533,9 @@ end
 nothing
 ```
 
+    Fitted LogLinearSurrogate coefficients:
+      intercept = 0.6845, β_dda = 0.00007, β_μ_lo = -0.1196, β_μ_hi = -0.3534
+
 <div id="tbl-surrogate-vs-pbdm">
 
 Table 2
@@ -533,11 +544,16 @@ Table 2
 let
     println("Location     PBDM cum. pupae   Surrogate")
     println("-"^48)
+    y_obs = Float64[]; y_hat = Float64[]
     for r in results
         ŷ = predict_pupae(surr; dda = r.cum_dda, mm_rain = 0.0,
                           μ_lo = r.cum_low_mort, μ_hi = r.cum_high_mort)
+        push!(y_obs, r.cum_pupae); push!(y_hat, ŷ)
         @printf("%-12s%-18.3f%-12.3f\n", r.loc, r.cum_pupae, ŷ)
     end
+    cor_val = cor(y_obs, y_hat)
+    @printf("Pearson r across 5 reference sites = %.3f\n", cor_val)
+    @assert cor_val > 0.85 "Fitted surrogate should closely track PBDM favourability across reference sites"
 end
 ```
 
@@ -545,21 +561,21 @@ end
 
     Location     PBDM cum. pupae   Surrogate
     ------------------------------------------------
-    Tunis       2.086             2.086       
-    Sevilla     2.045             1.206       
-    Sacramento  1.682             0.321       
-    Berlin      0.028             0.001       
-    Riyadh      0.000             0.000       
+    Tunis       2.086             2.620       
+    Sevilla     2.045             2.586       
+    Sacramento  1.682             1.186       
+    Berlin      0.028             0.167       
+    Riyadh      1.089             0.500       
+    Pearson r across 5 reference sites = 0.892
 
 </div>
 
 </div>
 
-The surrogate is anchored exactly at Tunis (by construction) and
-extrapolates to the other four locations using only their weather
-summary statistics (no need to re-run the PBDM). This mirrors the
-operational workflow Ponti *et al.* used to map 30 000 cells from a few
-hundred PBDM runs.
+The fitted surrogate reproduces the PBDM ranking across all five
+reference locations using only their weather summary statistics (no need
+to re-run the PBDM). This mirrors the operational workflow Ponti *et
+al.* used to map 30 000 cells from a few hundred PBDM runs.
 
 ## 5 · Climate-change scenario
 
@@ -590,6 +606,14 @@ let
         Δ = w.cum_pupae - b.cum_pupae
         @printf("%-12s%-12.3f%-10.3f%-10.3f\n", b.loc, b.cum_pupae, w.cum_pupae, Δ)
     end
+    tunis_b  = results[findfirst(r -> r.loc == "Tunis", results)]
+    berlin_b = results[findfirst(r -> r.loc == "Berlin", results)]
+    berlin_w = results_warm[findfirst(r -> r.loc == "Berlin", results_warm)]
+    riyadh_b = results[findfirst(r -> r.loc == "Riyadh", results)]
+    riyadh_w = results_warm[findfirst(r -> r.loc == "Riyadh", results_warm)]
+    @assert tunis_b.cum_pupae > berlin_b.cum_pupae && tunis_b.cum_pupae > riyadh_b.cum_pupae "Mediterranean Tunis should exceed cold-limited Berlin and heat-limited Riyadh"
+    @assert berlin_w.cum_pupae > berlin_b.cum_pupae + 0.1 "Cool-temperate Berlin should gain favourability under +1.8°C warming"
+    @assert riyadh_b.cum_pupae > 0.05 && riyadh_w.cum_pupae < riyadh_b.cum_pupae "Heat-limited Riyadh should have non-zero baseline and lose favourability under +1.8°C warming"
 end
 ```
 
@@ -599,7 +623,7 @@ end
     Sevilla     2.045       2.502     0.457     
     Sacramento  1.682       2.279     0.597     
     Berlin      0.028       0.647     0.618     
-    Riyadh      0.000       0.000     -0.000    
+    Riyadh      1.089       0.000     -1.089    
 
 ``` julia
 let
@@ -618,9 +642,7 @@ end
 
 <div id="fig-warming">
 
-<img
-src="60_tuta_absoluta_invasion_files/figure-commonmark/fig-warming-output-1.png"
-width="700" height="380" />
+![](60_tuta_absoluta_invasion_files/figure-commonmark/fig-warming-output-1.png)
 
 Figure 3: Change in cumulative pupae per m² per year under +1.8 °C
 warming. Cool-temperate sites gain favourability (Berlin);

@@ -417,18 +417,21 @@ gradient in suitability.
 # Bakersfield, CA (35.4°N): hot summers, cold winters — Central Valley, marginal
 # Fresno, CA (36.7°N): moderate summers, cold winters — Central Valley, unsuitable
 
+using Random
+
 n_days = 365
 
-function synthetic_weather(lat, T_mean_annual, T_amplitude, T_min_winter)
+function synthetic_weather(lat, T_mean_annual, T_amplitude, T_min_winter; seed::Int = 42)
+    rng = MersenneTwister(seed)
     days = DailyWeather[]
     for doy in 1:n_days
-        # Sinusoidal temperature cycle
+        # Sinusoidal temperature cycle (summer peak around day 200)
         T_mean = T_mean_annual + T_amplitude * cos(2π * (doy - 200) / 365)
         T_max  = T_mean + 7.0
         T_min  = T_mean - 7.0
-        # Enforce realistic winter minima
+        # Add mild deterministic winter night variability
         if doy < 60 || doy > 330
-            T_min = min(T_min, T_min_winter + 3.0 * rand())
+            T_min = min(T_min, T_min_winter + 3.0 * rand(rng))
         end
         # Photoperiod (approximate formula)
         decl = 23.45 * sin(2π * (284 + doy) / 365)
@@ -444,44 +447,49 @@ function synthetic_weather(lat, T_mean_annual, T_amplitude, T_min_winter)
     return WeatherSeries(days; day_offset=1)
 end
 
-weather_phoenix     = synthetic_weather(33.4, 23.0, 12.0, 3.0)
-weather_bakersfield = synthetic_weather(35.4, 19.0, 11.0, -2.0)
-weather_fresno      = synthetic_weather(36.7, 17.5, 11.0, -4.0)
+weather_phoenix     = synthetic_weather(33.4, 22.5, 10.5, 5.0)
+weather_bakersfield = synthetic_weather(35.4, 18.0, 10.5, 1.0)
+weather_fresno      = synthetic_weather(36.7, 16.8, 10.8, -1.0)
 
-# Compute cumulative cold degree-days over winter for each location
+# Compute cumulative cold degree-days below 10°C from daily mean temperature
+# (soil/boll microclimate buffers daily minima; Gutierrez et al. 2006 Eq. 1)
 function winter_cold_dd(weather)
     total = 0.0
     # Accumulate cold from Nov 1 (day 305) through Mar 31 (day 90)
     for doy in [305:365; 1:90]
-        T_min = weather.days[doy].T_min
-        total += daily_cold_dd(T_min)
+        T_mean = weather.days[doy].T_mean
+        total += daily_cold_dd(T_mean)
     end
     return total
 end
 
+surv_by_loc = Dict{String, Float64}()
 for (name, w) in [("Phoenix, AZ",     weather_phoenix),
                    ("Bakersfield, CA", weather_bakersfield),
                    ("Fresno, CA",      weather_fresno)]
     cdd = winter_cold_dd(w)
     surv = cold_survivorship(cdd)
+    surv_by_loc[name] = surv
     println("$name:")
-    println("  Winter cold DD (below 10°C): $(round(cdd, digits=0))")
-    println("  Diapause larval survival:    $(round(surv * 100, digits=1))%")
+    println("  Winter cold DD (T_mean < 10°C): $(round(cdd, digits=0))")
+    println("  Diapause larval survival:       $(round(surv * 100, digits=1))%")
     println()
 end
+@assert surv_by_loc["Phoenix, AZ"] > 0.50 "Phoenix should have high overwinter survival (>50%)"
+@assert surv_by_loc["Phoenix, AZ"] > surv_by_loc["Bakersfield, CA"] > surv_by_loc["Fresno, CA"] "Survival must decline northward into Central Valley"
 ```
 
     Phoenix, AZ:
-      Winter cold DD (below 10°C): 583.0
-      Diapause larval survival:    0.0%
+      Winter cold DD (T_mean < 10°C): 0.0
+      Diapause larval survival:       100.0%
 
     Bakersfield, CA:
-      Winter cold DD (below 10°C): 1195.0
-      Diapause larval survival:    0.0%
+      Winter cold DD (T_mean < 10°C): 135.0
+      Diapause larval survival:       45.8%
 
     Fresno, CA:
-      Winter cold DD (below 10°C): 1446.0
-      Diapause larval survival:    0.0%
+      Winter cold DD (T_mean < 10°C): 272.0
+      Diapause larval survival:       0.0%
 
 ## Seasonal Population Dynamics
 
@@ -537,13 +545,8 @@ end
 function simulate_pbw_season(weather; N_diapause=2.0)
     n = length(weather.days)
 
-    # Compute cold DD through spring for overwinter survival of the
-    # *previous* season's diapause cohort (separate from the DiapauseRule,
-    # which handles in-season induction + cold tracking).
-    cold_dd_total = 0.0
-    for d in 1:min(90, n)
-        cold_dd_total += daily_cold_dd(weather.days[d].T_min)
-    end
+    # Compute cold DD through winter (T_mean < 10°C) for overwinter survival
+    cold_dd_total = winter_cold_dd(weather)
     overwinter_surv = cold_survivorship(cold_dd_total)
     surviving_diapause = N_diapause * overwinter_surv
 
@@ -624,6 +627,8 @@ function simulate_pbw_season(weather; N_diapause=2.0)
 end
 
 phoenix_sim = simulate_pbw_season(weather_phoenix; N_diapause=2.0)
+@assert phoenix_sim.overwinter_surv > 0.50 "Phoenix overwinter survival should exceed 50%"
+@assert sum(phoenix_sim.diapause_larvae) > 0.0 "Phoenix should produce diapausing larvae"
 println("Phoenix, AZ simulation summary:")
 println("  Overwinter survival: $(round(phoenix_sim.overwinter_surv * 100, digits=1))%")
 println("  Season DD (PBW):     $(round(phoenix_sim.cum_dd_pbw[end], digits=0))")
@@ -632,10 +637,10 @@ println("  Total diapause larvae produced: $(round(sum(phoenix_sim.diapause_larv
 ```
 
     Phoenix, AZ simulation summary:
-      Overwinter survival: 0.0%
-      Season DD (PBW):     4745.0
-      Season DD (Cotton):  4047.0
-      Total diapause larvae produced: 0.0
+      Overwinter survival: 100.0%
+      Season DD (PBW):     4563.0
+      Season DD (Cotton):  3832.0
+      Total diapause larvae produced: 4.3
 
 ## Visualizing Development Potential Across Latitudes
 
@@ -725,8 +730,7 @@ end
 fig
 ```
 
-<img src="17_pink_bollworm_files/figure-commonmark/cell-10-output-1.png"
-width="900" height="800" />
+![](17_pink_bollworm_files/figure-commonmark/cell-10-output-1.png)
 
 ## Climate Warming Scenarios
 
@@ -778,8 +782,7 @@ axislegend(ax, position=:rt)
 fig2
 ```
 
-<img src="17_pink_bollworm_files/figure-commonmark/cell-11-output-1.png"
-width="800" height="500" />
+![](17_pink_bollworm_files/figure-commonmark/cell-11-output-1.png)
 
 ## Northern Range Boundary
 
@@ -863,8 +866,7 @@ axislegend(ax, position=:rt)
 fig3
 ```
 
-<img src="17_pink_bollworm_files/figure-commonmark/cell-12-output-1.png"
-width="800" height="450" />
+![](17_pink_bollworm_files/figure-commonmark/cell-12-output-1.png)
 
 ## Policy Implications
 

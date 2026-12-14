@@ -361,7 +361,6 @@ for (label, d) in [("Jan (dry)", 15), ("Apr (onset)", 100),
 end
 ```
 
-
     --- West African Savanna Weather ---
       Jan (dry): T=24.0°C, Rad=15.2 MJ/m²
       Apr (onset): T=27.0°C, Rad=20.5 MJ/m²
@@ -475,7 +474,7 @@ function simulate_tritrophic(weather, n_days;
 end
 ```
 
-    Main.Notebook.simulate_tritrophic
+    simulate_tritrophic (generic function with 1 method)
 
 ## 7. Simulation: Mealybug Without Biocontrol
 
@@ -497,10 +496,10 @@ end
 ```
 
     --- Mealybug WITHOUT Biocontrol ---
-    Peak immatures + adults: 15000.0 per plant (day 111)
-      Year 1: mean 8060.0 per plant, mean φ = 0.912
-      Year 2: mean 10400.0 per plant, mean φ = 0.889
-      Year 3: mean 10400.0 per plant, mean φ = 0.889
+    Peak immatures + adults: 11600.0 per plant (day 106)
+      Year 1: mean 7930.0 per plant, mean φ = 0.907
+      Year 2: mean 10200.0 per plant, mean φ = 0.885
+      Year 3: mean 10200.0 per plant, mean φ = 0.885
 
 ## 8. Simulation: With Parasitoid Biocontrol
 
@@ -528,11 +527,11 @@ println("Tuber dry matter after $N_YEARS years: $(round(res_nobc.tuber[end] / 10
 
     --- Tritrophic Simulation Results (immatures + adults per plant) ---
     Year | No biocontrol | With E. lopezi | Ratio | E. lopezi after release (mean, min)
-      1  |        8060.0 |         4250.0 | 0.527 | 1450.0, 2.08
-      2  |       10400.0 |         1510.0 | 0.145 | 700.0, 185.0
-      3  |       10400.0 |         1530.0 | 0.147 | 710.0, 206.0
-    Mean parasitism rate (years 2–3): 14.8% per day
-    Tuber dry matter after 3 years: 8.7 kg/plant without, 9.5 kg/plant with E. lopezi
+      1  |        7930.0 |         5020.0 | 0.634 | 1860.0, 2.14
+      2  |       10200.0 |         3220.0 | 0.316 | 1480.0, 269.0
+      3  |       10200.0 |         3220.0 | 0.316 | 1480.0, 269.0
+    Mean parasitism rate (years 2–3): 15.4% per day
+    Tuber dry matter after 3 years: 8.7 kg/plant without, 9.4 kg/plant with E. lopezi
 
 ## 9. Visualization
 
@@ -565,9 +564,7 @@ axislegend(ax2, position=:rb)
 fig
 ```
 
-<img
-src="12_cassava_mealybug_files/figure-commonmark/cell-11-output-1.png"
-width="900" height="750" />
+![](12_cassava_mealybug_files/figure-commonmark/cell-11-output-1.png)
 
 ### Stage-structured dynamics
 
@@ -597,9 +594,7 @@ axislegend(ax4, position=:rt)
 fig2
 ```
 
-<img
-src="12_cassava_mealybug_files/figure-commonmark/cell-12-output-1.png"
-width="900" height="700" />
+![](12_cassava_mealybug_files/figure-commonmark/cell-12-output-1.png)
 
 ## 10. Temperature Sensitivity Analysis
 
@@ -627,9 +622,9 @@ end
     --- Temperature Sensitivity (mean immatures + adults per plant, years 2–3) ---
     Scenario               | No biocontrol | With E. lopezi | Ratio
     ------------------------------------------------------------------
-      Cool highlands (-4°C)  |       12300.0 |          788.0 | 0.064
-      Standard savanna       |       10400.0 |         1520.0 | 0.146
-      Hot lowlands (+3°C)    |        9300.0 |         4320.0 | 0.465
+      Cool highlands (-4°C)  |       12000.0 |          851.0 | 0.071
+      Standard savanna       |       10200.0 |         3220.0 | 0.316
+      Hot lowlands (+3°C)    |        9150.0 |         5950.0 | 0.65
 
 ## 11. Timing of Parasitoid Introduction
 
@@ -657,9 +652,7 @@ axislegend(ax5, position=:rb)
 fig3
 ```
 
-<img
-src="12_cassava_mealybug_files/figure-commonmark/cell-14-output-1.png"
-width="800" height="500" />
+![](12_cassava_mealybug_files/figure-commonmark/cell-14-output-1.png)
 
 ## Key Insights
 
@@ -751,10 +744,10 @@ width="800" height="500" />
   host-feeding and food-web dynamics. *Entomologia Experimentalis et
   Applicata* 47:297–306.
 
-- Gutierrez AP, Neuenschwander P, van Alphen JJM (2007). A regional
-  analysis of weather-mediated competition between a parasitoid and a
-  coccinellid predator of cassava mealybug. *Environmental Entomology*
-  36:765–777.
+- Gutierrez AP, Neuenschwander P, van Alphen JJM (1993). Factors
+  affecting biological control of cassava mealybug by exotic
+  parasitoids: a ratio-dependent supply–demand driven model. *Journal of
+  Applied Ecology* 30:706–721.
 
 - Herren HR, Neuenschwander P (1991). Biological control of cassava
   pests in Africa. *Annual Review of Entomology* 36:257–283.

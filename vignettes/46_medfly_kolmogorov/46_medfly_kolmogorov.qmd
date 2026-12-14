@@ -23,7 +23,6 @@ format:
 execute:
   eval: true
   echo: true
-  warning: false
 bibliography: ../references.bib
 ---
 
@@ -542,7 +541,7 @@ for (k, T_func) in enumerate(scenario_funcs)
         environment = env_func,
         method      = FixedMeshUpwind(n_mesh = NX),
         tspan       = tspan)
-    sol = solve_pspm(prob; reltol = 1e-8, abstol = 1e-8, saveat = 1.0)
+    sol = solve_pspm(prob; reltol = 1e-6, abstol = 1e-6, saveat = 1.0)
     totals = staged_species_stage_totals(sol, medfly, NX)
     push!(solutions, sol)
     push!(all_times, sol.t)
@@ -781,7 +780,7 @@ for (i, (mname, method)) in enumerate(methods_to_compare)
         environment = env_func_current,
         method      = method,
         tspan       = tspan)
-    sol_m = solve_pspm(prob_m; reltol = 1e-8, abstol = 1e-8, saveat = 1.0)
+    sol_m = solve_pspm(prob_m; reltol = 1e-6, abstol = 1e-6, saveat = 1.0)
     totals_m = staged_species_stage_totals(sol_m, medfly, NX)
     total_all_m = vec(sum(totals_m, dims = 2))
     lines!(ax_mc, collect(sol_m.t), total_all_m,

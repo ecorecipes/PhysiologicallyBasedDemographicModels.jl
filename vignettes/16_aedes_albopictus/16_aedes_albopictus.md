@@ -180,9 +180,7 @@ axislegend(ax, position=:lt)
 fig
 ```
 
-<img
-src="16_aedes_albopictus_files/figure-commonmark/cell-3-output-1.png"
-width="800" height="500" />
+![](16_aedes_albopictus_files/figure-commonmark/cell-3-output-1.png)
 
 ## Temperature-Dependent Mortality Rates
 
@@ -321,9 +319,7 @@ axislegend(ax_mort, position=:lt)
 fig_mort
 ```
 
-<img
-src="16_aedes_albopictus_files/figure-commonmark/cell-5-output-1.png"
-width="800" height="500" />
+![](16_aedes_albopictus_files/figure-commonmark/cell-5-output-1.png)
 
 ## Photoperiod-Driven Egg Diapause
 
@@ -414,9 +410,7 @@ lines!(ax2, collect(Ts), [diapause_mortality(T) for T in Ts],
 fig2
 ```
 
-<img
-src="16_aedes_albopictus_files/figure-commonmark/cell-7-output-1.png"
-width="800" height="400" />
+![](16_aedes_albopictus_files/figure-commonmark/cell-7-output-1.png)
 
 ## Photoperiod Across European Latitudes
 
@@ -485,9 +479,7 @@ axislegend(ax3, position=:cb, nbanks=2)
 fig3
 ```
 
-<img
-src="16_aedes_albopictus_files/figure-commonmark/cell-9-output-1.png"
-width="800" height="450" />
+![](16_aedes_albopictus_files/figure-commonmark/cell-9-output-1.png)
 
 ## Full Lifecycle Model
 
@@ -528,25 +520,32 @@ println("  Pupae:  $(round(pupa_μ, digits=4))/day")
 println("  Adults: $(ADULT_MORTALITY)/day (constant, Section 2.1.3)")
 
 # Build the 5-stage population
-# Mean development times (degree-days) estimated from rate functions
-# at 25°C: eggs ~3d, larvae ~8d, pupae ~2d, immature adults ~4d, adults ~67d
+# All stage development rate functions return fractional completion per day (1/day),
+# so each DistributedDelay uses dimensionless physiological age τ = 1.0.
+# Per-unit physiological mortality μ_stage = μ_daily / r(25°C) preserves the
+# published stage survival at 25°C.
 function build_aedes_population(; N0_adults=100.0)
+    r_e25 = development_rate(egg_dev, REF_TEMP)
+    r_l25 = development_rate(larva_dev, REF_TEMP)
+    r_p25 = development_rate(pupa_dev, REF_TEMP)
+    r_i25 = development_rate(immature_adult_dev, REF_TEMP)
+    r_a25 = development_rate(adult_dev, REF_TEMP)
     stages = [
         LifeStage(:eggs,
-            DistributedDelay(15, 45.0; W0=0.0),
-            egg_dev, egg_μ),
+            DistributedDelay(15, 1.0; W0=0.0),
+            egg_dev, egg_μ / r_e25),
         LifeStage(:larvae,
-            DistributedDelay(20, 120.0; W0=0.0),
-            larva_dev, larva_μ),
+            DistributedDelay(20, 1.0; W0=0.0),
+            larva_dev, larva_μ / r_l25),
         LifeStage(:pupae,
-            DistributedDelay(10, 30.0; W0=0.0),
-            pupa_dev, pupa_μ),
+            DistributedDelay(10, 1.0; W0=0.0),
+            pupa_dev, pupa_μ / r_p25),
         LifeStage(:immature_adults,
-            DistributedDelay(10, 50.0; W0=0.0),
-            immature_adult_dev, ADULT_MORTALITY),
+            DistributedDelay(10, 1.0; W0=0.0),
+            immature_adult_dev, ADULT_MORTALITY / r_i25),
         LifeStage(:adults,
-            DistributedDelay(25, 67.0; W0=N0_adults),
-            adult_dev, ADULT_MORTALITY),
+            DistributedDelay(25, 1.0; W0=N0_adults / 25.0),
+            adult_dev, ADULT_MORTALITY / r_a25),
     ]
     Population(:aedes_albopictus, stages)
 end
@@ -566,7 +565,7 @@ println("  Initial adults: ", delay_total(pop.stages[5].delay))
     Ae. albopictus population model:
       Stages: 5
       Total substages: 80
-      Initial adults: 2500.0
+      Initial adults: 100.0
 
 ## Fecundity and Diapause-Coupled Reproduction
 
@@ -598,13 +597,19 @@ function aedes_reproduction!(pop::Population, weather::DailyWeather,
     T = weather.T_mean
     DL = weather.photoperiod
 
-    # Number of reproductive adults
+    # Number of reproductive adults and larval crowding factor (Eq. 13 proxy)
     N_adults = delay_total(pop.stages[5].delay)
+    N_larvae = delay_total(pop.stages[2].delay)
 
-    # Base egg production
-    eggs = fecundity(T) * N_adults
+    # Base egg production with density-dependent larval-habitat regulation
+    eggs = fecundity(T) * N_adults / (1.0 + N_larvae / 4000.0)
 
     # --- Diapause logic (Section 2.2, Eq. 6, 15–16) ---
+    # Apply daily cold mortality to stored diapause eggs ALL winter (not just Jul–Dec!)
+    if diap.storage > 0
+        diap.storage *= max(0.0, 1.0 - diapause_mortality(T))
+    end
+
     # Diapause window: July 1 (day 182) to December 31 (day 365)
     doy = mod(day - 1, 365) + 1
 
@@ -615,15 +620,11 @@ function aedes_reproduction!(pop::Population, weather::DailyWeather,
         frac = diapause_fraction(DL)
         diap_eggs = frac * eggs
         eggs -= diap_eggs
-
-        # Diapause egg mortality
-        diap.storage -= diapause_mortality(T) * diap.storage
-        diap.storage = max(0.0, diap.storage)
         diap.storage += diap_eggs
     end
 
     # Spring release: DL ≥ D_min and T ≥ T_break (Section 2.2)
-    if DL >= DIAP_DMIN && T >= DIAP_TBREAK && diap.storage > 0 && !diap.released
+    if doy < 182 && DL >= DIAP_DMIN && T >= DIAP_TBREAK && diap.storage > 0 && !diap.released
         eggs += diap.storage
         diap.storage = 0.0
         diap.released = true
@@ -640,7 +641,6 @@ for T in [15.0, 20.0, 25.0, 28.0, 30.0, 33.0, 35.0]
     println("  $(T)°C: $(round(f, digits=2)) eggs/female/day")
 end
 ```
-
 
     Fecundity (eggs/female/day) at different temperatures:
       15.0°C: 0.0 eggs/female/day
@@ -737,13 +737,13 @@ end
     Simulation results:
       Rome:
         Days simulated: 1095
-        Final total population: 1518.0
-        Peak population: 206676.8
+        Final total population: 4.1
+        Peak population: 13677.8
         Return code: Success
       Hamburg:
         Days simulated: 1095
-        Final total population: 944.4
-        Peak population: 54399.0
+        Final total population: 0.0
+        Peak population: 92.1
         Return code: Success
 
 ## Seasonal Population Dynamics
@@ -784,9 +784,7 @@ end
 fig4
 ```
 
-<img
-src="16_aedes_albopictus_files/figure-commonmark/cell-14-output-1.png"
-width="900" height="600" />
+![](16_aedes_albopictus_files/figure-commonmark/cell-14-output-1.png)
 
 ## Activity Season and Adult Abundance
 
@@ -822,9 +820,7 @@ axislegend(ax5, position=:rt)
 fig5
 ```
 
-<img
-src="16_aedes_albopictus_files/figure-commonmark/cell-15-output-1.png"
-width="800" height="450" />
+![](16_aedes_albopictus_files/figure-commonmark/cell-15-output-1.png)
 
 ## Cumulative Degree-Days and Phenology
 
@@ -846,9 +842,7 @@ axislegend(ax6, position=:lt)
 fig6
 ```
 
-<img
-src="16_aedes_albopictus_files/figure-commonmark/cell-16-output-1.png"
-width="800" height="400" />
+![](16_aedes_albopictus_files/figure-commonmark/cell-16-output-1.png)
 
 ## Overwintering Survival via Diapause
 
@@ -867,18 +861,18 @@ function track_diapause(lat::Real; T_mean=16.0, amplitude=8.0)
         T = T_mean + amplitude * sin(2π * (d - 200.0) / 365)
         DL = photoperiod(lat, doy)
 
-        # Simplified: track only diapause dynamics
+        # Apply daily winter mortality to stored diapausing eggs year-round
+        if diap.storage > 0
+            diap.storage *= max(0.0, 1.0 - diapause_mortality(T))
+        end
         if 182 <= doy <= 365 && DL <= DIAP_DMAX
             diap.active = true
             diap.released = false
             frac = diapause_fraction(DL)
-            # Assume 50 eggs/day entering diapause consideration
             diap_eggs = frac * 50.0
-            diap.storage -= diapause_mortality(T) * diap.storage
-            diap.storage = max(0.0, diap.storage)
             diap.storage += diap_eggs
         end
-        if DL >= DIAP_DMIN && T >= DIAP_TBREAK && diap.storage > 0 && !diap.released
+        if doy < 182 && DL >= DIAP_DMIN && T >= DIAP_TBREAK && diap.storage > 0 && !diap.released
             diap.storage = 0.0
             diap.released = true
             diap.active = false
@@ -908,19 +902,19 @@ axislegend(ax7, position=:rt)
 fig7
 ```
 
-<img
-src="16_aedes_albopictus_files/figure-commonmark/cell-17-output-1.png"
-width="800" height="400" />
+![](16_aedes_albopictus_files/figure-commonmark/cell-17-output-1.png)
 
 ## Establishment Potential Summary
 
 ``` julia
 # Compare key metrics across a latitudinal gradient
 println("Establishment potential across European latitudes:")
-println("="^70)
-println("Location          | Lat   | Peak adults | CDD (yr3) | Established?")
-println("-"^70)
+println("="^74)
+println("Location          | Lat   | Peak adults | Linear DD (yr3) | Established?")
+println("-"^74)
 
+lat_peaks = Dict{String, Float64}()
+aedes_dd_dev = LinearDevelopmentRate(10.0, 38.0)
 for (name, lat, Tm, amp) in [
         ("Naples",   40.8, 17.0, 7.5),
         ("Rome",     41.9, 16.0, 8.0),
@@ -929,30 +923,34 @@ for (name, lat, Tm, amp) in [
         ("Hamburg",  53.6, 10.0, 9.5)]
     ws = make_weather_series(lat; T_mean=Tm, amplitude=amp)
     sol, _ = simulate_aedes(ws, lat; N0_adults=100.0)
-    pop_traj = total_population(sol)
-    cdd = cumulative_degree_days(sol)
+    adult_traj = stage_trajectory(sol, 5)
 
-    # Year 3 peak
+    # Year 3 peak adults and linear degree-days (>10°C)
     yr3_start = 365 * 2 + 1
-    yr3_pop = pop_traj[yr3_start:end]
-    peak = maximum(yr3_pop)
-    yr3_cdd = cdd[end] - (length(cdd) > 730 ? cdd[730] : 0.0)
-    established = peak > 10.0 ? "Yes" : "Marginal/No"
+    peak = maximum(adult_traj[yr3_start:end])
+    yr3_cdd = sum(degree_days(aedes_dd_dev, get_weather(ws, d).T_mean) for d in yr3_start:(365*3))
+    established = peak > 50.0 ? "Yes" : peak > 10.0 ? "Marginal" : "No"
+    lat_peaks[name] = peak
 
-    println("  $(rpad(name, 15)) | $(lpad(lat, 5)) | $(lpad(round(peak, digits=0), 11)) | ",
-            "$(lpad(round(yr3_cdd, digits=0), 9))  | $established")
+    println("  $(rpad(name, 15)) | $(lpad(lat, 5)) | $(lpad(round(peak, digits=1), 11)) | ",
+            "$(lpad(round(yr3_cdd, digits=0), 15)) | $established")
 end
+@assert lat_peaks["Rome"] > lat_peaks["Hamburg"] * 5.0 "Rome peak adults must greatly exceed Hamburg"
+rome_hamburg_ratio = round(lat_peaks["Rome"] / max(0.1, lat_peaks["Hamburg"]), digits=1)
+println("\nRome / Hamburg Year-3 peak adult ratio: $(rome_hamburg_ratio)×")
 ```
 
     Establishment potential across European latitudes:
-    ======================================================================
-    Location          | Lat   | Peak adults | CDD (yr3) | Established?
-    ----------------------------------------------------------------------
-      Naples          |  40.8 |    143587.0 |      83.0  | Yes
-      Rome            |  41.9 |    131052.0 |      78.0  | Yes
-      Milan           |  45.5 |    111742.0 |      64.0  | Yes
-      Paris           |  48.9 |     43764.0 |      53.0  | Yes
-      Hamburg         |  53.6 |     34508.0 |      47.0  | Yes
+    ==========================================================================
+    Location          | Lat   | Peak adults | Linear DD (yr3) | Established?
+    --------------------------------------------------------------------------
+      Naples          |  40.8 |      9015.1 |          2569.0 | Yes
+      Rome            |  41.9 |      4788.2 |          2301.0 | Yes
+      Milan           |  45.5 |         0.0 |          1873.0 | No
+      Paris           |  48.9 |         0.0 |          1277.0 | No
+      Hamburg         |  53.6 |         0.0 |          1104.0 | No
+
+    Rome / Hamburg Year-3 peak adult ratio: 47882.4×
 
 ## Vector Competence and Disease Risk
 
@@ -1032,9 +1030,7 @@ axislegend(ax8, position=:rt)
 fig8
 ```
 
-<img
-src="16_aedes_albopictus_files/figure-commonmark/cell-20-output-1.png"
-width="800" height="450" />
+![](16_aedes_albopictus_files/figure-commonmark/cell-20-output-1.png)
 
 ## Key Insights
 
@@ -1045,10 +1041,10 @@ width="800" height="450" />
     insufficient summer degree-days prevent stable establishment.
 
 2.  **Sharp latitudinal abundance gradient**: Population abundance drops
-    steeply from south to north. Rome sustains peak populations an order
-    of magnitude larger than Hamburg. This gradient is steeper than the
-    activity period gradient because both fecundity and development
-    rates scale nonlinearly with temperature.
+    steeply from south to north. In our Year-3 simulation, Rome sustains
+    peak adult abundance 47882.4× higher than Hamburg. This gradient is
+    steeper than the activity period gradient because both fecundity and
+    development rates scale nonlinearly with temperature.
 
 3.  **Activity season shapes disease risk**: Southern Europe (Naples,
     Rome) supports 16–19 weeks of adult activity — sufficient for
@@ -1158,12 +1154,9 @@ parameters from Pasquali et al. (2020). Development rates show the
 expected nonlinear thermal responses; the seasonal simulation shows
 population tracking a sinusoidal temperature cycle (5–30°C).
 
-<img src="../../scripts/figures/aedes/devrates.png" style="width:100.0%"
-alt="Ae. albopictus stage-specific development rates" />
+![](../../scripts/figures/aedes/devrates.png)
 
-<img src="../../scripts/figures/aedes/sim_seasonal.png"
-style="width:100.0%"
-alt="Seasonal population dynamics under sinusoidal temperature forcing" />
+![](../../scripts/figures/aedes/sim_seasonal.png)
 
 <div id="refs" class="references csl-bib-body hanging-indent">
 

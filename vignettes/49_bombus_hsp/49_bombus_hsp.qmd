@@ -23,7 +23,6 @@ format:
 execute:
   eval: true
   echo: true
-  warning: false
 bibliography: ../references.bib
 ---
 
@@ -159,37 +158,39 @@ const τ_GYNE = 30.0      # days to gyne emergence
 const φ_BROOD = 1.0/9.0  # day⁻¹ brood pupation rate
 
 # Queen egg-laying
-const L_MAX = 12.0       # max eggs/day (bumblebee queen, lower than honeybee)
-const w_HALF = 100.0     # half-saturation for eclosion (colony size)
+const L_MAX = 18.0       # max eggs/day (bumblebee queen during peak ergonomic phase)
+const w_HALF = 40.0      # half-saturation for eclosion (colony size)
+const Q_NURSE = 20.0     # founding queen nursing/incubation equivalent
 
 # Forager dynamics
 const x_MAX = 0.25       # day⁻¹ max recruitment rate (hive → forager)
 const σ_INHIB = 0.75     # social inhibition strength
 
 # Baseline mortality
-const μ_H_BASE = 0.02    # day⁻¹ hive bee mortality
-const μ_F_BASE = 0.05    # day⁻¹ forager mortality (higher due to predation/flight)
+const μ_H_BASE = 0.015   # day⁻¹ hive bee mortality
+const μ_F_BASE = 0.045   # day⁻¹ forager mortality (higher due to predation/flight)
 const μ_Q = 0.0154       # day⁻¹ queen mortality
 
 # Food dynamics
-const c_FORAGE = 0.6     # ml nectar/forager/day (at full activity)
+const c_FORAGE = 0.35    # g nectar/pollen equivalent per forager per day
 const γ_ADULT = 0.007    # g/day consumption per adult
 const γ_BROOD = 0.018    # g/day consumption per brood
-const b_HALF = 500.0     # g food half-saturation
+const b_HALF = 50.0      # g food half-saturation (bumblebee colony scale)
 
 # Thermal parameters
 const T_BASE_DEV = 8.0   # °C lower development threshold
 const T_OPT_NEST = 30.0  # °C optimal nest temperature
-const T_STRESS_FORAGE = 32.0  # °C foraging impairment onset
+const T_STRESS_FORAGE = 31.0  # °C daytime foraging heat-stress onset
 const T_FORAGE_MIN = 5.0      # °C minimum foraging temperature
 const T_FORAGE_MAX = 38.0     # °C maximum foraging temperature
 const CTMAX_BASE = 44.0       # °C baseline worker CTmax (thorax)
+const DTR_DAY_OFFSET = 6.0    # °C daytime peak foraging temperature above daily mean
 
 # Nest thermoregulation
-const α_NEST = 0.02      # day⁻¹ heat exchange rate
-const β_META = 0.002     # °C/day/worker metabolic heating
-const COOL_CAP = 0.001   # °C/day/worker cooling capacity
-const T_COOL_ONSET = 35.0  # °C active cooling threshold
+const α_NEST = 0.12      # day⁻¹ heat exchange rate
+const β_META = 0.004     # °C/day/worker metabolic heating
+const COOL_CAP = 0.002   # °C/day/worker cooling capacity
+const T_COOL_ONSET = 33.0  # °C active cooling threshold
 
 println("\nColony parameters (B. terrestris):")
 println("  Brood period: $(τ_BROOD) days")
@@ -260,7 +261,7 @@ Worker mortality increases quadratically above the stress threshold.
 GM bees shift this threshold upward but pay a baseline longevity cost.
 
 ```{julia}
-const k_HEAT = 0.005  # °C⁻² heat stress mortality coefficient
+const k_HEAT = 0.015  # °C⁻² heat stress mortality coefficient
 
 function worker_mortality(T_air, genotype::Genotype; is_forager=false)
     base = is_forager ? μ_F_BASE : μ_H_BASE
@@ -327,9 +328,9 @@ function queen_egg_rate(t, N_total, food, genotype::Genotype)
         (280 - day) / 40.0
     end
 
-    # Food and colony size dependence
+    # Food and colony size dependence (queen lays even during early founding)
     food_factor = food^2 / (food^2 + b_HALF^2)
-    colony_factor = N_total / (N_total + w_HALF)
+    colony_factor = (N_total + Q_NURSE) / (N_total + w_HALF)
 
     # Genotype-specific fecundity
     return L_MAX * genotype.fec_penalty * seasonal * food_factor * colony_factor
@@ -378,44 +379,49 @@ function bombus_colony!(du, u, p, t)
     (; genotype, T_func) = p
 
     T_air = T_func(t)
-    N_total = max(B + H + F, 1.0)
+    T_forage = T_air + DTR_DAY_OFFSET  # daytime temperature experienced by foragers
+    B_pos = max(B, 0.0)
+    H_pos = max(H, 0.0)
+    F_pos = max(F, 0.0)
+    food_pos = max(food, 0.0)
 
     # Queen egg-laying
-    L = queen_egg_rate(t, H + F, food, genotype)
+    L = queen_egg_rate(t, H_pos + F_pos, food_pos, genotype)
 
-    # Brood survival (food × nursing care × nest temperature)
-    food_surv = food^2 / (food^2 + b_HALF^2)
-    nurse_surv = H / (H + max(B, 1.0) * 0.5)
+    # Brood survival (food × nursing care including queen × nest temperature)
+    food_surv = food_pos^2 / (food_pos^2 + b_HALF^2)
+    nurse_surv = (H_pos + Q_NURSE) / (H_pos + Q_NURSE + max(B_pos, 1.0) * 0.4)
     nest_surv = brood_survival(T_nest, genotype)
     S = food_surv * nurse_surv * nest_surv
 
     # Hive → forager recruitment (social inhibition)
-    R = max(0.0, x_MAX - σ_INHIB * F / (F + H + 1.0))
+    R = max(0.0, x_MAX - σ_INHIB * F_pos / (F_pos + H_pos + 1.0))
 
-    # Mortality rates (genotype-specific)
-    μ_H = worker_mortality(T_air, genotype; is_forager=false)
-    μ_F = worker_mortality(T_air, genotype; is_forager=true)
+    # Mortality rates (genotype-specific; foragers experience daytime peak T_forage)
+    μ_H = worker_mortality(T_nest, genotype; is_forager=false)
+    μ_F = worker_mortality(T_forage, genotype; is_forager=true)
 
-    # Food collection (temperature-dependent foraging efficiency)
-    η = foraging_efficiency(T_air, genotype)
-    collection = c_FORAGE * η * F
-    consumption = γ_ADULT * (H + F) + γ_BROOD * B
+    # Food collection (temperature-dependent daytime foraging efficiency)
+    η = foraging_efficiency(T_forage, genotype)
+    collection = c_FORAGE * η * F_pos
+    consumption = γ_ADULT * (H_pos + F_pos) + γ_BROOD * B_pos
 
-    # Nest thermoregulation
-    heating = β_META * genotype.met_cost * (H + 0.3 * F)  # hive bees contribute more
+    # Nest thermoregulation (queen + workers maintain nest warmth in cool spring)
+    queen_heat = 0.25 * max(0.0, T_OPT_NEST - T_nest)
+    heating = β_META * genotype.met_cost * (H_pos + 0.3 * F_pos) + queen_heat
     cooling_val = if T_nest > T_COOL_ONSET
-        COOL_CAP * H * (T_nest - T_COOL_ONSET)
+        COOL_CAP * (H_pos + 10.0) * (T_nest - T_COOL_ONSET)
     else
         0.0
     end
     dT_nest = α_NEST * (T_air - T_nest) + heating - cooling_val
 
     # ODEs
-    du[1] = L * S - φ_BROOD * B                              # dB/dt
-    du[2] = φ_BROOD * B - H * R - μ_H * H                    # dH/dt
-    du[3] = H * R - μ_F * F                                   # dF/dt
-    du[4] = max(-food, collection - consumption)               # df/dt (non-negative food)
-    du[5] = dT_nest                                            # dT_nest/dt
+    du[1] = L * S - φ_BROOD * B_pos                          # dB/dt
+    du[2] = φ_BROOD * B_pos - H_pos * R - μ_H * H_pos        # dH/dt
+    du[3] = H_pos * R - μ_F * F_pos                          # dF/dt
+    du[4] = max(-food_pos, collection - consumption)         # df/dt (non-negative food)
+    du[5] = dT_nest                                          # dT_nest/dt
 end
 ```
 
@@ -466,9 +472,9 @@ climate scenarios, running from colony founding (day 90) through
 senescence (day 280).
 
 ```{julia}
-# Initial conditions: queen founding with small brood
-u0 = [5.0, 1.0, 0.0, 200.0, 25.0]  # B, H, F, food (g), T_nest (°C)
-tspan = (60.0, 310.0)  # season: March through October
+# Initial conditions: queen founding with first brood cohort & initial workers
+u0 = [15.0, 10.0, 5.0, 120.0, 29.0]  # B, H, F, food (g), T_nest (°C)
+tspan = (90.0, 300.0)  # season: spring colony founding (day 90) through autumn senescence
 
 # Run all combinations
 results = Dict()
@@ -575,17 +581,22 @@ println("Colony Fitness Summary")
 println("="^80)
 println("Climate             | Genotype | Peak Workers | Forager-Days | Food Surplus | Gyne Index")
 println("-"^80)
+fit_summary = Dict{Tuple{String,String}, Any}()
 for (clim_label, _, _) in climates
     for g in [WW, WG, GG]
         sol = results[(clim_label, g.name)]
         fit = colony_fitness(sol)
+        fit_summary[(clim_label, g.name)] = fit
         println("$(rpad(clim_label, 20))| $(rpad(g.name, 9))| " *
                 "$(rpad(round(fit.peak_workers, digits=1), 13))| " *
                 "$(rpad(round(fit.forager_days, digits=0), 13))| " *
                 "$(rpad(round(fit.food_surplus, digits=0), 13))| " *
                 "$(round(fit.gyne_index, digits=1))")
+        @assert fit.peak_workers > 10.0 "Colony ($clim_label, $(g.name)) should produce viable workers"
     end
 end
+@assert fit_summary[(climates[1][1], "WW")].forager_days > fit_summary[(climates[1][1], "GG")].forager_days "Under current climate, WW should outperform GG due to pleiotropic costs"
+@assert fit_summary[(climates[4][1], "GG")].forager_days > fit_summary[(climates[4][1], "WW")].forager_days "Under +6°C warming, GG should outperform WW due to thermal tolerance"
 ```
 
 ## Genotype Advantage as a Function of Warming
@@ -634,12 +645,13 @@ hlines!(ax2, [0.0], color=:gray50, linestyle=:dash, linewidth=1.5)
 
 # Find crossover temperature
 crossover_idx = findfirst(i -> advantage[i] > 0 && i > 1, eachindex(advantage))
+T_cross = crossover_idx !== nothing ? T_means[crossover_idx] : NaN
 if crossover_idx !== nothing
-    T_cross = T_means[crossover_idx]
     vlines!(ax2, [T_cross], color=:firebrick, linestyle=:dot, linewidth=1.5)
     text!(ax2, T_cross + 0.3, -5.0, text="crossover ≈ $(round(T_cross, digits=1))°C",
           fontsize=12, color=:firebrick)
 end
+@assert !isnan(T_cross) "There should be a warming crossover temperature where GG overtakes WW"
 
 linkxaxes!(ax1, ax2)
 fig
@@ -679,9 +691,9 @@ function daily_pollination(sol, T_func, genotype)
         t = sol.t[i]
         day = mod(t, 365.0)
         if BLOOM_START ≤ day ≤ BLOOM_END
-            F = sol.u[i][3]
-            T_air = T_func(t)
-            η = foraging_efficiency(T_air, genotype)
+            F = max(0.0, sol.u[i][3])
+            T_forage = T_func(t) + DTR_DAY_OFFSET
+            η = foraging_efficiency(T_forage, genotype)
             V = F * η * v_0
             yield_frac = 1.0 - exp(-β_POLL * V)
             push!(poll, yield_frac * Y_MAX)
@@ -890,14 +902,13 @@ fig
 ### Key Findings
 
 1. **Pleiotropic costs dominate under current climate**: At mean
-   temperatures below ~18 °C, the 8% metabolic cost and 13% fecundity
-   reduction of constitutive HSP70 overexpression outweigh the thermal
-   tolerance benefit. GM colonies produce fewer workers and less food
-   surplus than wild-type.
+   temperatures below the crossover (`{julia} round(T_cross, digits=1)` °C), the 8% metabolic cost, 13% fecundity
+   reduction, and 15% longevity penalty of constitutive HSP70 overexpression outweigh the thermal
+   tolerance benefit. GM colonies produce fewer workers and fewer forager-days than wild-type.
 
 2. **Crossover temperature**: The GM advantage emerges only when mean
-   annual temperatures exceed approximately 18–20 °C — corresponding to
-   +3–5 °C warming above current northern European conditions. The
+   annual temperatures exceed approximately `{julia} round(T_cross, digits=1)` °C — corresponding to
+   substantial warming above current northern European conditions. The
    heterozygote (WG) provides a partial benefit with reduced cost.
 
 3. **Heatwave resilience**: Even at moderate mean temperatures, GM

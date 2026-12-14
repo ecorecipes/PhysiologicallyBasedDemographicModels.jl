@@ -211,7 +211,6 @@ for T in [10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 38.0]
 end
 ```
 
-
     Olive carbon balance components:
     ======================================================================
       Temp (°C) | Photo rate | Resp rate  | Net C gain | Resp/Photo
@@ -264,7 +263,6 @@ println("  Substages:  ", n_substages(olive))
 println("  Initial DM: ", round(total_population(olive), digits=1), " g/tree")
 ```
 
-
     Olive canopy population structure:
       Stages:     4
       Substages:  100
@@ -315,7 +313,6 @@ for T in [12.0, 18.0, 22.0, 25.0, 30.0, 35.0, 38.0]
 end
 ```
 
-
     Photosynthate allocation under temperature stress:
     ===========================================================================
       Temp  | Supply | Maint. | Veg.  | Root  | Fruit | Reserve | S/D
@@ -362,7 +359,6 @@ for (label, ΔT) in [("Baseline", 0.0), ("+1°C", 1.0), ("+2°C", 2.0), ("+3°C"
             "$(lpad(round(pct, digits=1), 12))%    | $status")
 end
 ```
-
 
     Vernalization: chill hour accumulation (Nov–Feb):
     =================================================================
@@ -489,7 +485,6 @@ for T in [10.0, 15.0, 20.0, 25.0, 28.0, 30.0, 33.0, 35.0, 38.0]
 end
 ```
 
-
     Olive fly temperature-dependent mortality:
     =======================================================
       Temp (°C) | Immature μ/day | Adult μ/day | Ratio
@@ -517,12 +512,13 @@ fruit is present and susceptible (post pit-hardening, ~900 DD above 9.1
 ``` julia
 k_fly = 20  # Substages per stage
 
-# Stage durations (DD above 10°C) from Gutierrez et al. (2009) / Wang et al. (2009)
+# Stage durations (DD above 10°C) from Gutierrez et al. (2009) / Ponti et al. (2009)
+# Use `fly_linear` (units: DD/day) to match `τ` in degree-days.
 fly_stages = [
-    LifeStage(:egg,   DistributedDelay(k_fly, FLY_DD_EGG;   W0=0.0),  fly_dev, 0.010),
-    LifeStage(:larva, DistributedDelay(k_fly, FLY_DD_LARVA; W0=0.0),  fly_dev, 0.008),
-    LifeStage(:pupa,  DistributedDelay(k_fly, FLY_DD_PUPA;  W0=0.0),  fly_dev, 0.005),
-    LifeStage(:adult, DistributedDelay(k_fly, FLY_DD_ADULT; W0=0.0),  fly_dev, 0.003),
+    LifeStage(:egg,   DistributedDelay(k_fly, FLY_DD_EGG;   W0=0.0), fly_linear, 0.0020),
+    LifeStage(:larva, DistributedDelay(k_fly, FLY_DD_LARVA; W0=0.0), fly_linear, 0.0015),
+    LifeStage(:pupa,  DistributedDelay(k_fly, FLY_DD_PUPA;  W0=0.0), fly_linear, 0.0010),
+    LifeStage(:adult, DistributedDelay(k_fly, FLY_DD_ADULT; W0=0.0), fly_linear, 0.0015),
 ]
 fly = Population(:olive_fly, fly_stages)
 
@@ -551,14 +547,13 @@ for T in [15.0, 18.0, 20.0, 22.0, 25.0, 28.0, 30.0, 33.0]
 end
 ```
 
-
     Olive fly lifecycle structure:
       Stages:    4
       Substages: 80
-        1. egg: τ=50.0 DD, k=20, μ=0.01/DD
-        2. larva: τ=170.0 DD, k=20, μ=0.008/DD
-        3. pupa: τ=200.0 DD, k=20, μ=0.005/DD
-        4. adult: τ=500.0 DD, k=20, μ=0.003/DD
+        1. egg: τ=50.0 DD, k=20, μ=0.002/DD
+        2. larva: τ=170.0 DD, k=20, μ=0.0015/DD
+        3. pupa: τ=200.0 DD, k=20, μ=0.001/DD
+        4. adult: τ=500.0 DD, k=20, μ=0.0015/DD
 
     Fecundity (eggs/female/day) vs temperature:
       T= 15.0°C: 1.35 eggs/day (≈54.0 lifetime at 15.0°C)
@@ -600,7 +595,6 @@ for fruit_supply in [20.0, 100.0, 300.0, 500.0, 1000.0, 2000.0]
 end
 ```
 
-
     Fly oviposition: supply/demand functional response:
     =================================================================
       Fruit supply | Fly demand | Acquisition | S/D ratio | Infested %
@@ -632,20 +626,42 @@ olive_sim = Population(:olive, [
     LifeStage(:fruit, DistributedDelay(k, 1400.0; W0=0.0),   olive_dev, 0.001),
 ])
 
-# Olive fly with overwintering adults
+# Olive fly with overwintering adults (linear DD/day matched to τ in DD)
 fly_sim = Population(:olive_fly, [
-    LifeStage(:egg,   DistributedDelay(k_fly, FLY_DD_EGG;   W0=0.0),   fly_dev, 0.010),
-    LifeStage(:larva, DistributedDelay(k_fly, FLY_DD_LARVA; W0=0.0),   fly_dev, 0.008),
-    LifeStage(:pupa,  DistributedDelay(k_fly, FLY_DD_PUPA;  W0=0.0),   fly_dev, 0.005),
-    LifeStage(:adult, DistributedDelay(k_fly, FLY_DD_ADULT; W0=50.0),  fly_dev, 0.003),
+    LifeStage(:egg,   DistributedDelay(k_fly, FLY_DD_EGG;   W0=0.0),  fly_linear, 0.0020),
+    LifeStage(:larva, DistributedDelay(k_fly, FLY_DD_LARVA; W0=0.0),  fly_linear, 0.0015),
+    LifeStage(:pupa,  DistributedDelay(k_fly, FLY_DD_PUPA;  W0=0.0),  fly_linear, 0.0010),
+    LifeStage(:adult, DistributedDelay(k_fly, FLY_DD_ADULT; W0=2.5),  fly_linear, 0.0015),
 ])
 
 # Simulate full year under Sardinia baseline climate
 prob_olive = PBDMProblem(olive_sim, sardinia_weather, (1, 365))
 sol_olive = solve(prob_olive, DirectIteration())
+cdd_olive_vec = cumulative_degree_days(sol_olive)
 
-prob_fly = PBDMProblem(fly_sim, sardinia_weather, (1, 365))
-sol_fly = solve(prob_fly, DirectIteration())
+# Temperature-dependent daily fecundity (eggs/female/day; active 15–32°C, peak ~24°C)
+function fly_fecundity(T)
+    (T <= 15.0 || T >= 32.0) && return 0.0
+    return 12.0 * max(0.0, 1.0 - ((T - 24.0) / 8.5)^2)
+end
+
+# Fruit-gated oviposition: flies lay eggs only after olive pit hardening (~900 DD),
+# with a small background immigration of overwintered adults into receptive groves.
+function make_fly_repro(cdd_olive_ref)
+    return (pop, w, p, day) -> begin
+        idx = clamp(day, 1, length(cdd_olive_ref))
+        cdd_olive_ref[idx] < DD_PIT_HARDEN && return 0.0
+        adults = delay_total(pop.stages[4].delay)
+        tot = total_population(pop)
+        f = fly_fecundity(w.T_mean)
+        return 0.5 * f * 0.35 * (adults + 0.8) / (1.0 + tot / 5000.0)
+    end
+end
+
+prob_fly = PBDMProblem(DensityDependent(), fly_sim, sardinia_weather, (1, 365))
+sol_fly = solve(prob_fly, DirectIteration(); reproduction_fn = make_fly_repro(cdd_olive_vec))
+@assert cumulative_degree_days(sol_fly)[end] > 1800.0 "Olive fly should accumulate >1800 DD in Sardinia"
+@assert maximum(stage_trajectory(sol_fly, 2)) > 50.0 "Olive fly larvae must build up after pit hardening"
 
 # Track olive phenological milestones
 cdd_olive = cumulative_degree_days(sol_olive)
@@ -675,7 +691,6 @@ for (event, dd_thresh) in phenology_events
 end
 println("  Total season DD:  $(round(cdd_olive[end], digits=0))")
 ```
-
 
     Olive phenological calendar (Sardinia baseline, 15.9°C mean):
     =================================================================
@@ -715,25 +730,24 @@ println("  Final total fly population: $(round(sum(sol_fly.u[end]), digits=1))")
 println("  Cumulative fly DD: $(round(cdd_fly[end], digits=0))")
 ```
 
-
     Olive fly population dynamics (Sardinia baseline):
     ======================================================================
       Day | Temp(°C) | DD/day | Eggs    | Larvae  | Pupae   | Adults
     ----------------------------------------------------------------------
-        1 |    9.2  |   0.0 |     0.0 |     0.0 |     0.0 |  1000.0
-       30 |    9.1  |   0.0 |     0.0 |     0.0 |     0.0 |  1000.0
-       60 |   10.7  |   0.0 |     0.0 |     0.0 |     0.0 |   999.8
-       90 |   13.7  |   0.0 |     0.0 |     0.0 |     0.0 |   996.0
-      120 |   17.2  |   0.1 |     0.0 |     0.0 |     0.0 |   984.7
-      150 |   20.5  |   0.2 |     0.0 |     0.0 |     0.0 |   964.7
-      180 |   22.5  |   0.2 |     0.0 |     0.0 |     0.0 |   938.2
-      210 |   22.8  |   0.2 |     0.0 |     0.0 |     0.0 |   909.6
-      240 |   21.3  |   0.2 |     0.0 |     0.0 |     0.0 |   883.1
-      270 |   18.4  |   0.1 |     0.0 |     0.0 |     0.0 |   862.6
-      300 |   14.8  |   0.1 |     0.0 |     0.0 |     0.0 |   850.2
-      365 |    9.2  |   0.0 |     0.0 |     0.0 |     0.0 |   844.6
-      Final total fly population: 844.6
-      Cumulative fly DD: 33.0
+        1 |    9.2  |   0.0 |     0.0 |     0.0 |     0.0 |    50.0
+       30 |    9.1  |   0.0 |     0.0 |     0.0 |     0.0 |    50.0
+       60 |   10.7  |   0.6 |     0.0 |     0.0 |     0.0 |    49.4
+       90 |   13.7  |   3.6 |     0.0 |     0.0 |     0.0 |    39.0
+      120 |   17.2  |   7.1 |     0.0 |     0.0 |     0.0 |    18.8
+      150 |   20.5  |  10.4 |     0.0 |     0.0 |     0.0 |     2.0
+      180 |   22.5  |  12.4 |     5.4 |     3.6 |     0.0 |     0.0
+      210 |   22.8  |  12.8 |    25.6 |    27.7 |    15.4 |     4.7
+      240 |   21.3  |  11.4 |   191.5 |   382.5 |   170.1 |    37.4
+      270 |   18.4  |   8.5 |   915.7 |  2017.0 |   716.7 |   283.1
+      300 |   14.8  |   5.0 |    87.2 |  2501.6 |  2010.1 |   798.0
+      365 |    9.2  |   0.0 |     0.0 |   780.1 |  2472.0 |  1422.6
+      Final total fly population: 4674.7
+      Cumulative fly DD: 2202.0
 
 ## Seasonal Dynamics
 
@@ -797,9 +811,7 @@ fig1
 
 <div id="fig-olive-phenology">
 
-<img
-src="28_olive_bactrocera_files/figure-commonmark/fig-olive-phenology-output-1.png"
-width="900" height="600" />
+![](28_olive_bactrocera_files/figure-commonmark/fig-olive-phenology-output-1.png)
 
 Figure 1: Olive phenology over one growing season under Sardinia
 baseline climate. Top: daily temperature and cumulative degree-days.
@@ -867,9 +879,7 @@ fig2
 
 <div id="fig-fly-development">
 
-<img
-src="28_olive_bactrocera_files/figure-commonmark/fig-fly-development-output-1.png"
-width="900" height="400" />
+![](28_olive_bactrocera_files/figure-commonmark/fig-fly-development-output-1.png)
 
 Figure 2: Olive fly development rate curves. Left: Brière nonlinear
 model (solid) versus linear approximation (dashed) for
@@ -930,9 +940,7 @@ fig3
 
 <div id="fig-fly-fruit-coupling">
 
-<img
-src="28_olive_bactrocera_files/figure-commonmark/fig-fly-fruit-coupling-output-1.png"
-width="900" height="500" />
+![](28_olive_bactrocera_files/figure-commonmark/fig-fly-fruit-coupling-output-1.png)
 
 Figure 3: Olive fly population dynamics overlaid with fruit availability
 (Sardinia baseline). Fly adult abundance (red) tracks the availability
@@ -992,7 +1000,6 @@ for (label, ΔT) in [("Baseline", 0.0), ("+1°C", 1.0), ("+2°C", 2.0), ("+3°C"
 end
 ```
 
-
     Phenological shift (bloom timing) under Sardinia warming scenarios:
     =================================================================
       Scenario  | Bloom day | Shift | Total DD | Pit harden | Maturity
@@ -1049,7 +1056,6 @@ for (label, ΔT) in [("Baseline", 0.0), ("+1°C", 1.0), ("+2°C", 2.0), ("+3°C"
             "$(round(change_pct, digits=1))%")
 end
 ```
-
 
     Olive yield regression under warming (Sardinia):
     ======================================================================
@@ -1123,7 +1129,6 @@ for (label, ΔT) in [("Baseline", 0.0), ("+1°C", 1.0), ("+2°C", 2.0), ("+3°C"
 end
 ```
 
-
     Olive fly population under warming (Sardinia):
     ======================================================================
       Scenario  | DDa     | Bloom day | Pupae/tree | Change
@@ -1191,7 +1196,6 @@ for (label, ΔT) in [("Baseline", 0.0), ("+1°C", 1.0), ("+2°C", 2.0), ("+3°C"
 end
 ```
 
-
     Combined yield analysis: climate effect + fly damage (Sardinia):
     ================================================================================
       Scenario  | Pot. yield  | Fly density | Damage % | Actual yield | Net change
@@ -1253,9 +1257,7 @@ fig4
 
 <div id="fig-climate-scenarios">
 
-<img
-src="28_olive_bactrocera_files/figure-commonmark/fig-climate-scenarios-output-1.png"
-width="900" height="450" />
+![](28_olive_bactrocera_files/figure-commonmark/fig-climate-scenarios-output-1.png)
 
 Figure 4: Climate warming scenario comparison for the olive–olive fly
 system in Sardinia. Left: potential yield (green) and actual yield after
@@ -1313,9 +1315,7 @@ fig5
 
 <div id="fig-vernalization">
 
-<img
-src="28_olive_bactrocera_files/figure-commonmark/fig-vernalization-output-1.png"
-width="700" height="400" />
+![](28_olive_bactrocera_files/figure-commonmark/fig-vernalization-output-1.png)
 
 Figure 5: Vernalization (chill hour accumulation) under warming
 scenarios. The horizontal dashed line marks the minimum chill
@@ -1402,7 +1402,6 @@ for reg in sardinia_regions
 end
 ```
 
-
     Sardinian sub-regional analysis — Baseline vs warming:
     ===============================================================================================
       Region                  | --- Baseline ---              | --- +2°C ---                 | Yield Δ
@@ -1426,14 +1425,15 @@ println("-"^80)
 
 for reg in sardinia_regions
     sw = SinusoidalWeather(reg.T_mean, reg.amplitude; phase=200.0, radiation=20.0)
+    cdd_ol_reg = cumsum([degree_days(olive_dev, get_weather(sw, d).T_mean) for d in 1:365])
     fly_reg = Population(:olive_fly, [
-        LifeStage(:egg,   DistributedDelay(k_fly, FLY_DD_EGG;   W0=0.0),  fly_dev, 0.010),
-        LifeStage(:larva, DistributedDelay(k_fly, FLY_DD_LARVA; W0=0.0),  fly_dev, 0.008),
-        LifeStage(:pupa,  DistributedDelay(k_fly, FLY_DD_PUPA;  W0=0.0),  fly_dev, 0.005),
-        LifeStage(:adult, DistributedDelay(k_fly, FLY_DD_ADULT; W0=50.0), fly_dev, 0.003),
+        LifeStage(:egg,   DistributedDelay(k_fly, FLY_DD_EGG;   W0=0.0), fly_linear, 0.0020),
+        LifeStage(:larva, DistributedDelay(k_fly, FLY_DD_LARVA; W0=0.0), fly_linear, 0.0015),
+        LifeStage(:pupa,  DistributedDelay(k_fly, FLY_DD_PUPA;  W0=0.0), fly_linear, 0.0010),
+        LifeStage(:adult, DistributedDelay(k_fly, FLY_DD_ADULT; W0=2.5), fly_linear, 0.0015),
     ])
-    prob_reg = PBDMProblem(fly_reg, sw, (60, 330))
-    sol_reg = solve(prob_reg, DirectIteration())
+    prob_reg = PBDMProblem(DensityDependent(), fly_reg, sw, (60, 330))
+    sol_reg = solve(prob_reg, DirectIteration(); reproduction_fn = make_fly_repro(cdd_ol_reg))
     adult_traj = stage_trajectory(sol_reg, 4)
     peak_adults = maximum(adult_traj)
     final_total = sum(sol_reg.u[end])
@@ -1447,14 +1447,13 @@ for reg in sardinia_regions
 end
 ```
 
-
     Olive fly population dynamics by Sardinian sub-region:
     ================================================================================
       Region                  | Peak adults | Final total | Season DD | Net growth
     --------------------------------------------------------------------------------
-      NW Coast (Alghero)       |    1000.0  |     845.3  |    33.0  | 0.9994
-      Interior mountains       |    1000.0  |     889.9  |    23.0  | 0.9996
-      SW lowland (Campidano)   |     999.9  |     809.3  |    42.0  | 0.9992
+      NW Coast (Alghero)       |    1328.9  |    4761.6  |  2185.0  | 1.017
+      Interior mountains       |      50.0  |     192.1  |  1543.0  | 1.005
+      SW lowland (Campidano)   |    9084.4  |   25005.7  |  2703.0  | 1.0232
 
 ## Parameter Sources
 

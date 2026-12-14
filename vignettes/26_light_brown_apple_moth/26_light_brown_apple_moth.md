@@ -76,10 +76,12 @@ distribution).
 Development rate at temperature $T$ is computed using a Brière-type
 function:
 
-$$r(T) = \begin{cases}
+$$
+r(T) = \begin{cases}
 a \, T \, (T - T_L) \, \sqrt{T_U - T} & \text{if } T_L < T < T_U \\
 0 & \text{otherwise}
-\end{cases}$$
+\end{cases}
+$$
 
 where $T_L$ is the lower developmental threshold, $T_U$ is the upper
 threshold, and $a$ is a scaling constant. Daily degree-day accumulation
@@ -216,7 +218,7 @@ function heat_stress(T_max; T_crit=28.0, c_heat=0.125, r_heat=0.025)
 end
 ```
 
-    Main.Notebook.heat_stress
+    heat_stress (generic function with 1 method)
 
 ### Fecundity Model
 
@@ -239,7 +241,7 @@ function fecundity(T_mean; F_max=15.0, T_opt=20.0, T_range=12.0)
 end
 ```
 
-    Main.Notebook.fecundity
+    fecundity (generic function with 1 method)
 
 ### Synthetic Weather Generator
 
@@ -388,7 +390,7 @@ function simulate_lbam(pop::Population, weather::WeatherSeries; n0::Float64=100.
 end
 ```
 
-    Main.Notebook.simulate_lbam
+    simulate_lbam (generic function with 1 method)
 
 ### Running the Simulations
 
@@ -422,7 +424,7 @@ sim_sub  = simulate_lbam(
 )
 ```
 
-    (t = 1:1095, totals = [99.97535318764574 0.011162505595201606 0.0; 99.95078466164445 0.022287212459037038 0.0; … ; 19.899550812042612 3.7252608060938117 1.1928153813596436e-26; 19.894161721569834 3.726943169133092 1.2154469693531454e-26], stage_names = [:egg, :larva, :pupa], dd_accum = [0.01348430675900354, 0.02692841682082707, 0.04033458930717051, 0.05370509630266674, 0.0670422219897252, 0.08034826179546506, 0.09362552155018988, 0.10687631665680786, 0.1201029712705555, 0.13330781748834064  …  20.86446856238507, 20.878413715901793, 20.892299073235048, 20.906126735712682, 20.91989882601885, 20.93361748720472, 20.947284881713568, 20.96090319042029, 20.97447461168528, 20.98800136042249], fec_out = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0  …  0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], adults = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0  …  1.353174814907018e-54, 1.3978814988431042e-54, 1.4438916999829193e-54, 1.4912498141213117e-54, 1.5400024860409948e-54, 1.5901987287912308e-54, 1.6418900484467493e-54, 1.6951305746484507e-54, 1.749977197248712e-54, 1.8064897094065628e-54], final_phase = :pre)
+    (t = 1:1095, totals = [99.97535318764574 0.011162505595201606 0.0; 99.95078466164445 0.022287212459037038 0.0; … ; 19.89955081204258 3.7252608060937944 1.1928153813596374e-26; 19.894161721569805 3.726943169133076 1.2154469693531393e-26], stage_names = [:egg, :larva, :pupa], dd_accum = [0.01348430675900354, 0.02692841682082707, 0.04033458930717051, 0.05370509630266674, 0.0670422219897252, 0.08034826179546506, 0.09362552155018988, 0.10687631665680786, 0.1201029712705555, 0.13330781748834064  …  20.86446856238507, 20.878413715901793, 20.892299073235048, 20.906126735712682, 20.91989882601885, 20.93361748720472, 20.947284881713568, 20.96090319042029, 20.97447461168528, 20.98800136042249], fec_out = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0  …  0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], adults = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0  …  1.3531748149070144e-54, 1.3978814988431007e-54, 1.4438916999829158e-54, 1.4912498141213082e-54, 1.540002486040991e-54, 1.5901987287912268e-54, 1.6418900484467453e-54, 1.6951305746484467e-54, 1.7499771972487077e-54, 1.8064897094065585e-54], final_phase = :pre)
 
 ## Temperature Response Curves
 
@@ -469,9 +471,7 @@ fig
 
 <div id="fig-temp-response">
 
-<img
-src="26_light_brown_apple_moth_files/figure-commonmark/fig-temp-response-output-1.png"
-width="900" height="400" />
+![](26_light_brown_apple_moth_files/figure-commonmark/fig-temp-response-output-1.png)
 
 Figure 1: Temperature-dependent development rates and mortality stress
 functions for LBAM.
@@ -526,9 +526,7 @@ fig2
 
 <div id="fig-population-dynamics">
 
-<img
-src="26_light_brown_apple_moth_files/figure-commonmark/fig-population-dynamics-output-1.png"
-width="900" height="700" />
+![](26_light_brown_apple_moth_files/figure-commonmark/fig-population-dynamics-output-1.png)
 
 Figure 2: Simulated LBAM population dynamics under three climate
 scenarios over three years.
@@ -567,9 +565,7 @@ fig3
 
 <div id="fig-stage-structure">
 
-<img
-src="26_light_brown_apple_moth_files/figure-commonmark/fig-stage-structure-output-1.png"
-width="900" height="400" />
+![](26_light_brown_apple_moth_files/figure-commonmark/fig-stage-structure-output-1.png)
 
 Figure 3: Stage structure of simulated LBAM population in the
 Mediterranean climate, showing continuous overlapping generations.
@@ -612,9 +608,7 @@ fig4
 
 <div id="fig-degree-days">
 
-<img
-src="26_light_brown_apple_moth_files/figure-commonmark/fig-degree-days-output-1.png"
-width="900" height="400" />
+![](26_light_brown_apple_moth_files/figure-commonmark/fig-degree-days-output-1.png)
 
 Figure 4: Cumulative degree-day accumulation across climate scenarios,
 with horizontal lines marking generation boundaries at 594 DD intervals.
@@ -640,9 +634,7 @@ fig5
 
 <div id="fig-fecundity">
 
-<img
-src="26_light_brown_apple_moth_files/figure-commonmark/fig-fecundity-output-1.png"
-width="500" height="350" />
+![](26_light_brown_apple_moth_files/figure-commonmark/fig-fecundity-output-1.png)
 
 Figure 5: Daily per-capita fecundity as a function of mean daily
 temperature, showing the Gaussian thermal optimum.

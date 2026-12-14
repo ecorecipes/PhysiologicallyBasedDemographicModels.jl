@@ -104,15 +104,17 @@ Pedagogical Lactin development rate parameters used in this vignette:
 
 | Stage | $\rho$ | $T_{\max}$ (°C) | $\Delta T$ (°C) | $\gamma$ |
 |-------|--------|-----------------|-----------------|----------|
-| Egg   | 0.0038 | 41.8            | 3.1             | −1.00    |
-| N1    | 0.0182 | 37.0            | 3.7             | −1.16    |
-| N2    | 0.0150 | 37.6            | 3.2             | −1.03    |
-| N3    | 0.0130 | 38.9            | 3.5             | −0.99    |
-| N4    | 0.0086 | 40.4            | 3.3             | −0.98    |
-| N5    | 0.0063 | 40.3            | 3.2             | −0.97    |
-| Adult | 0.0056 | 40.7            | 3.1             | −1.01    |
+| Egg   | 0.0038 | 41.8            | 3.1             | −1.045   |
+| N1    | 0.0182 | 37.0            | 3.7             | −1.18    |
+| N2    | 0.0150 | 37.6            | 3.2             | −1.15    |
+| N3    | 0.0130 | 38.9            | 3.5             | −1.13    |
+| N4    | 0.0086 | 40.4            | 3.3             | −1.09    |
+| N5    | 0.0063 | 40.3            | 3.2             | −1.06    |
+| Adult | 0.0020 | 40.7            | 3.1             | −1.02    |
 
-Lactin development rate parameters for *P. spumarius* life stages.
+Lactin development rate parameters for *P. spumarius* life stages
+(pedagogical calibration with realistic spring lower thermal thresholds
+~9–11 °C and extended adult longevity).
 
 ## Implementation
 
@@ -167,15 +169,30 @@ end
 
 ``` julia
 # Lactin development rate parameters used here as pedagogical approximations
-#   (ρ, T_max, ΔT, γ) for each life stage
+#   (ρ, T_max, ΔT, γ) for each life stage, calibrated for overwintering eggs
+#   (threshold ~11.5°C), spring nymphal progression (~9–10°C), and summer–autumn
+#   adult longevity.
 const LACTIN_PARAMS = (
-    egg   = (ρ = 0.0038, T_max = 41.8, ΔT = 3.1, γ = -1.00),
-    N1    = (ρ = 0.0182, T_max = 37.0, ΔT = 3.7, γ = -1.16),
-    N2    = (ρ = 0.0150, T_max = 37.6, ΔT = 3.2, γ = -1.03),
-    N3    = (ρ = 0.0130, T_max = 38.9, ΔT = 3.5, γ = -0.99),
-    N4    = (ρ = 0.0086, T_max = 40.4, ΔT = 3.3, γ = -0.98),
-    N5    = (ρ = 0.0063, T_max = 40.3, ΔT = 3.2, γ = -0.97),
-    adult = (ρ = 0.0056, T_max = 40.7, ΔT = 3.1, γ = -1.01),
+    egg   = (ρ = 0.0038, T_max = 41.8, ΔT = 3.1, γ = -1.045),
+    N1    = (ρ = 0.0182, T_max = 37.0, ΔT = 3.7, γ = -1.18),
+    N2    = (ρ = 0.0150, T_max = 37.6, ΔT = 3.2, γ = -1.15),
+    N3    = (ρ = 0.0130, T_max = 38.9, ΔT = 3.5, γ = -1.13),
+    N4    = (ρ = 0.0086, T_max = 40.4, ΔT = 3.3, γ = -1.09),
+    N5    = (ρ = 0.0063, T_max = 40.3, ΔT = 3.2, γ = -1.06),
+    adult = (ρ = 0.0020, T_max = 40.7, ΔT = 3.1, γ = -1.02),
+)
+
+# Normalized stage residence time τ (calibrated so eggs overwinter until March,
+# nymphs progress sequentially through March–June, and univoltine adults emerge
+# in June and persist through autumn)
+const STAGE_TAU = Dict(
+    :egg   => 1.4,
+    :N1    => 2.8,
+    :N2    => 2.5,
+    :N3    => 2.2,
+    :N4    => 1.8,
+    :N5    => 1.6,
+    :adult => 12.0,
 )
 
 # Build development rate models
@@ -205,13 +222,13 @@ end
 
     Effective lower thermal thresholds:
     ==================================================
-      egg   : 0.1°C
-      N1    : 8.2°C
-      N2    : 2.0°C
-      N3    : 0.0°C
-      N4    : 0.0°C
-      N5    : 0.0°C
-      adult : 1.8°C
+      egg   : 11.7°C
+      N1    : 9.2°C
+      N2    : 9.4°C
+      N3    : 9.5°C
+      N4    : 10.1°C
+      N5    : 9.3°C
+      adult : 10.0°C
 
 ### Development Rate Curves
 
@@ -247,9 +264,7 @@ fig1
 
 <div id="fig-lactin-curves">
 
-<img
-src="43_philaenus_phenology_files/figure-commonmark/fig-lactin-curves-output-1.png"
-width="900" height="500" />
+![](43_philaenus_phenology_files/figure-commonmark/fig-lactin-curves-output-1.png)
 
 Figure 1: Lactin development rate curves for each *P. spumarius* life
 stage as a function of temperature. Each curve rises from zero below a
@@ -283,7 +298,7 @@ const N0_EGG = 1.0
 
 spittlebug_stages = [
     LifeStage(s,
-              DistributedDelay(K_SUBSTAGES, 1.0; W0 = (s == :egg ? N0_EGG : 0.0)),
+              DistributedDelay(K_SUBSTAGES, STAGE_TAU[s]; W0 = (s == :egg ? N0_EGG : 0.0)),
               dev_rates[s],
               0.0)  # μ = 0: no mortality
     for s in stage_names
@@ -348,7 +363,7 @@ println("  Final total population: $(round(sum(sol.u[end]), digits=4))")
 ```
 
     Simulation complete: 365 days
-      Final total population: 0.0
+      Final total population: 20.0
 
 ### Stage Trajectories
 
@@ -371,29 +386,33 @@ end
 # Find median emergence day for each stage (first day > 1% of total)
 println("\nPhenological milestones (day when stage reaches >1% of population):")
 println("="^55)
+milestone_days = Dict{Symbol, Int}()
 for s in stage_names
     frac = fractions[s]
     idx = findfirst(f -> f > 0.01, frac)
     if idx !== nothing
         day = sol.t[idx]
+        milestone_days[s] = day
         month_names = ["Jan","Feb","Mar","Apr","May","Jun",
                        "Jul","Aug","Sep","Oct","Nov","Dec"]
         month = month_names[min(12, max(1, div(day - 1, 30) + 1))]
         println("  $(rpad(s, 6)): day $(rpad(day, 4)) (~$month)")
     end
 end
+@assert 50 <= milestone_days[:N1] <= 125 "N1 nymphs should appear in spring (Mar–Apr)"
+@assert 130 <= milestone_days[:adult] <= 220 "Adults should emerge in late spring/summer (May–Jul)"
+@assert trajectories[:adult][300] > 0.50 "Adults should persist through autumn (Oct)"
 ```
-
 
     Phenological milestones (day when stage reaches >1% of population):
     =======================================================
       egg   : day 1    (~Jan)
-      N1    : day 1    (~Jan)
-      N2    : day 46   (~Feb)
-      N3    : day 52   (~Feb)
-      N4    : day 57   (~Feb)
-      N5    : day 63   (~Mar)
-      adult : day 71   (~Mar)
+      N1    : day 57   (~Feb)
+      N2    : day 79   (~Mar)
+      N3    : day 95   (~Apr)
+      N4    : day 108  (~Apr)
+      N5    : day 123  (~May)
+      adult : day 138  (~May)
 
 ### Peak Abundance Timing
 
@@ -413,16 +432,15 @@ for s in stage_names
 end
 ```
 
-
     Peak stage fractions:
     =======================================================
-      egg   : peak on day 1    (~Jan), N = 19.4456
-      N1    : peak on day 43   (~Feb), N = 19.9958
-      N2    : peak on day 52   (~Feb), N = 16.8689
-      N3    : peak on day 58   (~Feb), N = 16.1511
-      N4    : peak on day 64   (~Mar), N = 18.4798
-      N5    : peak on day 71   (~Mar), N = 19.173
-      adult : peak on day 80   (~Mar), N = 19.9466
+      egg   : peak on day 1    (~Jan), N = 20.0
+      N1    : peak on day 106  (~Apr), N = 5.0976
+      N2    : peak on day 116  (~Apr), N = 5.6145
+      N3    : peak on day 127  (~May), N = 5.9556
+      N4    : peak on day 139  (~May), N = 7.9861
+      N5    : peak on day 154  (~Jun), N = 9.3761
+      adult : peak on day 248  (~Sep), N = 20.0
 
 ## Results
 
@@ -465,9 +483,7 @@ fig2
 
 <div id="fig-phenology">
 
-<img
-src="43_philaenus_phenology_files/figure-commonmark/fig-phenology-output-1.png"
-width="1000" height="500" />
+![](43_philaenus_phenology_files/figure-commonmark/fig-phenology-output-1.png)
 
 Figure 2: Stacked area plot showing the fraction of the *P. spumarius*
 population in each life stage over one year under Puglia (Italy) climate
@@ -499,9 +515,7 @@ fig3
 
 <div id="fig-stage-dynamics">
 
-<img
-src="43_philaenus_phenology_files/figure-commonmark/fig-stage-dynamics-output-1.png"
-width="1000" height="500" />
+![](43_philaenus_phenology_files/figure-commonmark/fig-stage-dynamics-output-1.png)
 
 Figure 3: Population in each life stage over the year. The sequential
 wave pattern shows cohort progression: eggs are consumed as N1 nymphs
@@ -560,9 +574,7 @@ fig4
 
 <div id="fig-temp-phenology">
 
-<img
-src="43_philaenus_phenology_files/figure-commonmark/fig-temp-phenology-output-1.png"
-width="1000" height="500" />
+![](43_philaenus_phenology_files/figure-commonmark/fig-temp-phenology-output-1.png)
 
 Figure 4: Daily temperature (red) overlaid with the timing of
 phenological transitions. Vertical dashed lines mark the day when each
@@ -590,9 +602,7 @@ fig5
 
 <div id="fig-cdd">
 
-<img
-src="43_philaenus_phenology_files/figure-commonmark/fig-cdd-output-1.png"
-width="800" height="400" />
+![](43_philaenus_phenology_files/figure-commonmark/fig-cdd-output-1.png)
 
 Figure 5: Cumulative degree-day accumulation (from the egg stage
 development rate) over the year. Degree-day accumulation is slow in
@@ -616,7 +626,7 @@ for ΔT_warm in warming_scenarios
     # Rebuild population (fresh initial conditions)
     pop_w = Population(:p_spumarius, [
         LifeStage(s,
-                  DistributedDelay(K_SUBSTAGES, 1.0;
+                  DistributedDelay(K_SUBSTAGES, STAGE_TAU[s];
                                    W0 = (s == :egg ? N0_EGG : 0.0)),
                   dev_rates[s], 0.0)
         for s in stage_names
@@ -634,6 +644,7 @@ end
 # Compare adult emergence timing
 println("Adult emergence day (>1% of population) under warming:")
 println("="^55)
+adult_emerge_days = Dict{Float64, Int}()
 for ΔT_warm in warming_scenarios
     sol_w = scenario_results[ΔT_warm]
     n_adult = n_stages(spittlebug)
@@ -641,17 +652,19 @@ for ΔT_warm in warming_scenarios
     total_w = total_population(sol_w)
     adult_frac_w = adult_traj ./ max.(total_w, 1e-12)
     idx = findfirst(f -> f > 0.01, adult_frac_w)
-    day = idx !== nothing ? sol_w.t[idx] : "N/A"
+    day = idx !== nothing ? sol_w.t[idx] : -1
+    adult_emerge_days[ΔT_warm] = day
     label = ΔT_warm == 0.0 ? "Baseline" : "+$(ΔT_warm)°C"
     println("  $(rpad(label, 12)): day $day")
 end
+@assert adult_emerge_days[2.0] < adult_emerge_days[1.0] < adult_emerge_days[0.0] "Warming should shift adult emergence earlier"
 ```
 
     Adult emergence day (>1% of population) under warming:
     =======================================================
-      Baseline    : day 71
-      +1.0°C      : day 61
-      +2.0°C      : day 52
+      Baseline    : day 138
+      +1.0°C      : day 131
+      +2.0°C      : day 124
 
 ### Warming Comparison Plot
 
@@ -683,9 +696,7 @@ fig6
 
 <div id="fig-warming">
 
-<img
-src="43_philaenus_phenology_files/figure-commonmark/fig-warming-output-1.png"
-width="900" height="450" />
+![](43_philaenus_phenology_files/figure-commonmark/fig-warming-output-1.png)
 
 Figure 6: Effect of climate warming on *P. spumarius* adult emergence
 timing. Each curve shows the adult population fraction under baseline,

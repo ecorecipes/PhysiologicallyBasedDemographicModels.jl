@@ -149,7 +149,6 @@ println("  Substages:  ", n_substages(olive))
 println("  Initial DM: ", round(total_population(olive), digits=1), " g/tree")
 ```
 
-
     Olive canopy population structure:
       Stages:     3
       Substages:  75
@@ -222,7 +221,6 @@ for ΔT in [0.0, 1.0, 1.8, 2.5, 3.6]
 end
 ```
 
-
     Olive phenological calendar (baseline 18°C mean):
     ============================================================
       Event           | DD threshold | Calendar day | Month
@@ -257,8 +255,7 @@ axislegend(ax, position=:rt, framevisible=false)
 fig
 ```
 
-<img src="11_olive_climate_files/figure-commonmark/cell-5-output-1.png"
-width="860" height="480" />
+![](11_olive_climate_files/figure-commonmark/cell-5-output-1.png)
 
 ### Bloom timing response to warming
 
@@ -273,8 +270,7 @@ axislegend(ax, position=:rt, framevisible=false)
 fig
 ```
 
-<img src="11_olive_climate_files/figure-commonmark/cell-6-output-1.png"
-width="760" height="440" />
+![](11_olive_climate_files/figure-commonmark/cell-6-output-1.png)
 
 ## Olive Fly Population Model
 
@@ -302,26 +298,26 @@ fly_dev = BriereDevelopmentRate(FLY_BRIERE_A, FLY_T_BASE, FLY_T_UPPER)
 # Compare with linear model
 fly_linear = LinearDevelopmentRate(FLY_T_BASE, FLY_T_UPPER)
 
-println("Olive fly development rate (Brière vs Linear):")
-println("="^55)
+println("Olive fly development rate (Brière fractional rate day⁻¹ vs Linear DD/day):")
+println("="^70)
 for T in [10.0, 15.0, 20.0, 25.0, 28.0, 30.0, 33.0, 35.0]
     r_b = development_rate(fly_dev, T)
     r_l = development_rate(fly_linear, T)
-    println("  T=$(lpad(T, 5))°C: Brière=$(round(r_b, digits=5)), " *
-            "Linear=$(round(r_l, digits=2))")
+    println("  T=$(lpad(T, 5))°C: Brière=$(round(r_b, digits=5)) day⁻¹, " *
+            "Linear=$(round(r_l, digits=2)) DD/day")
 end
 ```
 
-    Olive fly development rate (Brière vs Linear):
-    =======================================================
-      T= 10.0°C: Brière=0.0, Linear=0.0
-      T= 15.0°C: Brière=0.06708, Linear=5.0
-      T= 20.0°C: Brière=0.15492, Linear=10.0
-      T= 25.0°C: Brière=0.23717, Linear=15.0
-      T= 28.0°C: Brière=0.26669, Linear=18.0
-      T= 30.0°C: Brière=0.26833, Linear=20.0
-      T= 33.0°C: Brière=0.21468, Linear=23.0
-      T= 35.0°C: Brière=0.0, Linear=25.0
+    Olive fly development rate (Brière fractional rate day⁻¹ vs Linear DD/day):
+    ======================================================================
+      T= 10.0°C: Brière=0.0 day⁻¹, Linear=0.0 DD/day
+      T= 15.0°C: Brière=0.06708 day⁻¹, Linear=5.0 DD/day
+      T= 20.0°C: Brière=0.15492 day⁻¹, Linear=10.0 DD/day
+      T= 25.0°C: Brière=0.23717 day⁻¹, Linear=15.0 DD/day
+      T= 28.0°C: Brière=0.26669 day⁻¹, Linear=18.0 DD/day
+      T= 30.0°C: Brière=0.26833 day⁻¹, Linear=20.0 DD/day
+      T= 33.0°C: Brière=0.21468 day⁻¹, Linear=23.0 DD/day
+      T= 35.0°C: Brière=0.0 day⁻¹, Linear=25.0 DD/day
 
 ### Four-Stage Lifecycle
 
@@ -333,17 +329,13 @@ generations can develop per season depending on climate.
 k_fly = 20  # Substages per stage
 
 # Stage durations (DD above 10°C) from Gutierrez et al. (2009) Table 1
-# Egg:    ~50 DD
-# Larva:  ~150 DD (in-fruit development)
-# Pupa:   ~250 DD (soil pupation)
-# Adult:  ~500 DD (reproductive lifespan)
-#
-# Mortality rates include natural enemies and temperature stress
+# Use `fly_linear` (units: DD/day) so `τ` in DD matches the daily step units;
+# Brière fractional rates (`day⁻¹`) would require dimensionless `τ = 1.0`.
 fly_stages = [
-    LifeStage(:egg,   DistributedDelay(k_fly, 50.0;  W0=0.0),  fly_dev, 0.010),
-    LifeStage(:larva, DistributedDelay(k_fly, 150.0; W0=0.0),  fly_dev, 0.008),
-    LifeStage(:pupa,  DistributedDelay(k_fly, 250.0; W0=0.0),  fly_dev, 0.005),
-    LifeStage(:adult, DistributedDelay(k_fly, 500.0; W0=0.0),  fly_dev, 0.003),
+    LifeStage(:egg,   DistributedDelay(k_fly, 50.0;  W0=0.0),  fly_linear, 0.0020),
+    LifeStage(:larva, DistributedDelay(k_fly, 150.0; W0=0.0),  fly_linear, 0.0015),
+    LifeStage(:pupa,  DistributedDelay(k_fly, 250.0; W0=0.0),  fly_linear, 0.0010),
+    LifeStage(:adult, DistributedDelay(k_fly, 500.0; W0=0.0),  fly_linear, 0.0015),
 ]
 fly = Population(:olive_fly, fly_stages)
 
@@ -355,14 +347,13 @@ for (i, s) in enumerate(fly.stages)
 end
 ```
 
-
     Olive fly lifecycle structure:
       Stages:    4
       Substages: 80
-        1. egg: τ=50.0 DD, k=20, μ=0.01/DD
-        2. larva: τ=150.0 DD, k=20, μ=0.008/DD
-        3. pupa: τ=250.0 DD, k=20, μ=0.005/DD
-        4. adult: τ=500.0 DD, k=20, μ=0.003/DD
+        1. egg: τ=50.0 DD, k=20, μ=0.002/DD
+        2. larva: τ=150.0 DD, k=20, μ=0.0015/DD
+        3. pupa: τ=250.0 DD, k=20, μ=0.001/DD
+        4. adult: τ=500.0 DD, k=20, μ=0.0015/DD
 
 ### Fruit Availability and Supply/Demand
 
@@ -392,7 +383,6 @@ for fruit_supply in [50.0, 200.0, 500.0, 1000.0, 2000.0]
 end
 ```
 
-
     Fly oviposition: supply/demand functional response:
     ============================================================
       Fruit supply | Fly demand | Acquisition | S/D ratio
@@ -409,21 +399,35 @@ We simulate the olive fly under baseline Mediterranean climate, seeding
 an initial adult cohort at the start of the fly-active season (spring).
 
 ``` julia
-# Seed an initial adult cohort (overwintering adults)
+# Seed an initial adult cohort (overwintering adults) and couple thermal oviposition
 fly_sim_stages = [
-    LifeStage(:egg,   DistributedDelay(k_fly, 50.0;  W0=0.0),   fly_dev, 0.010),
-    LifeStage(:larva, DistributedDelay(k_fly, 150.0; W0=0.0),   fly_dev, 0.008),
-    LifeStage(:pupa,  DistributedDelay(k_fly, 250.0; W0=0.0),   fly_dev, 0.005),
-    LifeStage(:adult, DistributedDelay(k_fly, 500.0; W0=50.0),  fly_dev, 0.003),
+    LifeStage(:egg,   DistributedDelay(k_fly, 50.0;  W0=0.0),  fly_linear, 0.0020),
+    LifeStage(:larva, DistributedDelay(k_fly, 150.0; W0=0.0),  fly_linear, 0.0015),
+    LifeStage(:pupa,  DistributedDelay(k_fly, 250.0; W0=0.0),  fly_linear, 0.0010),
+    LifeStage(:adult, DistributedDelay(k_fly, 500.0; W0=2.5),  fly_linear, 0.0015),
 ]
 fly_sim = Population(:olive_fly, fly_sim_stages)
 
+# Thermal oviposition rule: adults lay eggs when 12°C < T < 32°C (peaking ~22–25°C)
+# and fruit are available (late spring onward), limited by density
+function olive_fly_repro(pop, w, p, day)
+    T = w.T_mean
+    (T <= 12.0 || T >= 32.0 || day < 110) && return 0.0
+    adults = delay_total(pop.stages[4].delay)
+    phi_T = clamp(1.0 - ((T - 23.0) / 10.0)^2, 0.0, 1.0)
+    dd = degree_days(fly_linear, T)
+    tot = total_population(pop)
+    return 0.028 * dd * phi_T * adults / (1.0 + tot / 8000.0)
+end
+
 # Simulate from March (day 60) through November (day 330) — active fly season
-prob_fly = PBDMProblem(fly_sim, baseline_weather, (60, 330))
-sol_fly = solve(prob_fly, DirectIteration())
+prob_fly = PBDMProblem(DensityDependent(), fly_sim, baseline_weather, (60, 330))
+sol_fly = solve(prob_fly, DirectIteration(); reproduction_fn = olive_fly_repro)
 
 # Track population trajectory
 cdd_fly = cumulative_degree_days(sol_fly)
+@assert cdd_fly[end] > 1500.0 "Olive fly should accumulate >1500 DD over Mar–Nov, got $(cdd_fly[end])"
+@assert maximum(stage_trajectory(sol_fly, 2)) > 50.0 "Olive fly larvae should develop and peak"
 stage_names = [:egg, :larva, :pupa, :adult]
 
 println("\nOlive fly population dynamics (baseline climate):")
@@ -444,23 +448,22 @@ println("  Final total fly population: $(round(sum(sol_fly.u[end]), digits=1))")
 println("  Cumulative fly DD: $(round(cdd_fly[end], digits=0))")
 ```
 
-
     Olive fly population dynamics (baseline climate):
     ======================================================================
       Day | Temp(°C) | DD/day | Eggs    | Larvae  | Pupae   | Adults
     ----------------------------------------------------------------------
-       60 |   12.0  |   0.0 |     0.0 |     0.0 |     0.0 |   999.9
-       89 |   15.3  |   0.1 |     0.0 |     0.0 |     0.0 |   993.1
-      119 |   19.4  |   0.1 |     0.0 |     0.0 |     0.0 |   977.0
-      149 |   23.1  |   0.2 |     0.0 |     0.0 |     0.0 |   950.9
-      179 |   25.5  |   0.2 |     0.0 |     0.0 |     0.0 |   918.4
-      209 |   25.9  |   0.2 |     0.0 |     0.0 |     0.0 |   884.2
-      239 |   24.3  |   0.2 |     0.0 |     0.0 |     0.0 |   852.2
-      269 |   21.0  |   0.2 |     0.0 |     0.0 |     0.0 |   826.1
-      299 |   16.9  |   0.1 |     0.0 |     0.0 |     0.0 |   808.9
-      330 |   13.1  |   0.0 |     0.0 |     0.0 |     0.0 |   800.5
-      Final total fly population: 800.5
-      Cumulative fly DD: 44.0
+       60 |   12.0  |   0.0 |     0.0 |     0.0 |     0.0 |    49.6
+       89 |   15.3  |   5.2 |     0.0 |     0.0 |     0.0 |    33.3
+      119 |   19.4  |   9.3 |    12.8 |    13.2 |     0.0 |    10.4
+      149 |   23.1  |  13.0 |     3.2 |     5.1 |    27.9 |     4.7
+      179 |   25.5  |  15.4 |    22.9 |    67.8 |    66.0 |    23.0
+      209 |   25.9  |  15.9 |    90.4 |   218.9 |   169.3 |   100.5
+      239 |   24.3  |  14.3 |   268.9 |   613.5 |   514.6 |   312.9
+      269 |   21.0  |  11.1 |   550.0 |  1313.0 |  1256.2 |   760.0
+      299 |   16.9  |   7.1 |   634.2 |  1755.6 |  1962.0 |  1378.1
+      330 |   13.1  |   3.2 |   187.6 |  1413.3 |  2252.1 |  1822.6
+      Final total fly population: 5675.5
+      Cumulative fly DD: 2838.0
 
 ## Climate-Yield Regression
 
@@ -524,7 +527,6 @@ for (label, ΔT) in [("Baseline", 0.0), ("+1.0°C", 1.0), ("+1.8°C", 1.8),
             "$(round(change_pct, digits=1))%")
 end
 ```
-
 
     Climate-yield regression (Ponti et al. 2014):
     ======================================================================
@@ -600,7 +602,6 @@ for (label, ΔT) in [("Baseline", 0.0), ("+1.0°C", 1.0), ("+1.8°C", 1.8),
 end
 ```
 
-
     Olive fly population regression under warming:
     ======================================================================
       Scenario    | DDa     | DDb     | Bloom day | Pupae/m²
@@ -642,7 +643,6 @@ for pd in [0.0, 1.0, 3.0, 5.0, 8.0, 12.0, 20.0, 30.0]
             "$(round(pct, digits=1))%")
 end
 ```
-
 
     Olive fly damage function:
     ============================================================
@@ -713,7 +713,6 @@ for (label, ΔT) in [("Baseline", 0.0), ("+1.0°C", 1.0), ("+1.8°C", 1.8),
             "$(lpad(round(act_y, digits=0), 9)) kg/ha")
 end
 ```
-
 
     Combined yield analysis: climate effect + fly damage:
     ===========================================================================
@@ -805,7 +804,6 @@ for reg in regions
 end
 ```
 
-
     Regional yield and fly pressure — Baseline vs +1.8°C warming:
     ==========================================================================================
       Region          | --- Baseline ---         | --- +1.8°C ---          | Yield Δ
@@ -830,15 +828,15 @@ println("-"^75)
 
 for reg in regions
     sw = SinusoidalWeather(reg.T_mean, reg.amplitude; phase=200.0, radiation=22.0)
-    # Build fresh fly population for each region
+    # Build fresh fly population for each region (DD/day matched to τ in DD)
     fly_reg = Population(:olive_fly, [
-        LifeStage(:egg,   DistributedDelay(k_fly, 50.0;  W0=0.0),  fly_dev, 0.010),
-        LifeStage(:larva, DistributedDelay(k_fly, 150.0; W0=0.0),  fly_dev, 0.008),
-        LifeStage(:pupa,  DistributedDelay(k_fly, 250.0; W0=0.0),  fly_dev, 0.005),
-        LifeStage(:adult, DistributedDelay(k_fly, 500.0; W0=50.0), fly_dev, 0.003),
+        LifeStage(:egg,   DistributedDelay(k_fly, 50.0;  W0=0.0), fly_linear, 0.0020),
+        LifeStage(:larva, DistributedDelay(k_fly, 150.0; W0=0.0), fly_linear, 0.0015),
+        LifeStage(:pupa,  DistributedDelay(k_fly, 250.0; W0=0.0), fly_linear, 0.0010),
+        LifeStage(:adult, DistributedDelay(k_fly, 500.0; W0=2.5), fly_linear, 0.0015),
     ])
-    prob_reg = PBDMProblem(fly_reg, sw, (60, 330))
-    sol_reg = solve(prob_reg, DirectIteration())
+    prob_reg = PBDMProblem(DensityDependent(), fly_reg, sw, (60, 330))
+    sol_reg = solve(prob_reg, DirectIteration(); reproduction_fn = olive_fly_repro)
     adult_traj = stage_trajectory(sol_reg, 4)
     peak_adults = maximum(adult_traj)
     final_total = sum(sol_reg.u[end])
@@ -852,16 +850,15 @@ for reg in regions
 end
 ```
 
-
     Olive fly population dynamics by region (full season simulation):
     ===========================================================================
       Region          | Peak adults | Final total | Net growth | Season DD
     ---------------------------------------------------------------------------
-      S. Europe        |     999.9  |     800.5  |   0.9992   | 44.0
-      Greece/Turkey    |     999.8  |     773.1  |   0.9991   | 50.0
-      North Africa     |     999.6  |     755.5  |    0.999   | 55.0
-      Middle East      |     999.6  |     745.1  |   0.9989   | 57.0
-      Iberia (north)   |    1000.0  |     830.6  |   0.9993   | 37.0
+      S. Europe        |    1822.6  |    5675.5  |   1.0176   | 2838.0
+      Greece/Turkey    |    2199.9  |    7160.0  |   1.0185   | 3328.0
+      North Africa     |    1440.5  |    5776.6  |   1.0177   | 3567.0
+      Middle East      |      49.0  |       0.0  |    0.974   | 4361.0
+      Iberia (north)   |    1113.7  |    3425.3  |   1.0157   | 2390.0
 
 ## Economic Analysis
 
@@ -940,7 +937,6 @@ for y in [2000.0, 3000.0, 4000.0, 5000.0, 6000.0]
 end
 ```
 
-
     Revenue analysis at different yield levels:
     ======================================================================
       Fruit yield | Oil yield  | Oil revenue | Table rev.  | Blended
@@ -998,7 +994,6 @@ for reg in regions
 end
 ```
 
-
     Regional economic analysis — Net profit (€/ha):
     =====================================================================================
       Region          | -- Baseline --          | -- +1.8°C --            | Profit Δ
@@ -1047,7 +1042,6 @@ for added_spend in [0.0, 100.0, 200.0, 300.0, 400.0]
             "$(round(bcr, digits=2))")
 end
 ```
-
 
     Benefit-cost ratio of pest management investment:
     ===========================================================================
@@ -1103,7 +1097,6 @@ for reg in regions
 end
 ```
 
-
     10-year NPV of olive production (€/ha, 5% discount rate):
     ======================================================================
       Region          | NPV baseline | NPV +1.8°C  | NPV +3.6°C  
@@ -1157,7 +1150,6 @@ for T in [15.0, 20.0, 25.0, 30.0, 35.0, 38.0]
             "$(round(sdi, digits=3))")
 end
 ```
-
 
     Photosynthate allocation under temperature stress:
     ======================================================================

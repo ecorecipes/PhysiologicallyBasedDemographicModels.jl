@@ -23,7 +23,6 @@ format:
 execute:
   eval: true
   echo: true
-  warning: false
 bibliography: ../references.bib
 ---
 
@@ -180,13 +179,13 @@ Each stage has a U-shaped mortality curve with minimum near the thermal optimum.
 """Temperature-dependent base mortality rate for each stage."""
 function base_mortality(T::Real, stage::Symbol)
     if stage == :egg
-        return max(0.0, 0.0003 * (T - 28.0)^2 + 0.01)
+        return max(0.0, 0.00012 * (T - 28.0)^2 + 0.01)
     elseif stage == :larva
-        return max(0.0, 0.0004 * (T - 27.0)^2 + 0.015)
+        return max(0.0, 0.00014 * (T - 27.0)^2 + 0.015)
     elseif stage == :pupa
-        return max(0.0, 0.0003 * (T - 26.0)^2 + 0.01)
+        return max(0.0, 0.00010 * (T - 26.0)^2 + 0.01)
     elseif stage == :adult
-        return max(0.0, 0.0005 * (T - 25.0)^2 + 0.02)
+        return max(0.0, 0.00018 * (T - 25.0)^2 + 0.02)
     else
         error("Unknown stage: $stage")
     end
@@ -257,13 +256,18 @@ end
 
 ```{julia}
 """
-    density_dependent_mortality(N_larva; α, β, γ=3000.0)
+    density_dependent_mortality(N_larva; α, β, γ=3000.0, G_ref=0.043)
 
-Additional larval mortality due to intraspecific competition.
+Additional daily larval mortality due to intraspecific competition.
+The scenario coefficients `α` represent per-stage competition intensity and are
+scaled to daily rates via the reference developmental rate `G_ref` (day⁻¹).
+Uses a small positive regularizer `ε = 1e-4` near `N = 0` so that
+ForwardDiff Jacobians for implicit ODE solvers remain finite when `β < 1`.
 """
-function density_dependent_mortality(N_larva::Real; α::Real, β::Real, γ::Real=3000.0)
-    N_larva <= 0 && return 0.0
-    return α * (N_larva / γ)^β
+function density_dependent_mortality(N_larva::Real; α::Real, β::Real, γ::Real=3000.0, G_ref::Real=0.043)
+    N_larva <= 0 && return zero(N_larva)
+    ε = 1.0e-4
+    return G_ref * α * (((N_larva + ε) / γ)^β - (ε / γ)^β)
 end
 
 # Three scenarios from the paper
@@ -346,22 +350,23 @@ custom simulation loop.
 ### Stage Assembly
 
 ```{julia}
-# Degree-day requirements (approximate for S. frugiperda)
-# Based on tropical Lepidoptera thermal biology: generation time ~30 days at 27°C
-const DD_EGG_SF   = 50.0    # DD for egg stage
-const DD_LARVA_SF = 180.0   # DD for larval stage
-const DD_PUPA_SF  = 120.0   # DD for pupal stage
-const DD_ADULT_SF = 150.0   # DD for adult longevity
+# Normalized stage durations in Brière physiological-age units (matching the
+# Kolmogorov PDE x ∈ [0, 1] per stage, so 3 immature stages = 3.0 stage-units)
+const TAU_EGG_SF   = 1.0    # Normalized physiological age for egg stage
+const TAU_LARVA_SF = 1.0    # Normalized physiological age for larval stage
+const TAU_PUPA_SF  = 1.0    # Normalized physiological age for pupal stage
+const TAU_ADULT_SF = 1.0    # Normalized physiological age for adult stage
+const GEN_UNITS_SF = TAU_EGG_SF + TAU_LARVA_SF + TAU_PUPA_SF
 
-# Package development rate models
+# Package development rate model (returns fractional stage progress in day⁻¹)
 dev_rate_sf = BriereDevelopmentRate(SF_a, SF_T_L, SF_T_M)
 
 # Build fresh populations for each simulation
 function make_sf_population(; n0_adults=50.0)
-    egg   = LifeStage(:egg,   DistributedDelay(15, DD_EGG_SF;   W0=0.0), dev_rate_sf, 0.01)
-    larva = LifeStage(:larva, DistributedDelay(20, DD_LARVA_SF; W0=0.0), dev_rate_sf, 0.015)
-    pupa  = LifeStage(:pupa,  DistributedDelay(20, DD_PUPA_SF;  W0=0.0), dev_rate_sf, 0.01)
-    adult = LifeStage(:adult, DistributedDelay(15, DD_ADULT_SF; W0=n0_adults), dev_rate_sf, 0.02)
+    egg   = LifeStage(:egg,   DistributedDelay(15, TAU_EGG_SF;   W0=0.0), dev_rate_sf, 0.01)
+    larva = LifeStage(:larva, DistributedDelay(20, TAU_LARVA_SF; W0=0.0), dev_rate_sf, 0.015)
+    pupa  = LifeStage(:pupa,  DistributedDelay(20, TAU_PUPA_SF;  W0=0.0), dev_rate_sf, 0.01)
+    adult = LifeStage(:adult, DistributedDelay(15, TAU_ADULT_SF; W0=n0_adults), dev_rate_sf, 0.02)
     return Population(:spodoptera_frugiperda, [egg, larva, pupa, adult])
 end
 
@@ -371,7 +376,7 @@ println("  Stages: ", n_stages(pop_test))
 println("  Total substages: ", n_substages(pop_test))
 for stage in pop_test.stages
     d = stage.delay
-    println("  $(stage.name): k=$(d.k), τ=$(d.τ) DD, σ²=$(round(delay_variance(d), digits=1)), μ=$(stage.μ)")
+    println("  $(stage.name): k=$(d.k), τ=$(d.τ) stage-units, σ²=$(round(delay_variance(d), digits=3)), μ=$(stage.μ)")
 end
 ```
 
@@ -398,19 +403,17 @@ function simulate_sf(weather::WeatherSeries;
         update=(val, sys, w, day, p) ->
             val + degree_days(sys[:sf].population.stages[1].dev_rate, w.T_mean))
 
-    # Density-dependent larval mortality + T-dep base mortality residuals,
-    # expressed as per-day stage stress.
+    # Density-dependent larval mortality + T-dep base mortality, converted from
+    # continuous daily rates to exact discrete daily mortality fractions 1 - exp(-r).
     larva_stress = StressRule(:sf_mortality, (sys, w, day, p) -> begin
         pop = sys[:sf].population
         N_larva = delay_total(pop.stages[2].delay)
         T = w.T_mean
-        base_stress = [clamp(base_mortality(T, s.name) - s.μ, 0.0, 0.99)
-                       for s in pop.stages]
+        rates = [base_mortality(T, s.name) for s in pop.stages]
         if N_larva > 0
-            base_stress[2] = clamp(base_stress[2] +
-                density_dependent_mortality(N_larva; α=p.α, β=p.β, γ=p.γ),
-                0.0, 0.99)
+            rates[2] += density_dependent_mortality(N_larva; α=p.α, β=p.β, γ=p.γ)
         end
+        base_stress = [clamp(1.0 - exp(-r), 0.0, 0.99) for r in rates]
         Dict(:sf => base_stress)
     end)
 
@@ -492,13 +495,12 @@ for (name, sim) in [("Tropical", sim_tropical),
                      ("Temperate", sim_temperate)]
     peak = maximum(sim.total_pop)
     final_pop = sim.total_pop[end]
-    annual_dd = sim.dd_accum[365]
-    gen_dd = DD_EGG_SF + DD_LARVA_SF + DD_PUPA_SF
-    est_gen = annual_dd / gen_dd
+    annual_dev = sim.dd_accum[365]
+    est_gen = annual_dev / GEN_UNITS_SF
     println("$name:")
     println("  Peak population: $(round(peak, digits=0))")
     println("  Final population: $(round(final_pop, digits=0))")
-    println("  Year 1 DD: $(round(annual_dd, digits=0)), est. generations: $(round(est_gen, digits=1))")
+    println("  Year 1 stage-units: $(round(annual_dev, digits=2)), est. generations: $(round(est_gen, digits=1))")
 end
 ```
 
@@ -834,6 +836,8 @@ for (i, (mname, method)) in enumerate(methods_to_compare)
     lines!(ax_mc, collect(sol_m.t), total_all_m,
            label = mname, linewidth = 2, color = method_colors[i])
     println("$(mname): solved, peak = $(round(maximum(total_all_m), digits=1))")
+    @assert string(sol_m.retcode) == "Success" "$mname failed with $(sol_m.retcode)"
+    @assert maximum(total_all_m) > 500.0 "$mname should resolve summer buildup"
 end
 axislegend(ax_mc, position = :lt)
 fig_mc
@@ -860,16 +864,14 @@ generations are needed for meaningful population buildup.
 T_means = collect(8.0:1.0:35.0)
 gen_per_year = Float64[]
 
-gen_dd = DD_EGG_SF + DD_LARVA_SF + DD_PUPA_SF  # DD per generation
-
 for T_m in T_means
-    # Annual degree-day accumulation with sinusoidal temperature
-    annual_dd = 0.0
+    # Annual physiological stage-units with sinusoidal temperature
+    annual_dev = 0.0
     for d in 1:365
         T = T_m + 5.0 * sin(2π * (d - 200.0) / 365.0)
-        annual_dd += degree_days(dev_rate_sf, T)
+        annual_dev += degree_days(dev_rate_sf, T)
     end
-    push!(gen_per_year, annual_dd / gen_dd)
+    push!(gen_per_year, annual_dev / GEN_UNITS_SF)
 end
 
 fig6 = Figure(size = (600, 400))
@@ -907,7 +909,7 @@ println("="^70)
 println("\n1. Tropical baseline:")
 yr3_range = 731:1095
 trop_yr3_peak = maximum(sim_tropical.total_pop[yr3_range])
-trop_gen = sim_tropical.dd_accum[365] / gen_dd
+trop_gen = sim_tropical.dd_accum[365] / GEN_UNITS_SF
 println("   Generations/year: $(round(trop_gen, digits=1)) (expected: 4–6)")
 println("   Year 3 peak: $(round(trop_yr3_peak, digits=0)) (should stabilize at carrying capacity)")
 trop_ok = 3.0 < trop_gen < 8.0
@@ -915,7 +917,7 @@ println("   ✓ Generation count plausible: $trop_ok")
 
 # Check 2: Mediterranean — seasonal, 2–3 generations
 println("\n2. Mediterranean:")
-med_gen = sim_mediterranean.dd_accum[365] / gen_dd
+med_gen = sim_mediterranean.dd_accum[365] / GEN_UNITS_SF
 med_yr3_peak = maximum(sim_mediterranean.total_pop[yr3_range])
 println("   Generations/year: $(round(med_gen, digits=1)) (expected: 2–3)")
 println("   Year 3 peak: $(round(med_yr3_peak, digits=0))")
@@ -924,7 +926,7 @@ println("   ✓ Generation count plausible: $med_ok")
 
 # Check 3: Temperate — marginal, 0–1 generations
 println("\n3. Temperate:")
-temp_gen = sim_temperate.dd_accum[365] / gen_dd
+temp_gen = sim_temperate.dd_accum[365] / GEN_UNITS_SF
 temp_yr3_peak = maximum(sim_temperate.total_pop[yr3_range])
 temp_final = sim_temperate.total_pop[end]
 println("   Generations/year: $(round(temp_gen, digits=1)) (expected: 0–1)")
@@ -952,6 +954,7 @@ println("   ✓ Population in realistic range (100s–1000s): $mag_ok")
 println("\n" * "="^70)
 all_ok = trop_ok && med_ok && temp_ok && dd_ok && mag_ok
 println("All checks passed: $all_ok")
+@assert all_ok "One or more S. frugiperda plausibility checks failed!"
 ```
 
 ## Summary and Interpretation

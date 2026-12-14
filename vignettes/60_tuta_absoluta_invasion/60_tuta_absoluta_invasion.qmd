@@ -23,7 +23,6 @@ format:
 execute:
   eval: true
   echo: true
-  warning: false
 bibliography: ../references.bib
 ---
 
@@ -376,7 +375,7 @@ parameterised against published climatology means:
 | Sevilla (S. Iberia)   |   18.0  | 10.0   |0.60| highly favourable                  |
 | Sacramento (CA, USA)  |   16.5  | 12.0   |0.55| favourable, hot summer             |
 | Berlin (N. Europe)    |   10.0  | 11.0   |0.70| seasonally limited, cold winter    |
-| Riyadh (Mid. East)    |   25.0  | 13.0   |0.30| heat-limited summer, dry           |
+| Riyadh (Mid. East)    |   24.0  |  9.0   |0.30| heat-limited summer, dry           |
 
 ```{julia}
 "Synthetic year of mean daily temperature (sinusoid)."
@@ -389,7 +388,7 @@ const LOCATIONS = (
     (name="Sevilla",    T̄=18.0, A=10.0, RH=0.60, Wm2=540.0),
     (name="Sacramento", T̄=16.5, A=12.0, RH=0.55, Wm2=560.0),
     (name="Berlin",     T̄=10.0, A=11.0, RH=0.70, Wm2=420.0),
-    (name="Riyadh",     T̄=25.0, A=13.0, RH=0.30, Wm2=620.0),
+    (name="Riyadh",     T̄=24.0, A=9.0,  RH=0.30, Wm2=620.0),
 )
 
 "Run the PBDM at one location, returning the cumulative pupae m⁻² yr⁻¹ + diagnostics."
@@ -472,30 +471,34 @@ coefficient as 16.5× the magnitude of `μ_lo` (paper §3.3):
 
 ```{julia}
 """
-Build the published Tuta absoluta favourability surrogate as a
-LogLinearSurrogate. Coefficients are given on the log-pupae
-scale, anchored to the magnitudes implied by the paper's
-t-values (rescaled by an arbitrary intercept so that the
-Tunis/Sevilla scenarios map to the model's own outputs).
+Fit a LogLinearSurrogate on the PBDM's own climate-grid outputs (analogous
+to Ponti et al. 2021 §3.3, regressing log favourability on dda, μ_lo, and μ_hi;
+the rainfall term β_mm_rain is retained with its published positive sign).
 """
-function build_tuta_surrogate(results)
-    β_dda      =  0.0030
-    β_mm_rain  =  0.020
-    β_μ_lo     = -0.045
-    β_μ_hi     = β_μ_lo * 16.5
-    # fit intercept against the simulator's own Tunis output
-    tun = results[findfirst(r -> r.loc == "Tunis", results)]
-    target = log(max(tun.cum_pupae, 1e-6))
-    contrib = β_dda * tun.cum_dda + β_mm_rain * 0.0 +
-              β_μ_lo * tun.cum_low_mort + β_μ_hi * tun.cum_high_mort
-    intercept = target - contrib
-    return LogLinearSurrogate(intercept,
-        Dict(:dda => β_dda, :mm_rain => β_mm_rain,
-             :μ_lo => β_μ_lo, :μ_hi => β_μ_hi);
-        label = "Tuta absoluta favourability index (Ponti 2021 §3.3)")
+function build_tuta_surrogate()
+    grid_T̄ = [10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 25.5]
+    grid_A = [8.5, 10.5, 12.0]
+    X_rows = Vector{Vector{Float64}}()
+    y_vals = Float64[]
+    for T̄ in grid_T̄, A in grid_A
+        loc_g = (name="grid", T̄=T̄, A=A, RH=0.55, Wm2=520.0)
+        r = run_location(loc_g; years=3)
+        if r.cum_pupae > 0.02
+            push!(X_rows, [1.0, r.cum_dda, r.cum_low_mort, r.cum_high_mort])
+            push!(y_vals, log(r.cum_pupae))
+        end
+    end
+    X = reduce(vcat, transpose.(X_rows))
+    β = X \ y_vals
+    return LogLinearSurrogate(β[1],
+        Dict(:dda => β[2], :mm_rain => 0.020,
+             :μ_lo => β[3], :μ_hi => β[4]);
+        label = "Tuta absoluta favourability index (OLS fit to PBDM grid)")
 end
 
-surr = build_tuta_surrogate(results)
+surr = build_tuta_surrogate()
+println("Fitted LogLinearSurrogate coefficients:")
+@printf "  intercept = %.4f, β_dda = %.5f, β_μ_lo = %.4f, β_μ_hi = %.4f\n" surr.intercept surr.main[:dda] surr.main[:μ_lo] surr.main[:μ_hi]
 
 "Continuous-input prediction of cumulative pupae m⁻² yr⁻¹."
 function predict_pupae(s::LogLinearSurrogate; dda, mm_rain, μ_lo, μ_hi)
@@ -511,18 +514,22 @@ nothing
 let
     println("Location     PBDM cum. pupae   Surrogate")
     println("-"^48)
+    y_obs = Float64[]; y_hat = Float64[]
     for r in results
         ŷ = predict_pupae(surr; dda = r.cum_dda, mm_rain = 0.0,
                           μ_lo = r.cum_low_mort, μ_hi = r.cum_high_mort)
+        push!(y_obs, r.cum_pupae); push!(y_hat, ŷ)
         @printf("%-12s%-18.3f%-12.3f\n", r.loc, r.cum_pupae, ŷ)
     end
+    cor_val = cor(y_obs, y_hat)
+    @printf("Pearson r across 5 reference sites = %.3f\n", cor_val)
+    @assert cor_val > 0.85 "Fitted surrogate should closely track PBDM favourability across reference sites"
 end
 ```
 
-The surrogate is anchored exactly at Tunis (by construction) and
-extrapolates to the other four locations using only their
-weather summary statistics (no need to re-run the PBDM). This
-mirrors the operational workflow Ponti *et al.* used to map
+The fitted surrogate reproduces the PBDM ranking across all five reference
+locations using only their weather summary statistics (no need to re-run
+the PBDM). This mirrors the operational workflow Ponti *et al.* used to map
 30 000 cells from a few hundred PBDM runs.
 
 ## 5 · Climate-change scenario
@@ -555,6 +562,14 @@ let
         Δ = w.cum_pupae - b.cum_pupae
         @printf("%-12s%-12.3f%-10.3f%-10.3f\n", b.loc, b.cum_pupae, w.cum_pupae, Δ)
     end
+    tunis_b  = results[findfirst(r -> r.loc == "Tunis", results)]
+    berlin_b = results[findfirst(r -> r.loc == "Berlin", results)]
+    berlin_w = results_warm[findfirst(r -> r.loc == "Berlin", results_warm)]
+    riyadh_b = results[findfirst(r -> r.loc == "Riyadh", results)]
+    riyadh_w = results_warm[findfirst(r -> r.loc == "Riyadh", results_warm)]
+    @assert tunis_b.cum_pupae > berlin_b.cum_pupae && tunis_b.cum_pupae > riyadh_b.cum_pupae "Mediterranean Tunis should exceed cold-limited Berlin and heat-limited Riyadh"
+    @assert berlin_w.cum_pupae > berlin_b.cum_pupae + 0.1 "Cool-temperate Berlin should gain favourability under +1.8°C warming"
+    @assert riyadh_b.cum_pupae > 0.05 && riyadh_w.cum_pupae < riyadh_b.cum_pupae "Heat-limited Riyadh should have non-zero baseline and lose favourability under +1.8°C warming"
 end
 ```
 

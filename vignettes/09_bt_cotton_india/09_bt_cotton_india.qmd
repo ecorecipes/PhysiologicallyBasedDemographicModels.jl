@@ -113,13 +113,23 @@ end
 ```
 
 ```{julia}
-# Simulate a 180-day growing season (June sowing through November harvest)
-prob = PBDMProblem(cotton, weather, (1, 180))
-sol = solve(prob, DirectIteration())
+# Simulate a 180-day growing season with photosynthetic vegetative inflow
+veg_growth_fn = (pop, w, p, day) -> begin
+    veg = delay_total(pop.stages[1].delay)
+    dd = degree_days(cotton_dev, w.T_mean)
+    # Vegetative growth ramps up through canopy closure (~day 90), then declines
+    season_factor = day <= 105 ? 1.0 : max(0.0, 1.0 - (day - 105) / 45.0)
+    return season_factor * 0.0045 * dd * max(veg, 25.0) * (1.0 / (1.0 + veg / 1200.0))
+end
+
+prob = PBDMProblem(DensityDependent(), cotton, weather, (1, 180))
+sol = solve(prob, DirectIteration(); reproduction_fn = veg_growth_fn)
 
 cdd = cumulative_degree_days(sol)
 veg_traj = stage_trajectory(sol, 1)
 fruit_traj = stage_trajectory(sol, 2)
+@assert argmax(veg_traj) > 15 "Vegetative biomass should grow beyond day 1"
+@assert maximum(fruit_traj) > 50.0 "Fruiting biomass should accumulate during the season"
 
 println("\n--- 180-Day Growing Season Summary ---")
 println("Total degree-days accumulated: $(round(cdd[end], digits=0))")
@@ -169,16 +179,16 @@ and temperature-dependent development.
 # PBW development rate (base 13 °C)
 pbw_dev = LinearDevelopmentRate(13.0, 35.0)
 
-# 4-stage lifecycle with distributed delays
-egg_delay   = DistributedDelay(10, 80.0;  W0=0.0)   # ~80 DD egg period
+# 4-stage lifecycle with distributed delays (per-DD mortality μ)
+egg_delay   = DistributedDelay(10, 80.0;  W0=2.0)   # ~80 DD egg period
 larva_delay = DistributedDelay(15, 200.0; W0=0.5)   # ~200 DD larval feeding
 pupa_delay  = DistributedDelay(12, 150.0; W0=0.0)   # ~150 DD pupation
-adult_delay = DistributedDelay(8,  100.0; W0=0.0)   # ~100 DD adult lifespan
+adult_delay = DistributedDelay(8,  100.0; W0=0.5)   # ~100 DD adult lifespan
 
-egg_stage   = LifeStage(:egg,   egg_delay,   pbw_dev, 0.05)
-larva_stage = LifeStage(:larva, larva_delay, pbw_dev, 0.03)
-pupa_stage  = LifeStage(:pupa,  pupa_delay,  pbw_dev, 0.02)
-adult_stage = LifeStage(:adult, adult_delay, pbw_dev, 0.04)
+egg_stage   = LifeStage(:egg,   egg_delay,   pbw_dev, 0.0020)
+larva_stage = LifeStage(:larva, larva_delay, pbw_dev, 0.0015)
+pupa_stage  = LifeStage(:pupa,  pupa_delay,  pbw_dev, 0.0010)
+adult_stage = LifeStage(:adult, adult_delay, pbw_dev, 0.0030)
 
 pbw = Population(:pink_bollworm, [egg_stage, larva_stage, pupa_stage, adult_stage])
 
@@ -222,8 +232,14 @@ We drive the PBW lifecycle through the same kharif season weather to observe
 stage-structured population trajectories.
 
 ```{julia}
-pbw_prob = PBDMProblem(pbw, weather, (1, 180))
-pbw_sol = solve(pbw_prob, DirectIteration())
+pbw_repro = (pop, w, p, day) -> begin
+    adults = delay_total(pop.stages[4].delay)
+    dd = degree_days(pbw_dev, w.T_mean)
+    tot = total_population(pop)
+    return 0.035 * dd * adults / (1.0 + tot / 2500.0)
+end
+pbw_prob = PBDMProblem(DensityDependent(), pbw, weather, (1, 180))
+pbw_sol = solve(pbw_prob, DirectIteration(); reproduction_fn = pbw_repro)
 
 pbw_cdd = cumulative_degree_days(pbw_sol)
 egg_traj = stage_trajectory(pbw_sol, 1)
@@ -231,6 +247,7 @@ larva_traj = stage_trajectory(pbw_sol, 2)
 pupa_traj = stage_trajectory(pbw_sol, 3)
 adult_traj = stage_trajectory(pbw_sol, 4)
 pbw_total = total_population(pbw_sol)
+@assert pbw_total[end] > 10.0 "PBW population should persist across the kharif season"
 
 println("\n--- PBW Season Dynamics ---")
 println("Day | DD (cum) |  Eggs  | Larvae | Pupae  | Adults | Total")

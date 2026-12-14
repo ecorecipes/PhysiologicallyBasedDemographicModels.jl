@@ -53,11 +53,17 @@ ratio of stage-specific vital rates, without simulation.
 For a three-stage model with egg ($E$), nymph/larva ($N$), and adult
 ($A$) compartments:
 
-$$\frac{dE}{dt} = F(T) \cdot A - \bigl(D_1(T) + M_1(T)\bigr) \cdot E$$
+$$
+\frac{dE}{dt} = F(T) \cdot A - \bigl(D_1(T) + M_1(T)\bigr) \cdot E
+$$
 
-$$\frac{dN}{dt} = D_1(T) \cdot E - \bigl(D_2(T) + M_2(T)\bigr) \cdot N$$
+$$
+\frac{dN}{dt} = D_1(T) \cdot E - \bigl(D_2(T) + M_2(T)\bigr) \cdot N
+$$
 
-$$\frac{dA}{dt} = D_2(T) \cdot N - M_3(T) \cdot A$$
+$$
+\frac{dA}{dt} = D_2(T) \cdot N - M_3(T) \cdot A
+$$
 
 where at temperature $T$:
 
@@ -70,7 +76,9 @@ where at temperature $T$:
 
 The **Risk Index** is defined as:
 
-$$\mathrm{RI}(T) = \frac{F(T) \cdot D_1(T) \cdot D_2(T)}{\bigl(D_1(T) + M_1(T)\bigr) \cdot \bigl(D_2(T) + M_2(T)\bigr) \cdot M_3(T)}$$
+$$
+\mathrm{RI}(T) = \frac{F(T) \cdot D_1(T) \cdot D_2(T)}{\bigl(D_1(T) + M_1(T)\bigr) \cdot \bigl(D_2(T) + M_2(T)\bigr) \cdot M_3(T)}
+$$
 
 This expression equals the **net reproductive rate** of the linearised
 system — the expected lifetime egg production of a single egg introduced
@@ -127,7 +135,7 @@ function risk_index(T, D1, D2, M1, M2, M3, F)
 end
 ```
 
-    Main.Notebook.risk_index
+    risk_index (generic function with 1 method)
 
 ``` julia
 """
@@ -152,7 +160,7 @@ function dominant_eigenvalue(T, D1, D2, M1, M2, M3, F)
 end
 ```
 
-    Main.Notebook.dominant_eigenvalue
+    dominant_eigenvalue (generic function with 1 method)
 
 ## Species 1: *Nilaparvata lugens* (Brown Planthopper)
 
@@ -171,7 +179,9 @@ fitting, consult the primary entomological literature for each pest.
 
 **Development rates** use the Brière function (Brière et al. 1999):
 
-$$D(T) = a \, T \, (T - T_L) \, \sqrt{T_M - T}, \quad T_L < T < T_M$$
+$$
+D(T) = a \, T \, (T - T_L) \, \sqrt{T_M - T}, \quad T_L < T < T_M
+$$
 
 ``` julia
 # --- Development rates (Brière) ---
@@ -201,7 +211,9 @@ M3_nl(T) = max(0.001, 0.0006 * (T - 24.0)^2 + 0.010)   # adult
 **Fecundity** peaks near the thermal optimum and drops to zero at
 temperature extremes:
 
-$$F(T) = F_{\max} \cdot \max\!\Bigl(0, \; 1 - \Bigl(\frac{T - T_{\mathrm{opt}}}{T_w}\Bigr)^{\!2}\Bigr)$$
+$$
+F(T) = F_{\max} \cdot \max\!\Bigl(0, \; 1 - \Bigl(\frac{T - T_{\mathrm{opt}}}{T_w}\Bigr)^{\!2}\Bigr)
+$$
 
 ``` julia
 # --- Fecundity (quadratic dome) ---
@@ -302,8 +314,7 @@ axislegend(ax1b, position = :lt)
 fig1
 ```
 
-<img src="44_risk_index_files/figure-commonmark/cell-11-output-1.png"
-width="900" height="400" />
+![](44_risk_index_files/figure-commonmark/cell-11-output-1.png)
 
 ### Mortality rates
 
@@ -331,8 +342,7 @@ axislegend(ax2b, position = :ct)
 fig2
 ```
 
-<img src="44_risk_index_files/figure-commonmark/cell-12-output-1.png"
-width="900" height="400" />
+![](44_risk_index_files/figure-commonmark/cell-12-output-1.png)
 
 ### Fecundity
 
@@ -354,8 +364,7 @@ lines!(ax3b, collect(Ts), F_ds.(Ts), linewidth = 2, color = :firebrick)
 fig3
 ```
 
-<img src="44_risk_index_files/figure-commonmark/cell-13-output-1.png"
-width="900" height="400" />
+![](44_risk_index_files/figure-commonmark/cell-13-output-1.png)
 
 ### Risk Index vs temperature
 
@@ -387,8 +396,7 @@ axislegend(ax4b, position = :rt)
 fig4
 ```
 
-<img src="44_risk_index_files/figure-commonmark/cell-14-output-1.png"
-width="900" height="400" />
+![](44_risk_index_files/figure-commonmark/cell-14-output-1.png)
 
 ### Dominant eigenvalue vs temperature
 
@@ -419,8 +427,7 @@ axislegend(ax5b, position = :rt)
 fig5
 ```
 
-<img src="44_risk_index_files/figure-commonmark/cell-15-output-1.png"
-width="900" height="400" />
+![](44_risk_index_files/figure-commonmark/cell-15-output-1.png)
 
 ### Sensitivity analysis
 
@@ -484,8 +491,7 @@ Label(fig6[0, :], "Sensitivity of N. lugens RI to ±20% parameter perturbations"
 fig6
 ```
 
-<img src="44_risk_index_files/figure-commonmark/cell-16-output-1.png"
-width="900" height="700" />
+![](44_risk_index_files/figure-commonmark/cell-16-output-1.png)
 
 ## Interpretation
 

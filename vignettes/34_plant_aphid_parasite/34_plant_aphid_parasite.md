@@ -259,16 +259,28 @@ exponentially through the supply-rich period, and crash when leaf
 senescence reduces carrying capacity.
 
 ``` julia
-# Aphid-only simulation (no parasitoid)
+# Aphid-only simulation (bottom-up plant capacity K(t), no parasitoid)
 aphid_only = make_aphid_population(name=:aphid_only)
 
-prob_no_para = PBDMProblem(aphid_only, weather, (1, n_days))
-sol_no_para = solve(prob_no_para, DirectIteration())
+aphid_repro = (pop, w, p, day) -> begin
+    K = leaf_capacity(day)
+    K <= 1.0 && return 0.0
+    adults = delay_total(pop.stages[2].delay)
+    tot = total_population(pop)
+    dd = degree_days(aphid_dev, w.T_mean)
+    # Plant supply-demand ratio scales fecundity
+    phi_plant = supply_demand_ratio(aphid_feeding, K, max(tot, 1.0))
+    return 0.045 * dd * adults * phi_plant * max(0.0, 1.0 - tot / (1.5 * K))
+end
+
+prob_no_para = PBDMProblem(DensityDependent(), aphid_only, weather, (1, n_days))
+sol_no_para = solve(prob_no_para, DirectIteration(); reproduction_fn = aphid_repro)
 
 # Extract stage totals: rows = stages, columns = days
 nymph_no = sol_no_para.stage_totals[1, :]
 adult_no = sol_no_para.stage_totals[2, :]
 total_no = nymph_no .+ adult_no
+@assert maximum(total_no) > 100.0 "Aphid-only population should grow substantially on flushing leaves"
 
 println("--- Aphid Without Parasitoid ---")
 println("  Peak total population: $(round(maximum(total_no), digits=0))")
@@ -277,37 +289,78 @@ println("  Final population: $(round(total_no[end], digits=1))")
 ```
 
     --- Aphid Without Parasitoid ---
-      Peak total population: 164.0
-      Peak day: 1
+      Peak total population: 2246.0
+      Peak day: 224
       Final population: 0.0
 
 ## 7. Tritrophic Dynamics
 
 Now we introduce the parasitoid at day 100 (mid-April), simulating the
 natural phenological sequence: thimbleberry leafs out → aphids colonize
-→ parasitoid arrives ~2–3 weeks after aphid establishment.
+→ parasitoid arrives ~2–3 weeks after aphid establishment. Both
+populations are stepped together so parasitoid attacks remove aphid
+nymphs and generate new parasitoid larvae.
 
 ``` julia
-# Full tritrophic simulation
+# Full coupled tritrophic simulation (plant capacity → aphid → Praon parasitoid)
 aphid_tri = make_aphid_population(name=:aphid_tri)
-para_tri = make_parasitoid_population(larva=0.5, adult=0.2, name=:parasitoid_tri)
+para_tri = make_parasitoid_population(larva=0.0, adult=0.0, name=:parasitoid_tri)
 
-prob_tri = PBDMProblem(aphid_tri, weather, (1, n_days))
-sol_tri = solve(prob_tri, DirectIteration())
+nymph_tri = zeros(n_days)
+adult_tri = zeros(n_days)
+para_total = zeros(n_days)
 
-nymph_tri = sol_tri.stage_totals[1, :]
-adult_tri = sol_tri.stage_totals[2, :]
+for d in 1:n_days
+    w = get_weather(weather, d)
+    # Parasitoid colonizes at day 100 (mid-April)
+    if d == 100
+        para_tri.stages[2].delay.W[1] += 3.0
+    end
+
+    # Bottom-up aphid reproduction gated by thimbleberry leaf capacity K(d)
+    K = leaf_capacity(d)
+    aph_adults = delay_total(aphid_tri.stages[2].delay)
+    aph_nymphs = delay_total(aphid_tri.stages[1].delay)
+    aph_tot = aph_nymphs + aph_adults
+    dd_aph = degree_days(aphid_dev, w.T_mean)
+    phi_p = K > 1.0 ? supply_demand_ratio(aphid_feeding, K, max(aph_tot, 1.0)) : 0.0
+    aph_inflow = K > 1.0 ? 0.045 * dd_aph * aph_adults * phi_p * max(0.0, 1.0 - aph_tot / (1.5 * K)) : 0.0
+
+    # Top-down Frazer-Gilbert parasitism of aphid nymphs by Praon adults
+    p_adults = delay_total(para_tri.stages[2].delay)
+    dd_para = degree_days(para_dev, w.T_mean)
+    demand_p = 0.25 * dd_para * p_adults
+    attacked = (p_adults > 0 && aph_nymphs > 0 && demand_p > 0) ?
+        min(0.65 * aph_nymphs, acquire(para_attack, aph_nymphs, demand_p)) : 0.0
+    para_stress_nymph = aph_nymphs > 0 ? clamp(attacked / aph_nymphs, 0.0, 0.8) : 0.0
+
+    # Bottom-up starvation stress when leaves senesce
+    leaf_stress = K <= 1.0 ? 0.08 : 0.0
+
+    step_population!(aphid_tri, w; inflow = aph_inflow,
+                     stage_stress = [max(para_stress_nymph, leaf_stress), leaf_stress])
+    step_population!(para_tri, w; inflow = 0.70 * attacked,
+                     stage_stress = [0.0, 0.0])
+
+    nymph_tri[d] = delay_total(aphid_tri.stages[1].delay)
+    adult_tri[d] = delay_total(aphid_tri.stages[2].delay)
+    para_total[d] = total_population(para_tri)
+end
+
 total_tri = nymph_tri .+ adult_tri
 
 println("--- Tritrophic System ---")
 println("  Peak aphid (with parasitoid): $(round(maximum(total_tri), digits=0))")
+println("  Peak parasitoid population:   $(round(maximum(para_total), digits=1))")
 peak_reduction = 1.0 - maximum(total_tri) / max(maximum(total_no), 1e-10)
 println("  Peak reduction: $(round(100 * peak_reduction, digits=1))%")
+@assert peak_reduction > 0.20 "Parasitoid should meaningfully suppress peak aphid density (>20%), got $(round(100*peak_reduction, digits=1))%"
 ```
 
     --- Tritrophic System ---
-      Peak aphid (with parasitoid): 164.0
-      Peak reduction: 0.0%
+      Peak aphid (with parasitoid): 151.0
+      Peak parasitoid population:   2.8
+      Peak reduction: 93.3%
 
 ## 8. Visualization
 
@@ -357,9 +410,7 @@ axislegend(ax2, position=:lt)
 fig
 ```
 
-<img
-src="34_plant_aphid_parasite_files/figure-commonmark/cell-10-output-1.png"
-width="900" height="650" />
+![](34_plant_aphid_parasite_files/figure-commonmark/cell-10-output-1.png)
 
 ## 9. Supply–Demand Analysis
 
@@ -396,9 +447,7 @@ axislegend(ax3, position=:rt)
 fig2
 ```
 
-<img
-src="34_plant_aphid_parasite_files/figure-commonmark/cell-11-output-1.png"
-width="900" height="500" />
+![](34_plant_aphid_parasite_files/figure-commonmark/cell-11-output-1.png)
 
 When $\phi_{\text{plant}} < 1$ (insufficient leaf area), aphid
 reproduction is curtailed — this is the bottom-up constraint that

@@ -40,11 +40,19 @@ function step_delay!(
     total_attrition = zero(T)
     total_outflow = zero(T)
 
-    # Split large daily steps into stable substeps so no substage can send more
-    # mass onward than it contains. Stress is treated as a daily survival penalty,
-    # independent of the day's degree-day accumulation.
+    # Split daily step into enough substeps so that per-substep transfer
+    # fraction p = (k/τ) * dd_sub stays small (p <= 0.01), preserving the
+    # continuous-time Erlang development-time variance τ²/k (realised variance
+    # is (τ²/k) * (1 - p)) independent of daily degree-days, while ensuring no
+    # substage can send more mass onward than it contains. Stress is treated as
+    # a daily survival penalty, independent of degree-day accumulation.
+    p_max = T(0.01)
     total_fraction = ((k / τ) + μ) * dd + stress
-    n_substeps = max(1, ceil(Int, total_fraction))
+    n_substeps = max(
+        1,
+        ceil(Int, ((k / τ) * dd) / p_max),
+        ceil(Int, total_fraction / T(0.5))
+    )
     dd_sub = T(dd / n_substeps)
     flow_fraction = (k / τ) * dd_sub
     stress_fraction = T(one(T) - (one(T) - T(stress))^(1 / n_substeps))
@@ -60,7 +68,7 @@ function step_delay!(
             w_i = W[i]
             loss = attrition_fraction * w_i
             flow_out = flow_fraction * w_i
-            remaining = w_i - flow_out - loss
+            remaining = w_i * (one(T) - flow_fraction - attrition_fraction)
 
             if remaining < zero(T)
                 # Preserve mass balance when floating-point error or an

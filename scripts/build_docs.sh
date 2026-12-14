@@ -14,9 +14,9 @@ cd "$(dirname "$0")/.."
 if [ ! -f docs/Manifest.toml ]; then
   julia --project=docs -e '
     using Pkg
-    Pkg.develop([Pkg.PackageSpec(path="../StructuredPopulationCore.jl"),
-                 Pkg.PackageSpec(path=".")])
-    Pkg.add("Documenter")
+    Pkg.Registry.add(Pkg.RegistrySpec(url="https://github.com/ecorecipes/EcorecipesRegistry.git"))
+    Pkg.develop(Pkg.PackageSpec(path="."))
+    Pkg.add(["StructuredPopulationCore", "Documenter"])
     Pkg.instantiate()'
 fi
 

@@ -23,7 +23,6 @@ format:
 execute:
   eval: true
   echo: true
-  warning: false
 bibliography: ../references.bib
 ---
 
@@ -40,30 +39,31 @@ quality and tree vigour. Biological control of *A. nerii* has been
 attempted through augmentative and classical releases of aphelinid
 parasitoid wasps since the early twentieth century.
 
-Two parasitoids dominate the natural-enemy complex on olive in California:
+> **Taxonomic & Literature Provenance Note:** Rochat & Gutierrez (2001) modelled the
+> **olive scale** (*Parlatoria oleae*) regulated by two parasitoids — the cool-adapted
+> ectoparasitoid ***Aphytis paramaculicornis*** and the warm/summer-adapted endoparasitoid
+> ***Coccophagoides utilis*** (where *A. paramaculicornis* is active in cooler seasons/regions
+> and suppressed in hot inland summers, while *C. utilis* is the summer-tolerant species).
+> By contrast, Gutierrez & Pizzamiglio (2007) modelled **oleander scale** (*Aspidiotus nerii*)
+> with the parasitoid ***Aphytis chilensis*** and the coccinellid predator *Rhyzobius lophanthae*.
+> This illustrative vignette adapts the two-parasitoid PBDM structure of Rochat & Gutierrez (2001)
+> using stylized thermal parameters (and as noted in the Summary below, does not reproduce the
+> published coastal-vs-inland competitive exclusion reversal).
 
-1. ***Aphytis chilensis*** Howard — a warm-adapted ectoparasitoid that
-   attacks second-instar and older scale stages, with optimal performance
-   at 20–30 °C.
-2. ***Coccophagoides utilis*** Doutt — a cool-adapted endoparasitoid
-   that attacks nymph II and young adult stages, with optimal performance
-   at 15–25 °C.
+Two natural enemies are compared in this illustrative PBDM:
 
-Rochat and Gutierrez (2001) showed that **weather mediates the competitive
-outcome** between these two species along a coastal-to-inland gradient
-in California. In cool coastal areas (e.g., Berkeley), *C. utilis*
-dominates and provides effective control. In hot inland valleys (e.g.,
-Fresno), *A. chilensis* dominates but gives only moderate suppression.
-In intermediate climates, the two parasitoids coexist and jointly reduce
-scale populations below economic thresholds. Gutierrez and Pizzamiglio
-(2007) extended this analysis regionally, confirming that temperature
-regime is the primary determinant of parasitoid community composition and
-biological control efficacy.
+1. ***Aphytis* sp. (labelled *A. chilensis* below; *A. paramaculicornis* in Rochat & Gutierrez 2001)** — an ectoparasitoid attacking second-instar and older scale stages.
+2. ***Coccophagoides utilis*** Doutt — an endoparasitoid attacking nymph II and young adult stages.
 
-This vignette implements a physiologically based demographic model (PBDM)
-for the **oleander scale–two parasitoid** tritrophic system using
-`PhysiologicallyBasedDemographicModels.jl`, following the modeling
-framework of Rochat and Gutierrez (2001).
+Rochat and Gutierrez (2001) showed that **weather mediates the seasonal and regional
+complementarity** between *A. paramaculicornis* (favoured in cooler periods and coastal
+climates, suppressed in hot inland summers) and *C. utilis* (a warmer/summer-tolerant species)
+on olive scale (*P. oleae*) in California. Gutierrez and Pizzamiglio (2007) extended this
+framework regionally to oleander scale (*A. nerii*) with *A. chilensis* and *Rhyzobius lophanthae*.
+
+This vignette implements an **illustrative** physiologically based demographic model (PBDM)
+for a scale–two-parasitoid tritrophic system using `PhysiologicallyBasedDemographicModels.jl`,
+inspired by Rochat and Gutierrez (2001).
 
 **References:**
 

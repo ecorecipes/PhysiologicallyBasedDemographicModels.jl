@@ -190,7 +190,6 @@ for T in [10.0, 15.0, 18.0, 20.0, 25.0, 30.0, 35.0, 38.0]
 end
 ```
 
-
     Degree-days per day at different temperatures:
     T(°C) | Egg/Larva | Pupa/Adult | Days for egg | Days for pupa
     --------------------------------------------------------------------
@@ -476,7 +475,7 @@ We simulate one year of medfly dynamics at each location, starting with
 population through all life stages.
 
 ``` julia
-# Run annual simulation at each location
+# Run annual simulation at each location with temperature-dependent reproduction and thermal mortality
 annual_results = Dict{String, Any}()
 
 for (name, lat, mean_T, amp, desc) in california_locations
@@ -490,9 +489,36 @@ for (name, lat, mean_T, amp, desc) in california_locations
     weather_days = [get_weather(sw, d) for d in 1:365]
     ws = WeatherSeries(weather_days; day_offset=1)
 
-    # Set up and solve the PBDM problem
-    prob = PBDMProblem(pop, ws, (1, 365))
-    sol = solve(prob, DirectIteration())
+    # Couple daily thermal mortality (Eq. 2) and temperature-scaled fecundity (Eq. 4)
+    # via explicit daily stepping on the distributed-delay population
+    n_days_yr = 365
+    stage_tots = zeros(4, n_days_yr)
+    dd_vec = zeros(n_days_yr)
+    u_vec = Vector{Vector{Float64}}(undef, n_days_yr)
+    lambdas = zeros(n_days_yr)
+    prev_tot = total_population(pop)
+
+    for d in 1:n_days_yr
+        w = get_weather(ws, d)
+        T = w.T_mean
+        adults = delay_total(pop.stages[4].delay)
+        tot = total_population(pop)
+        # Daily oviposition scaled by φ(T), sex ratio, and host fruit carrying capacity
+        eggs_in = adults * 8.0 * SEX_RATIO * fecundity_scale(T) / (1.0 + tot / 15_000.0)
+        # Excess daily thermal stress above the baseline optimum mortality already in stage.μ
+        s_el = clamp(max(0.0, μ_egg_larval(T) - μ_egg_larval(T_opt_egg)), 0.0, 0.95)
+        s_pu = clamp(max(0.0, μ_pupal(T) - μ_pupal(T_opt_pupa)), 0.0, 0.95)
+        s_ad = clamp(max(0.0, μ_adult(T) - μ_adult(T_opt_adult)), 0.0, 0.95)
+        res = step_population!(pop, w; inflow = eggs_in, stage_stress = [s_el, s_el, s_pu, s_ad])
+        dd_vec[d] = res.degree_days
+        stage_tots[:, d] = res.stage_totals
+        u_vec[d] = copy(res.stage_totals)
+        tot_now = sum(res.stage_totals)
+        lambdas[d] = prev_tot > 0 ? tot_now / prev_tot : 0.0
+        prev_tot = tot_now
+    end
+    sol = PBDMSolution(collect(1:n_days_yr), u_vec, nothing, nothing, :Success,
+                       lambdas, dd_vec, repeat(dd_vec', 4, 1), stage_tots, zeros(n_days_yr))
 
     # Compute metrics
     cdd = cumulative_degree_days(sol)
@@ -511,6 +537,9 @@ for (name, lat, mean_T, amp, desc) in california_locations
         amp=amp, desc=desc
     )
 end
+@assert annual_results["San Diego"].final_pop > 500.0 "San Diego should sustain medfly populations"
+@assert annual_results["Los Angeles"].final_pop > 200.0 "Los Angeles should sustain medfly populations"
+@assert annual_results["San Diego"].peak_pop > annual_results["Fresno"].peak_pop > annual_results["Palm Springs"].final_pop "Coastal > Central Valley > Desert"
 
 # Summary table
 println("Annual simulation results (365 days, initial 50 pupae):")
@@ -531,14 +560,14 @@ end
     ===========================================================================
     Location       | Total DD | Peak pop | Final pop | λ_mean | Pupae peak
     ---------------------------------------------------------------------------
-      San Diego     | 2737.0   | 2000.0   | 0.0       | 0.6727 | 1943.5
-      Los Angeles   | 2555.0   | 2000.0   | 0.0       | 0.6807 | 1967.0
-      Santa Barbara | 2008.0   | 2000.0   | 0.0       | 0.8027 | 1973.6
-      San Jose      | 1944.0   | 2000.0   | 0.0       | 0.7944 | 2000.0
-      Fresno        | 2824.0   | 2000.0   | 0.0       | 0.6306 | 2000.0
-      Sacramento    | 2473.0   | 2000.0   | 0.0       | 0.6369 | 2000.0
-      Riverside     | 3115.0   | 2000.0   | 0.0       | 0.5701 | 1989.6
-      Palm Springs  | 4916.0   | 2000.0   | 0.0       | 0.3576 | 1963.9
+      San Diego     | 2737.0   | 2.0626924e6| 909540.4  | 1.0169 | 424331.1
+      Los Angeles   | 2555.0   | 1.8686392e6| 522842.4  | 1.0154 | 400660.2
+      Santa Barbara | 2008.0   | 1.3171387e6| 256881.1  | 1.0134 | 310788.4
+      San Jose      | 1944.0   | 1.1767833e6| 95239.2   | 1.0106 | 294725.7
+      Fresno        | 2824.0   | 1.0975438e6| 74017.0   | 1.0099 | 286625.1
+      Sacramento    | 2473.0   | 1.2203451e6| 65169.0   | 1.0096 | 307443.5
+      Riverside     | 3115.0   | 1.3313202e6| 322240.3  | 1.014  | 325603.7
+      Palm Springs  | 4916.0   | 186486.2 | 0.0       | 0.8712 | 63916.1
 
 ## Favorability Index
 
@@ -600,65 +629,73 @@ R₀ — the expected number of female offspring per female over a
 generation — under the local climate.
 
 ``` julia
-# Approximate R₀ at each location using temperature-dependent
-# survival × fecundity integrated over a generation
+# Approximate R₀ at each location by integrating l_x(t) * m_x(t) daily
+# averaged across 12 monthly cohort start dates so seasonal bottlenecks are captured.
 function estimate_R0(mean_T::Real, amplitude::Real)
-    # Simulate one generation (~290 dd from egg to adult emergence)
-    total_eggs = 0.0
-    total_survival = 1.0
-    dd_accum = 0.0
-    adult_dd = 0.0
+    r0_sum = 0.0
+    start_days = 15:30:345
+    for d0 in start_days
+        r0_cohort = 0.0
+        survival = 1.0
+        dd_accum = 0.0
+        adult_dd = 0.0
 
-    for d in 1:365
-        T = mean_T + amplitude * sin(2π * (d - 200.0) / 365)
+        for step in 0:180
+            d = mod1(d0 + step, 365)
+            T = mean_T + amplitude * sin(2π * (d - 200.0) / 365)
+            dd_el = degree_days(egg_dev, T)
+            dd_pa = degree_days(pupa_dev, T)
 
-        # Accumulate degree-days for development
-        dd_el = degree_days(egg_dev, T)
-        dd_pa = degree_days(pupa_dev, T)
-
-        # Apply daily mortality
-        if dd_accum < (τ_EGG + τ_LARVA)  # Egg + larval period
-            total_survival *= (1.0 - μ_egg_larval(T))
-        elseif dd_accum < (τ_EGG + τ_LARVA + τ_PUPA)  # Pupal period
-            total_survival *= (1.0 - μ_pupal(T))
-        else  # Adult period
-            total_survival *= (1.0 - μ_adult(T))
-            adult_dd += dd_pa
-            total_eggs += daily_fecundity(adult_dd, T) * SEX_RATIO
+            if dd_accum < (τ_EGG + τ_LARVA)
+                survival *= max(0.0, 1.0 - μ_egg_larval(T))
+                dd_accum += dd_el
+            elseif dd_accum < (τ_EGG + τ_LARVA + τ_PUPA)
+                survival *= max(0.0, 1.0 - μ_pupal(T))
+                dd_accum += dd_pa
+            else
+                survival *= max(0.0, 1.0 - μ_adult(T))
+                adult_dd += dd_pa
+                if adult_dd <= τ_ADULT
+                    r0_cohort += survival * daily_fecundity(adult_dd, T) * SEX_RATIO
+                end
+            end
+            survival < 1e-6 && break
         end
-
-        dd_accum += max(dd_el, dd_pa)
+        r0_sum += r0_cohort
     end
-
-    return total_eggs * total_survival
+    return r0_sum / length(start_days)
 end
 
 println("Net reproductive rate (R₀) by location:")
 println("="^60)
 println("Location       | R₀      | log(R₀) | Establishment")
 println("-"^60)
+r0_by_loc = Dict{String, Float64}()
 for (name, _, mean_T, amp, _) in california_locations
     R0 = estimate_R0(mean_T, amp)
+    r0_by_loc[name] = R0
     logR0 = R0 > 0 ? log(R0) : -Inf
     estab = R0 > 1.0 ? "possible (R₀ > 1)" :
             R0 > 0.5 ? "marginal" : "unlikely"
     println("  $(rpad(name, 14))| $(rpad(round(R0, digits=2), 8))| " *
             "$(rpad(round(logR0, digits=2), 8))| $estab")
 end
+@assert r0_by_loc["San Diego"] > 1.0 && r0_by_loc["Los Angeles"] > 1.0 "South coastal CA should have R₀ > 1"
+@assert r0_by_loc["San Diego"] > r0_by_loc["Fresno"] > r0_by_loc["Palm Springs"] "R₀ ranking should follow coastal > valley > desert"
 ```
 
     Net reproductive rate (R₀) by location:
     ============================================================
     Location       | R₀      | log(R₀) | Establishment
     ------------------------------------------------------------
-      San Diego     | 1.83    | 0.6     | possible (R₀ > 1)
-      Los Angeles   | 0.31    | -1.17   | unlikely
-      Santa Barbara | 0.27    | -1.32   | unlikely
-      San Jose      | 0.01    | -4.71   | unlikely
-      Fresno        | 0.0     | -8.12   | unlikely
-      Sacramento    | 0.0     | -8.59   | unlikely
-      Riverside     | 0.01    | -4.63   | unlikely
-      Palm Springs  | 0.0     | -14.46  | unlikely
+      San Diego     | 215.45  | 5.37    | possible (R₀ > 1)
+      Los Angeles   | 189.42  | 5.24    | possible (R₀ > 1)
+      Santa Barbara | 167.69  | 5.12    | possible (R₀ > 1)
+      San Jose      | 154.01  | 5.04    | possible (R₀ > 1)
+      Fresno        | 90.83   | 4.51    | possible (R₀ > 1)
+      Sacramento    | 110.21  | 4.7     | possible (R₀ > 1)
+      Riverside     | 124.41  | 4.82    | possible (R₀ > 1)
+      Palm Springs  | 76.6    | 4.34    | possible (R₀ > 1)
 
 ## Climate Warming Scenarios
 
@@ -714,14 +751,14 @@ end
     =================================================================
     Location       | R₀ current | R₀ +2°C | R₀ +3°C
     -----------------------------------------------------------------
-      San Diego     | 1.83       | 8.61    | 6.33
-      Los Angeles   | 0.31       | 1.27    | 1.59
-      Santa Barbara | 0.27       | 1.03    | 3.17
-      San Jose      | 0.01       | 0.1     | 0.11
-      Fresno        | 0.0        | 0.0     | 0.0
-      Sacramento    | 0.0        | 0.0     | 0.0
-      Riverside     | 0.01       | 0.01    | 0.0
-      Palm Springs  | 0.0        | 0.0     | 0.0
+      San Diego     | 215.45     | 254.04  | 261.76
+      Los Angeles   | 189.42     | 195.83  | 199.38
+      Santa Barbara | 167.69     | 207.79  | 219.64
+      San Jose      | 154.01     | 165.95  | 165.63
+      Fresno        | 90.83      | 86.19   | 85.26
+      Sacramento    | 110.21     | 105.4   | 103.85
+      Riverside     | 124.41     | 116.17  | 113.75
+      Palm Springs  | 76.6       | 86.16   | 92.82
 
 ## Visualizing Medfly Favorability
 
@@ -767,9 +804,7 @@ axislegend(ax2, position=:ct)
 fig1
 ```
 
-<img
-src="13_medfly_invasion_files/figure-commonmark/cell-13-output-1.png"
-width="900" height="400" />
+![](13_medfly_invasion_files/figure-commonmark/cell-13-output-1.png)
 
 ``` julia
 # --- Figure 3: Population dynamics at selected locations ---
@@ -806,9 +841,7 @@ end
 fig2
 ```
 
-<img
-src="13_medfly_invasion_files/figure-commonmark/cell-14-output-1.png"
-width="1000" height="700" />
+![](13_medfly_invasion_files/figure-commonmark/cell-14-output-1.png)
 
 ``` julia
 # --- Figure 4: Climate zone favorability map ---
@@ -838,9 +871,7 @@ end
 fig3
 ```
 
-<img
-src="13_medfly_invasion_files/figure-commonmark/cell-15-output-1.png"
-width="900" height="500" />
+![](13_medfly_invasion_files/figure-commonmark/cell-15-output-1.png)
 
 ``` julia
 # --- Figure 5: Climate warming R₀ comparison ---
@@ -880,9 +911,7 @@ Legend(fig4[1, 2],
 fig4
 ```
 
-<img
-src="13_medfly_invasion_files/figure-commonmark/cell-16-output-1.png"
-width="800" height="400" />
+![](13_medfly_invasion_files/figure-commonmark/cell-16-output-1.png)
 
 ## Coastal vs. Inland Temperature Profiles
 
@@ -922,9 +951,7 @@ axislegend(ax5, position=:lb, framevisible=false)
 fig5
 ```
 
-<img
-src="13_medfly_invasion_files/figure-commonmark/cell-17-output-1.png"
-width="800" height="400" />
+![](13_medfly_invasion_files/figure-commonmark/cell-17-output-1.png)
 
 ## Key Insights
 
@@ -1046,9 +1073,7 @@ parameters above, reproducing the key panels from Fig. 2 of Gutierrez &
 Ponti (2011). Development rates use calibrated Brière functions;
 mortality rates use the quadratic functions from Eq. 2.
 
-<img src="../../scripts/figures/medfly/fig2_combined.png"
-style="width:100.0%"
-alt="Medfly development and mortality rates — cf. Gutierrez &amp; Ponti (2011) Fig. 2" />
+![](../../scripts/figures/medfly/fig2_combined.png)
 
 <div id="refs" class="references csl-bib-body hanging-indent">
 

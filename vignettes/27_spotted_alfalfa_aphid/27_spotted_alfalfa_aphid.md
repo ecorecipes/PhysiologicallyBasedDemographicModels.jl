@@ -542,9 +542,7 @@ text!(ax1, 21.5, maximum(dd_saa) * 0.95,
 fig1
 ```
 
-<img
-src="27_spotted_alfalfa_aphid_files/figure-commonmark/cell-10-output-1.png"
-width="900" height="450" />
+![](27_spotted_alfalfa_aphid_files/figure-commonmark/cell-10-output-1.png)
 
 ## Trophic Web Definition
 
@@ -819,9 +817,7 @@ axislegend(ax2, position=:rt, framevisible=true, labelsize=9, nbanks=2)
 fig2
 ```
 
-<img
-src="27_spotted_alfalfa_aphid_files/figure-commonmark/cell-15-output-1.png"
-width="1000" height="600" />
+![](27_spotted_alfalfa_aphid_files/figure-commonmark/cell-15-output-1.png)
 
 ## Marginal Contribution Analysis
 
@@ -882,9 +878,7 @@ barplot!(ax3b, 1:6, survivorship,
 fig3
 ```
 
-<img
-src="27_spotted_alfalfa_aphid_files/figure-commonmark/cell-16-output-1.png"
-width="800" height="500" />
+![](27_spotted_alfalfa_aphid_files/figure-commonmark/cell-16-output-1.png)
 
 ## Seasonal Dynamics with Fungal Epizootics
 
@@ -1037,9 +1031,7 @@ text!(ax4b, 45, maximum(fungus_ctrl) * 0.9,
 fig4
 ```
 
-<img
-src="27_spotted_alfalfa_aphid_files/figure-commonmark/cell-17-output-1.png"
-width="1000" height="700" />
+![](27_spotted_alfalfa_aphid_files/figure-commonmark/cell-17-output-1.png)
 
 ## Parameter Sources
 

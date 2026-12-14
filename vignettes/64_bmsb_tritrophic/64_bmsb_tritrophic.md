@@ -93,9 +93,7 @@ end
 
 <div id="fig-thermal">
 
-<img
-src="64_bmsb_tritrophic_files/figure-commonmark/fig-thermal-output-1.png"
-width="700" height="360" />
+![](64_bmsb_tritrophic_files/figure-commonmark/fig-thermal-output-1.png)
 
 Figure 1: Triangular thermal scalars φ_T(T) for BMSB and the three
 parasitoids. *T. japonicus* has the widest active temperature range; *A.
@@ -109,7 +107,9 @@ sinicus* the narrowest. The Mediterranean reference temperature T = 25
 The Gilbert-Fraser parasitoid functional response Gutierrez et al.
 (2023) gives the per-day proportion of host eggs *attacked* as
 
-$$N_a / H \;=\; 1 - \exp\!\big(-\alpha\,D/H\big),$$
+$$
+N_a / H \;=\; 1 - \exp\!\big(-\alpha\,D/H\big),
+$$
 
 where $D = E_p \cdot N_p$ is the **demand** — total daily egg load of
 all parasitoid females — and $\alpha$ is the **search rate**
@@ -142,9 +142,7 @@ end
 
 <div id="fig-gf">
 
-<img
-src="64_bmsb_tritrophic_files/figure-commonmark/fig-gf-output-1.png"
-width="640" height="380" />
+![](64_bmsb_tritrophic_files/figure-commonmark/fig-gf-output-1.png)
 
 Figure 2: Gilbert-Fraser ratio-dependent attack proportion for several
 search rates α. Random search (α=1) at D/H=1 (one parasitoid egg load
@@ -156,7 +154,9 @@ reported for native-range *T. japonicus* (Gutierrez et al. 2023).
 
 ## 3 · Coupled tritrophic dynamics (per-generation map)
 
-$$H_E^{(g+1)} = H_E^{(g)} \cdot (1 - p_\text{paras})$$
+$$
+H_E^{(g+1)} = H_E^{(g)} \cdot (1 - p_\text{paras})
+$$
 
 with the **per-generation parasitism proportion** $p_\text{paras}$
 itself the design-relevant biocontrol output. We hold standing
@@ -257,9 +257,7 @@ end
 
 <div id="fig-sweep">
 
-<img
-src="64_bmsb_tritrophic_files/figure-commonmark/fig-sweep-output-1.png"
-width="820" height="440" />
+![](64_bmsb_tritrophic_files/figure-commonmark/fig-sweep-output-1.png)
 
 Figure 3: BMSB egg suppression vs primary parasitoid search rate α for
 three release scenarios at outbreak-level standing parasitoid densities
@@ -346,9 +344,7 @@ end
 
 <div id="fig-hyperdrag">
 
-<img
-src="64_bmsb_tritrophic_files/figure-commonmark/fig-hyperdrag-output-1.png"
-width="640" height="380" />
+![](64_bmsb_tritrophic_files/figure-commonmark/fig-hyperdrag-output-1.png)
 
 Figure 4: Fractional loss of next-generation primary parasitoid
 emergence as a function of hyperparasitoid search rate α_As, holding

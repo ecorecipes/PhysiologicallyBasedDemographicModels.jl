@@ -169,9 +169,12 @@ const ACP_K_EGG   = 15
 const ACP_K_NYMPH = 25
 const ACP_K_ADULT = 15
 
-# Build Brière development rate models
+# Build Brière development rate models (fractional rate, 1/day) for curve analysis
 acp_egg_dev   = BriereDevelopmentRate(ACP_BRIERE_A_EGG,   ACP_T_LOWER_EGG,   ACP_T_UPPER_EGG)
 acp_nymph_dev = BriereDevelopmentRate(ACP_BRIERE_A_NYMPH, ACP_T_LOWER_NYMPH, ACP_T_UPPER_NYMPH)
+# Linear DD/day models for DistributedDelay stages parameterized in degree-days (τ in DD)
+acp_egg_lin   = LinearDevelopmentRate(ACP_T_LOWER_EGG,   ACP_T_UPPER_EGG)
+acp_nymph_lin = LinearDevelopmentRate(ACP_T_LOWER_NYMPH, ACP_T_UPPER_NYMPH)
 acp_adult_dev = LinearDevelopmentRate(ACP_T_LOWER_ADULT, ACP_T_UPPER_ADULT)
 
 println("D. citri development rates (1/day) at representative temperatures:")
@@ -212,12 +215,12 @@ egg, nymph (5 instars combined), and reproductive adult.
 | Adult       | 500.0 DD       | 15          | 10.0 °C | 33.0 °C | Table 1           |
 
 ``` julia
-# Build D. citri population with distributed delays
+# Build D. citri population with distributed delays (linear DD/day matched to τ in DD)
 acp_stages = [
-    LifeStage(:egg,   DistributedDelay(ACP_K_EGG,   ACP_DD_EGG;   W0=100.0),
-              acp_egg_dev, ACP_MU_EGG),
+    LifeStage(:egg,   DistributedDelay(ACP_K_EGG,   ACP_DD_EGG;   W0=10.0),
+              acp_egg_lin, ACP_MU_EGG),
     LifeStage(:nymph, DistributedDelay(ACP_K_NYMPH, ACP_DD_NYMPH; W0=0.0),
-              acp_nymph_dev, ACP_MU_NYMPH),
+              acp_nymph_lin, ACP_MU_NYMPH),
     LifeStage(:adult, DistributedDelay(ACP_K_ADULT, ACP_DD_ADULT; W0=0.0),
               acp_adult_dev, ACP_MU_ADULT),
 ]
@@ -233,7 +236,7 @@ println("  Initial population: ", total_population(acp))
     D. citri population:
       Life stages: 3
       Total substages: 55
-      Initial population: 1500.0
+      Initial population: 150.0
 
 ### Temperature-Dependent Mortality
 
@@ -493,8 +496,17 @@ First, simulate psyllid dynamics alone (no parasitoid) to establish the
 baseline population trajectory:
 
 ``` julia
-prob_acp = PBDMProblem(acp, weather, (1, 365))
-sol_acp = solve(prob_acp, DirectIteration())
+function acp_repro(pop, w, p, day)
+    T = w.T_mean
+    adults = delay_total(pop.stages[3].delay)
+    tot = total_population(pop)
+    phi = acp_oviposition_scalar(T)
+    dd = degree_days(acp_adult_dev, T)
+    return 0.45 * dd * phi * adults * ACP_SEX_RATIO / (1.0 + tot / 25_000.0)
+end
+
+prob_acp = PBDMProblem(DensityDependent(), acp, weather, (1, 365))
+sol_acp = solve(prob_acp, DirectIteration(); reproduction_fn = acp_repro)
 
 println("Baseline D. citri (year 1, no biocontrol):")
 for (i, stage) in enumerate([:egg, :nymph, :adult])
@@ -502,17 +514,18 @@ for (i, stage) in enumerate([:egg, :nymph, :adult])
     peak = maximum(traj)
     println("  $stage: peak = $(round(peak, digits=0))")
 end
+@assert maximum(stage_trajectory(sol_acp, 3)) > 100.0 "Psyllid adults must emerge and grow"
 total_pop = [sum(u) for u in sol_acp.u]
 println("  Total peak: $(round(maximum(total_pop), digits=0))")
 println("  CDD: $(round(cumulative_degree_days(sol_acp)[end], digits=0))")
 ```
 
     Baseline D. citri (year 1, no biocontrol):
-      egg: peak = 1498.0
-      nymph: peak = 368.0
-      adult: peak = 0.0
-      Total peak: 1500.0
-      CDD: 16.0
+      egg: peak = 175986.0
+      nymph: peak = 402278.0
+      adult: peak = 589392.0
+      Total peak: 1.167656e6
+      CDD: 3468.0
 
 ## Simulation Results
 
@@ -566,9 +579,7 @@ axislegend(ax2, position=:ct)
 fig1
 ```
 
-<img
-src="24_asian_citrus_psyllid_files/figure-commonmark/cell-12-output-1.png"
-width="900" height="400" />
+![](24_asian_citrus_psyllid_files/figure-commonmark/cell-12-output-1.png)
 
 ### Population Dynamics at Constant Temperatures
 
@@ -584,15 +595,15 @@ for T_const in constant_temps
     temps_const = fill(T_const, 365)
     ws_const = WeatherSeries(temps_const; day_offset=1)
     pop_const = Population(:d_citri, [
-        LifeStage(:egg,   DistributedDelay(ACP_K_EGG,   ACP_DD_EGG;   W0=100.0),
-                  acp_egg_dev, ACP_MU_EGG),
+        LifeStage(:egg,   DistributedDelay(ACP_K_EGG,   ACP_DD_EGG;   W0=10.0),
+                  acp_egg_lin, ACP_MU_EGG),
         LifeStage(:nymph, DistributedDelay(ACP_K_NYMPH, ACP_DD_NYMPH; W0=0.0),
-                  acp_nymph_dev, ACP_MU_NYMPH),
+                  acp_nymph_lin, ACP_MU_NYMPH),
         LifeStage(:adult, DistributedDelay(ACP_K_ADULT, ACP_DD_ADULT; W0=0.0),
                   acp_adult_dev, ACP_MU_ADULT),
     ])
-    prob_c = PBDMProblem(pop_const, ws_const, (1, 365))
-    sol_c = solve(prob_c, DirectIteration())
+    prob_c = PBDMProblem(DensityDependent(), pop_const, ws_const, (1, 365))
+    sol_c = solve(prob_c, DirectIteration(); reproduction_fn = acp_repro)
     total_pop = [sum(u) for u in sol_c.u]
     constant_results[T_const] = (sol=sol_c, total=total_pop, peak=maximum(total_pop))
 end
@@ -610,11 +621,11 @@ end
     Constant temperature simulations (365 days):
     T(°C) | Peak pop | CDD
     ----------------------------------------
-      18.0  | 1500.0   | 9.0
-      22.0  | 1500.0   | 17.0
-      25.0  | 1500.0   | 22.0
-      28.0  | 1500.0   | 25.0
-      30.0  | 1500.0   | 23.0
+      18.0  | 624378.0 | 1825.0
+      22.0  | 1.559344e6| 3285.0
+      25.0  | 1.63546e6| 4380.0
+      28.0  | 1.235498e6| 5475.0
+      30.0  | 708459.0 | 6205.0
 
 ### Seasonal Population Dynamics
 
@@ -674,9 +685,7 @@ axislegend(ax5, position=:lt, framevisible=false, labelsize=10)
 fig2
 ```
 
-<img
-src="24_asian_citrus_psyllid_files/figure-commonmark/cell-14-output-1.png"
-width="1000" height="600" />
+![](24_asian_citrus_psyllid_files/figure-commonmark/cell-14-output-1.png)
 
 ### Parasitoid Impact Comparison
 
@@ -735,9 +744,7 @@ text!(ax6, 60, maximum(s_none) * 0.85,
 fig3
 ```
 
-<img
-src="24_asian_citrus_psyllid_files/figure-commonmark/cell-15-output-1.png"
-width="900" height="500" />
+![](24_asian_citrus_psyllid_files/figure-commonmark/cell-15-output-1.png)
 
 ### HLB Transmission Dynamics
 
@@ -790,9 +797,7 @@ axislegend(ax7, position=:lt, framevisible=false)
 fig4
 ```
 
-<img
-src="24_asian_citrus_psyllid_files/figure-commonmark/cell-16-output-1.png"
-width="800" height="400" />
+![](24_asian_citrus_psyllid_files/figure-commonmark/cell-16-output-1.png)
 
 ## Climate Scenario Analysis
 
@@ -821,10 +826,10 @@ annual_results = Dict{String, Any}()
 for (name, lat, mean_T, amp, desc) in locations
     sw = SinusoidalWeather(mean_T, amp; phase=200.0)
     pop_loc = Population(:d_citri, [
-        LifeStage(:egg,   DistributedDelay(ACP_K_EGG,   ACP_DD_EGG;   W0=50.0),
-                  acp_egg_dev, ACP_MU_EGG),
+        LifeStage(:egg,   DistributedDelay(ACP_K_EGG,   ACP_DD_EGG;   W0=10.0),
+                  acp_egg_lin, ACP_MU_EGG),
         LifeStage(:nymph, DistributedDelay(ACP_K_NYMPH, ACP_DD_NYMPH; W0=0.0),
-                  acp_nymph_dev, ACP_MU_NYMPH),
+                  acp_nymph_lin, ACP_MU_NYMPH),
         LifeStage(:adult, DistributedDelay(ACP_K_ADULT, ACP_DD_ADULT; W0=0.0),
                   acp_adult_dev, ACP_MU_ADULT),
     ])
@@ -832,8 +837,8 @@ for (name, lat, mean_T, amp, desc) in locations
     weather_loc = [get_weather(sw, d) for d in 1:365]
     ws_loc = WeatherSeries(weather_loc; day_offset=1)
 
-    prob_loc = PBDMProblem(pop_loc, ws_loc, (1, 365))
-    sol_loc = solve(prob_loc, DirectIteration())
+    prob_loc = PBDMProblem(DensityDependent(), pop_loc, ws_loc, (1, 365))
+    sol_loc = solve(prob_loc, DirectIteration(); reproduction_fn = acp_repro)
 
     cdd = cumulative_degree_days(sol_loc)
     total_pop = [sum(u) for u in sol_loc.u]
@@ -863,14 +868,14 @@ end
     ===========================================================================
     Location       | Total DD | Peak pop | Final pop | λ_mean
     ---------------------------------------------------------------------------
-      S. Florida    | 19.0     | 750.0    | 724.9     | 0.9999
-      C. Florida    | 16.0     | 750.0    | 729.3     | 0.9999
-      N. Florida    | 12.0     | 750.0    | 732.9     | 0.9999
-      S. Texas      | 16.0     | 750.0    | 728.8     | 0.9999
-      S. California | 10.0     | 750.0    | 735.7     | 0.9999
-      C. California | 9.0      | 750.0    | 738.0     | 1.0
-      S. Spain      | 10.0     | 750.0    | 735.7     | 0.9999
-      S. Italy      | 10.0     | 750.0    | 736.6     | 1.0
+      S. Florida    | 4015.0   | 1.5335141e6| 1.3894183e6| 1.0253
+      C. Florida    | 3468.0   | 1.3782793e6| 903910.5  | 1.0241
+      N. Florida    | 2738.0   | 1.3413637e6| 930668.4  | 1.0242
+      S. Texas      | 3650.0   | 1.3482251e6| 929641.3  | 1.0242
+      S. California | 2008.0   | 1.2255949e6| 639851.5  | 1.0232
+      C. California | 1659.0   | 1.0741284e6| 771268.1  | 1.0237
+      S. Spain      | 2030.0   | 1.3566811e6| 862562.2  | 1.024
+      S. Italy      | 1881.0   | 1.2779693e6| 910459.9  | 1.0242
 
 ### Thermal Stress Index
 
@@ -976,9 +981,7 @@ end
 fig5
 ```
 
-<img
-src="24_asian_citrus_psyllid_files/figure-commonmark/cell-20-output-1.png"
-width="900" height="500" />
+![](24_asian_citrus_psyllid_files/figure-commonmark/cell-20-output-1.png)
 
 ``` julia
 # Climate warming population comparison
@@ -998,29 +1001,29 @@ for (name, _, mean_T, amp, _) in locations
     # Current
     sw0 = SinusoidalWeather(mean_T, amp; phase=200.0)
     pop0 = Population(:d_citri, [
-        LifeStage(:egg,   DistributedDelay(ACP_K_EGG,   ACP_DD_EGG;   W0=50.0),
-                  acp_egg_dev, ACP_MU_EGG),
+        LifeStage(:egg,   DistributedDelay(ACP_K_EGG,   ACP_DD_EGG;   W0=10.0),
+                  acp_egg_lin, ACP_MU_EGG),
         LifeStage(:nymph, DistributedDelay(ACP_K_NYMPH, ACP_DD_NYMPH; W0=0.0),
-                  acp_nymph_dev, ACP_MU_NYMPH),
+                  acp_nymph_lin, ACP_MU_NYMPH),
         LifeStage(:adult, DistributedDelay(ACP_K_ADULT, ACP_DD_ADULT; W0=0.0),
                   acp_adult_dev, ACP_MU_ADULT),
     ])
     ws0 = WeatherSeries([get_weather(sw0, d) for d in 1:365]; day_offset=1)
-    sol0 = solve(PBDMProblem(pop0, ws0, (1, 365)), DirectIteration())
+    sol0 = solve(PBDMProblem(DensityDependent(), pop0, ws0, (1, 365)), DirectIteration(); reproduction_fn = acp_repro)
     push!(peaks_current, maximum([sum(u) for u in sol0.u]))
 
     # +2°C
     sw2 = SinusoidalWeather(mean_T + 2.0, amp; phase=200.0)
     pop2 = Population(:d_citri, [
-        LifeStage(:egg,   DistributedDelay(ACP_K_EGG,   ACP_DD_EGG;   W0=50.0),
-                  acp_egg_dev, ACP_MU_EGG),
+        LifeStage(:egg,   DistributedDelay(ACP_K_EGG,   ACP_DD_EGG;   W0=10.0),
+                  acp_egg_lin, ACP_MU_EGG),
         LifeStage(:nymph, DistributedDelay(ACP_K_NYMPH, ACP_DD_NYMPH; W0=0.0),
-                  acp_nymph_dev, ACP_MU_NYMPH),
+                  acp_nymph_lin, ACP_MU_NYMPH),
         LifeStage(:adult, DistributedDelay(ACP_K_ADULT, ACP_DD_ADULT; W0=0.0),
                   acp_adult_dev, ACP_MU_ADULT),
     ])
     ws2 = WeatherSeries([get_weather(sw2, d) for d in 1:365]; day_offset=1)
-    sol2 = solve(PBDMProblem(pop2, ws2, (1, 365)), DirectIteration())
+    sol2 = solve(PBDMProblem(DensityDependent(), pop2, ws2, (1, 365)), DirectIteration(); reproduction_fn = acp_repro)
     push!(peaks_plus2, maximum([sum(u) for u in sol2.u]))
 end
 
@@ -1038,9 +1041,7 @@ Legend(fig6[1, 2],
 fig6
 ```
 
-<img
-src="24_asian_citrus_psyllid_files/figure-commonmark/cell-21-output-1.png"
-width="800" height="400" />
+![](24_asian_citrus_psyllid_files/figure-commonmark/cell-21-output-1.png)
 
 ## Parameter Sources
 
@@ -1176,33 +1177,23 @@ biology data from Liu & Tsai (2000) and Nakata (2006).
 
 ### Development Rate Curves
 
-<img src="../../scripts/figures/citrus_psyllid/devrate_curves.png"
-style="width:80.0%"
-alt="D. citri development rates compared with Liu &amp; Tsai (2000) data points. Brière curves calibrated to peak egg rate 0.25/day at ~27°C and nymph rate 0.06/day at ~27°C." />
+![](../../scripts/figures/citrus_psyllid/devrate_curves.png)
 
 ### Mortality Curves
 
-<img src="../../scripts/figures/citrus_psyllid/mortality_curves.png"
-style="width:80.0%"
-alt="Temperature-dependent mortality showing U-shaped curves with minimum at optimum temperature (~27°C for eggs, ~26°C for nymphs)." />
+![](../../scripts/figures/citrus_psyllid/mortality_curves.png)
 
 ### Cohort Dynamics at 25°C
 
-<img src="../../scripts/figures/citrus_psyllid/sim_constant_25C.png"
-style="width:80.0%"
-alt="Population dynamics of a single cohort at constant 25°C showing egg maturation into nymphs and then adults." />
+![](../../scripts/figures/citrus_psyllid/sim_constant_25C.png)
 
 ### Seasonal Dynamics (Florida-like Climate)
 
-<img src="../../scripts/figures/citrus_psyllid/sim_seasonal_florida.png"
-style="width:80.0%"
-alt="Seasonal population dynamics under sinusoidal temperature (mean 23°C ± 7°C). Population peaks in warm months and declines in winter." />
+![](../../scripts/figures/citrus_psyllid/sim_seasonal_florida.png)
 
 ### Combined Validation Panel
 
-<img src="../../scripts/figures/citrus_psyllid/combined_panel.png"
-style="width:100.0%"
-alt="Four-panel summary: (a) development rates with literature data points, (b) temperature-dependent mortality, (c) cohort dynamics at constant 25°C, (d) seasonal dynamics under Florida-like climate." />
+![](../../scripts/figures/citrus_psyllid/combined_panel.png)
 
 <div id="refs" class="references csl-bib-body hanging-indent">
 

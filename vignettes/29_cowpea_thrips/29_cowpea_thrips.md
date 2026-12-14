@@ -201,7 +201,9 @@ const SLA_COWPEA = 0.035   # m²/g dry mass
 const EXTINCTION_COEFF = 0.65
 
 # Photosynthetic conversion: MJ/m²/day → g CH₂O/m²/day
-const RADIATION_CONV = 0.26  # Loomis & Williams 1963
+# CASAS / Loomis & Williams (1963): cal cm⁻² d⁻¹ ÷ 3.875 = g CH₂O m⁻² d⁻¹;
+# with 1 MJ m⁻² = 23.9 cal cm⁻², factor is 23.9 / 3.875 ≈ 6.17 g CH₂O / MJ.
+const RADIATION_CONV = 23.9 / 3.875  # ≈ 6.17 g CH₂O per MJ (Loomis & Williams 1963)
 
 # Frazer-Gilbert functional response for photosynthesis
 photo_response = FraserGilbertResponse(1.0)
@@ -596,6 +598,8 @@ temps_max  = Float64[]
 radiations = Float64[]
 rainfalls  = Float64[]
 
+using Random
+rng_wx = MersenneTwister(42)
 for d in 1:N_SEASON
     # Mean temperature: ~27°C early, ~25°C late
     T_mean = 27.0 - 2.0 * (d / N_SEASON)
@@ -610,7 +614,7 @@ for d in 1:N_SEASON
     push!(radiations, max(10.0, R))
 
     # Rainfall: declining from wet to dry season
-    rain = max(0.0, 6.0 * (1.0 - d / N_SEASON) + 3.0 * rand() * (d < 50 ? 1.0 : 0.3))
+    rain = max(0.0, 6.0 * (1.0 - d / N_SEASON) + 3.0 * rand(rng_wx) * (d < 50 ? 1.0 : 0.3))
     push!(rainfalls, rain)
 end
 
@@ -697,7 +701,7 @@ function simulate_cowpea_thrips(weather, n_days;
                           for (r, dl) in zip(resp_rates, cp_dls))
         net_supply = max(0.0, supply - maintenance) * (1.0 - GROWTH_RESP_FRAC)
 
-        # Priority allocation
+        # Priority allocation (reproductive sinks initiate from canopy leaf mass once thresholds are crossed)
         priorities = allocation_priorities(cum_dd)
         stage_map = Dict(:leaf => 1, :stem => 2, :root => 3,
                          :inflorescence => 4, :pod => 5)
@@ -705,7 +709,14 @@ function simulate_cowpea_thrips(weather, n_days;
         inflows = zeros(5)
         for pr in priorities
             idx = stage_map[pr]
-            demand = max(0.0, delay_total(cp_dls[idx]) * 0.05 * dd)
+            base_m = delay_total(cp_dls[idx])
+            if pr == :inflorescence && cum_dd >= DD_FLOWER_ONSET
+                demand = (0.04 * base_m + 0.015 * leaf_mass) * dd
+            elseif pr == :pod && cum_dd >= DD_POD_FILL
+                demand = (0.05 * base_m + 0.025 * (delay_total(p.cp.inflorescence) + 0.25 * leaf_mass)) * dd
+            else
+                demand = max(0.0, base_m * 0.05 * dd)
+            end
             alloc = min(remaining, demand)
             inflows[idx] = alloc
             remaining -= alloc
@@ -816,6 +827,7 @@ end
 
 # Run baseline simulation
 result = simulate_cowpea_thrips(weather, N_SEASON)
+@assert result.pod_biomass[end] > 0.5 "Cowpea pod biomass must be positive, got $(result.pod_biomass[end])"
 
 println("\nBaseline simulation (ξ=$(INFESTATION_INDEX)):")
 println("  Final leaf biomass:  $(round(result.leaf_biomass[end], digits=2)) g/plant")
@@ -826,14 +838,13 @@ println("  Cumulative DD: $(round(result.cum_dd_traj[end], digits=0))")
 println("  Cumulative thrips·days: $(round(result.cum_thrips_days[end], digits=0))")
 ```
 
-
     Baseline simulation (ξ=0.14):
-      Final leaf biomass:  0.0 g/plant
-      Final pod biomass:   0.0 g/plant
-      Peak thrips adults:  22.6
-      Peak thrips larvae:  0.0
+      Final leaf biomass:  0.04 g/plant
+      Final pod biomass:   4.67 g/plant
+      Peak thrips adults:  1116.8
+      Peak thrips larvae:  651.1
       Cumulative DD: 1199.0
-      Cumulative thrips·days: 166.0
+      Cumulative thrips·days: 13449.0
 
 ## Simulation Results
 
@@ -848,6 +859,7 @@ relative to the undamaged potential.
 ``` julia
 # Thrips-free baseline for comparison
 result_clean = simulate_cowpea_thrips(weather, N_SEASON; ξ=0.0)
+@assert result_clean.pod_biomass[end] > result.pod_biomass[end] "Thrips infestation should reduce pod biomass"
 
 fig1 = Figure(size=(900, 500))
 
@@ -902,8 +914,7 @@ axislegend(ax2; position=:lt, labelsize=10)
 fig1
 ```
 
-<img src="29_cowpea_thrips_files/figure-commonmark/cell-13-output-1.png"
-width="900" height="500" />
+![](29_cowpea_thrips_files/figure-commonmark/cell-13-output-1.png)
 
 ### Thrips Development Rate Curves
 
@@ -952,8 +963,7 @@ text!(ax2, 25.0, 1.05, text="Peak ≈ 25°C", fontsize=10, color=:orchid)
 fig2
 ```
 
-<img src="29_cowpea_thrips_files/figure-commonmark/cell-14-output-1.png"
-width="900" height="400" />
+![](29_cowpea_thrips_files/figure-commonmark/cell-14-output-1.png)
 
 ### Thrips Population Dynamics with Flower Availability
 
@@ -1001,8 +1011,7 @@ axislegend(ax2; position=:rt)
 fig3
 ```
 
-<img src="29_cowpea_thrips_files/figure-commonmark/cell-15-output-1.png"
-width="900" height="500" />
+![](29_cowpea_thrips_files/figure-commonmark/cell-15-output-1.png)
 
 ### Yield Loss vs Thrips Density
 
@@ -1033,8 +1042,7 @@ text!(ax, final_td + 50, final_loss - 0.05,
 fig4
 ```
 
-<img src="29_cowpea_thrips_files/figure-commonmark/cell-16-output-1.png"
-width="500" height="400" />
+![](29_cowpea_thrips_files/figure-commonmark/cell-16-output-1.png)
 
 ## Planting Date Analysis
 
@@ -1102,9 +1110,9 @@ for (offset, label) in zip(planting_offsets, planting_labels)
 end
 ```
 
-    Early (Aug 15): pod=0.0 g, peak adults=20.7, ξ=0.14
-    Mid (Sep 13): pod=0.0 g, peak adults=31.7, ξ=0.21
-    Late (Oct 15): pod=0.0 g, peak adults=36.9, ξ=0.28
+    Early (Aug 15): pod=0.34 g, peak adults=1038.1, ξ=0.14
+    Mid (Sep 13): pod=1.0 g, peak adults=1416.9, ξ=0.21
+    Late (Oct 15): pod=30.18 g, peak adults=827.8, ξ=0.28
 
 ### Planting Date Comparison
 
@@ -1166,8 +1174,7 @@ axislegend(ax4; position=:lt)
 fig5
 ```
 
-<img src="29_cowpea_thrips_files/figure-commonmark/cell-18-output-1.png"
-width="900" height="700" />
+![](29_cowpea_thrips_files/figure-commonmark/cell-18-output-1.png)
 
 ### Yield Summary
 
@@ -1194,8 +1201,7 @@ text!(ax, length(planting_results), clean_yield + 0.1,
 fig6
 ```
 
-<img src="29_cowpea_thrips_files/figure-commonmark/cell-19-output-1.png"
-width="600" height="400" />
+![](29_cowpea_thrips_files/figure-commonmark/cell-19-output-1.png)
 
 ## Parameter Sources
 

@@ -72,7 +72,9 @@ dynamics.
 The resource follows semi-chemostat (flow-through) dynamics with
 consumption by both juvenile and adult consumers:
 
-$$\frac{dR}{dt} = \delta (R_{\max} - R) - \frac{R}{H + R}\bigl(I_{\max} J + q\, I_{\max} A\bigr)$$
+$$
+\frac{dR}{dt} = \delta (R_{\max} - R) - \frac{R}{H + R}\bigl(I_{\max} J + q\, I_{\max} A\bigr)
+$$
 
 where $\delta$ is the resource turnover rate, $R_{\max}$ is the maximum
 resource density (in the absence of consumers), $H$ is the
@@ -85,16 +87,20 @@ mass-specific ingestion rate.
 Each stage has a net biomass production rate — the difference between
 assimilated intake and metabolic costs:
 
-$$\nu_j(R) = \sigma\, I_{\max}\, \frac{R}{H + R} - T, \qquad
-\nu_a(R) = \sigma\, q\, I_{\max}\, \frac{R}{H + R} - T$$
+$$
+\nu_j(R) = \sigma\, I_{\max}\, \frac{R}{H + R} - T, \qquad
+\nu_a(R) = \sigma\, q\, I_{\max}\, \frac{R}{H + R} - T
+$$
 
 where $\sigma$ is the assimilation efficiency and $T$ is the
 mass-specific metabolic (maintenance) rate. When net production is
 negative, individuals lose body mass; only the positive parts contribute
 to growth and reproduction:
 
-$$\nu_j^+(R) = \max\bigl(\nu_j(R),\, 0\bigr), \qquad
-\nu_a^+(R) = \max\bigl(\nu_a(R),\, 0\bigr)$$
+$$
+\nu_j^+(R) = \max\bigl(\nu_j(R),\, 0\bigr), \qquad
+\nu_a^+(R) = \max\bigl(\nu_a(R),\, 0\bigr)
+$$
 
 ### Maturation Rate
 
@@ -103,11 +109,13 @@ biomass. It is derived from the equilibrium size distribution within the
 juvenile stage and depends on the ratio $z = s_b / s_m$ of newborn body
 size to maturation body size:
 
-$$\gamma\bigl(\nu_j^+, \mu_j\bigr) =
+$$
+\gamma\bigl(\nu_j^+, \mu_j\bigr) =
 \begin{cases}
 \dfrac{\nu_j^+(R) - \mu_j}{1 - z^{\,(\nu_j^+ - \mu_j)/\nu_j^+}} & \text{if } \nu_j^+ > 0 \\[6pt]
 0 & \text{if } \nu_j^+ = 0
-\end{cases}$$
+\end{cases}
+$$
 
 When $\nu_j^+ \to \mu_j$, the denominator approaches $1 - z^0 = 0$, but
 L’Hôpital’s rule gives a finite limit $\gamma \to -\nu_j^+ / \ln z$. The
@@ -115,9 +123,13 @@ implementation handles this numerically.
 
 ### Consumer Dynamics
 
-$$\frac{dJ}{dt} = \nu_a^+(R)\, A + \nu_j(R)\, J - \gamma\, J - \mu_j\, J$$
+$$
+\frac{dJ}{dt} = \nu_a^+(R)\, A + \nu_j(R)\, J - \gamma\, J - \mu_j\, J
+$$
 
-$$\frac{dA}{dt} = \gamma\, J + \nu_a(R)\, A - \nu_a^+(R)\, A - \mu_a\, A$$
+$$
+\frac{dA}{dt} = \gamma\, J + \nu_a(R)\, A - \nu_a^+(R)\, A - \mu_a\, A
+$$
 
 The first term in the juvenile equation ($\nu_a^+ A$) is
 **reproduction**: adults allocate their positive net production to
@@ -252,9 +264,7 @@ lines!(ax_A, sol_base.t, [u[3] for u in sol_base.u], color = :forestgreen, linew
 fig1
 ```
 
-<img
-src="47_consumer_resource_files/figure-commonmark/cell-6-output-1.png"
-width="800" height="600" />
+![](47_consumer_resource_files/figure-commonmark/cell-6-output-1.png)
 
 The resource equilibrium sits well below $R_{\max} = 2$, confirming that
 consumers substantially deplete the resource. Both juvenile and adult
@@ -333,9 +343,7 @@ end
 fig2
 ```
 
-<img
-src="47_consumer_resource_files/figure-commonmark/cell-8-output-1.png"
-width="800" height="700" />
+![](47_consumer_resource_files/figure-commonmark/cell-8-output-1.png)
 
 When the envelope (band) between the min and max curves is thin, the
 system is at or near a stable equilibrium. Where it widens, the system
@@ -378,9 +386,7 @@ axislegend(ax3, position = :rt)
 fig3
 ```
 
-<img
-src="47_consumer_resource_files/figure-commonmark/cell-9-output-1.png"
-width="700" height="600" />
+![](47_consumer_resource_files/figure-commonmark/cell-9-output-1.png)
 
 The closed (or nearly closed) orbit in the $J$–$A$ plane reflects
 generation cycles: cohorts of juveniles mature in pulses, temporarily
@@ -408,9 +414,7 @@ axislegend(ax4a, position = :rt)
 fig4
 ```
 
-<img
-src="47_consumer_resource_files/figure-commonmark/cell-10-output-1.png"
-width="800" height="600" />
+![](47_consumer_resource_files/figure-commonmark/cell-10-output-1.png)
 
 ## Comparison: Semi-Chemostat vs Logistic Resource
 
@@ -489,9 +493,7 @@ axislegend(ax5_R, position = :rt)
 fig5
 ```
 
-<img
-src="47_consumer_resource_files/figure-commonmark/cell-12-output-1.png"
-width="800" height="700" />
+![](47_consumer_resource_files/figure-commonmark/cell-12-output-1.png)
 
 The logistic resource formulation typically yields lower equilibrium
 consumer biomass because resource renewal slows as $R$ declines, whereas

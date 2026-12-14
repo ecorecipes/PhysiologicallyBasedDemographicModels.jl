@@ -23,7 +23,6 @@ format:
 execute:
   eval: true
   echo: true
-  warning: false
 bibliography: ../references.bib
 ---
 
@@ -188,7 +187,9 @@ const SLA_COWPEA = 0.035   # m²/g dry mass
 const EXTINCTION_COEFF = 0.65
 
 # Photosynthetic conversion: MJ/m²/day → g CH₂O/m²/day
-const RADIATION_CONV = 0.26  # Loomis & Williams 1963
+# CASAS / Loomis & Williams (1963): cal cm⁻² d⁻¹ ÷ 3.875 = g CH₂O m⁻² d⁻¹;
+# with 1 MJ m⁻² = 23.9 cal cm⁻², factor is 23.9 / 3.875 ≈ 6.17 g CH₂O / MJ.
+const RADIATION_CONV = 23.9 / 3.875  # ≈ 6.17 g CH₂O per MJ (Loomis & Williams 1963)
 
 # Frazer-Gilbert functional response for photosynthesis
 photo_response = FraserGilbertResponse(1.0)
@@ -525,6 +526,8 @@ temps_max  = Float64[]
 radiations = Float64[]
 rainfalls  = Float64[]
 
+using Random
+rng_wx = MersenneTwister(42)
 for d in 1:N_SEASON
     # Mean temperature: ~27°C early, ~25°C late
     T_mean = 27.0 - 2.0 * (d / N_SEASON)
@@ -539,7 +542,7 @@ for d in 1:N_SEASON
     push!(radiations, max(10.0, R))
 
     # Rainfall: declining from wet to dry season
-    rain = max(0.0, 6.0 * (1.0 - d / N_SEASON) + 3.0 * rand() * (d < 50 ? 1.0 : 0.3))
+    rain = max(0.0, 6.0 * (1.0 - d / N_SEASON) + 3.0 * rand(rng_wx) * (d < 50 ? 1.0 : 0.3))
     push!(rainfalls, rain)
 end
 
@@ -621,7 +624,7 @@ function simulate_cowpea_thrips(weather, n_days;
                           for (r, dl) in zip(resp_rates, cp_dls))
         net_supply = max(0.0, supply - maintenance) * (1.0 - GROWTH_RESP_FRAC)
 
-        # Priority allocation
+        # Priority allocation (reproductive sinks initiate from canopy leaf mass once thresholds are crossed)
         priorities = allocation_priorities(cum_dd)
         stage_map = Dict(:leaf => 1, :stem => 2, :root => 3,
                          :inflorescence => 4, :pod => 5)
@@ -629,7 +632,14 @@ function simulate_cowpea_thrips(weather, n_days;
         inflows = zeros(5)
         for pr in priorities
             idx = stage_map[pr]
-            demand = max(0.0, delay_total(cp_dls[idx]) * 0.05 * dd)
+            base_m = delay_total(cp_dls[idx])
+            if pr == :inflorescence && cum_dd >= DD_FLOWER_ONSET
+                demand = (0.04 * base_m + 0.015 * leaf_mass) * dd
+            elseif pr == :pod && cum_dd >= DD_POD_FILL
+                demand = (0.05 * base_m + 0.025 * (delay_total(p.cp.inflorescence) + 0.25 * leaf_mass)) * dd
+            else
+                demand = max(0.0, base_m * 0.05 * dd)
+            end
             alloc = min(remaining, demand)
             inflows[idx] = alloc
             remaining -= alloc
@@ -740,6 +750,7 @@ end
 
 # Run baseline simulation
 result = simulate_cowpea_thrips(weather, N_SEASON)
+@assert result.pod_biomass[end] > 0.5 "Cowpea pod biomass must be positive, got $(result.pod_biomass[end])"
 
 println("\nBaseline simulation (ξ=$(INFESTATION_INDEX)):")
 println("  Final leaf biomass:  $(round(result.leaf_biomass[end], digits=2)) g/plant")
@@ -763,6 +774,7 @@ relative to the undamaged potential.
 ```{julia}
 # Thrips-free baseline for comparison
 result_clean = simulate_cowpea_thrips(weather, N_SEASON; ξ=0.0)
+@assert result_clean.pod_biomass[end] > result.pod_biomass[end] "Thrips infestation should reduce pod biomass"
 
 fig1 = Figure(size=(900, 500))
 

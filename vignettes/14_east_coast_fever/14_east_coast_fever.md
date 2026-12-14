@@ -100,24 +100,30 @@ using CairoMakie
 const TICK_T_LOWER = 12.0   # °C base developmental threshold
 const TICK_T_UPPER = 35.0   # °C upper lethal threshold
 
-tick_dev = BriereDevelopmentRate(2.5e-5, TICK_T_LOWER, TICK_T_UPPER)
+# Brière rates calibrated to match off-host stage durations at 25°C
+# (egg ~35 d, larva ~45 d, nymph ~40 d, adult ~25 d; τ = 1.0 physiological age unit each)
+tick_dev        = BriereDevelopmentRate(2.78e-5, TICK_T_LOWER, TICK_T_UPPER)  # egg (~35 d at 25°C)
+tick_larva_dev  = BriereDevelopmentRate(2.16e-5, TICK_T_LOWER, TICK_T_UPPER)  # larva (~45 d at 25°C)
+tick_nymph_dev  = BriereDevelopmentRate(2.43e-5, TICK_T_LOWER, TICK_T_UPPER)  # nymph (~40 d at 25°C)
+tick_adult_dev  = BriereDevelopmentRate(3.89e-5, TICK_T_LOWER, TICK_T_UPPER)  # adult (~25 d at 25°C)
+tick_linear_dev = LinearDevelopmentRate(TICK_T_LOWER, TICK_T_UPPER)           # for linear DD reporting
 
-# --- Life stage parameters ---
+# --- Life stage parameters (τ = 1.0 dimensionless stage unit for Brière day⁻¹ rates) ---
 const TICK_INITIAL_POP = 20000.0  # ticks per hectare (all stages combined)
 
 tick_stages = [
     LifeStage(:egg,
-              DistributedDelay(20, 8.0; W0 = 0.30 * TICK_INITIAL_POP),
-              tick_dev, 0.005),      # egg mortality: desiccation, predation
+              DistributedDelay(20, 1.0; W0 = 0.30 * TICK_INITIAL_POP / 20),
+              tick_dev, 0.30),       # ~74% survival across egg stage
     LifeStage(:free_larva,
-              DistributedDelay(25, 10.0; W0 = 0.25 * TICK_INITIAL_POP),
-              tick_dev, 0.008),      # free larva: high questing mortality
+              DistributedDelay(25, 1.0; W0 = 0.25 * TICK_INITIAL_POP / 25),
+              tick_larva_dev, 0.45), # ~64% survival across larval questing/molting
     LifeStage(:free_nymph,
-              DistributedDelay(20, 9.0; W0 = 0.25 * TICK_INITIAL_POP),
-              tick_dev, 0.006),      # free nymph: moderate mortality
+              DistributedDelay(20, 1.0; W0 = 0.25 * TICK_INITIAL_POP / 20),
+              tick_nymph_dev, 0.35), # ~70% survival across nymphal stage
     LifeStage(:free_adult,
-              DistributedDelay(15, 6.0; W0 = 0.20 * TICK_INITIAL_POP),
-              tick_dev, 0.004),      # adult questing: lower mortality
+              DistributedDelay(15, 1.0; W0 = 0.20 * TICK_INITIAL_POP / 15),
+              tick_adult_dev, 0.25), # ~78% survival across adult questing
 ]
 
 tick_pop = Population(:rhipicephalus_appendiculatus, tick_stages)
@@ -131,7 +137,7 @@ println("  Initial ticks:   ", round(total_population(tick_pop), digits=0), " pe
     R. appendiculatus tick population model:
       Life stages:     4
       Total substages: 80
-      Initial ticks:   405000.0 per ha
+      Initial ticks:   20000.0 per ha
 
 ### Temperature-Dependent Development
 
@@ -158,25 +164,26 @@ fig_dev
 
 <div id="fig-briere">
 
-<img
-src="14_east_coast_fever_files/figure-commonmark/fig-briere-output-1.png"
-width="700" height="400" />
+![](14_east_coast_fever_files/figure-commonmark/fig-briere-output-1.png)
 
 Figure 1: Brière development rate function for *R. appendiculatus*
 
 </div>
 
 ``` julia
-println("\nTick development at different temperatures:")
-println("T (°C) | Dev rate | Egg days | Larva days | Nymph days | Adult days")
+println("\nTick development at different temperatures (1 / r(T) days):")
+println("T (°C) | Egg rate | Egg days | Larva days | Nymph days | Adult days")
 println("-"^75)
 for T in [14.0, 17.0, 20.0, 23.0, 25.0, 27.0, 30.0, 33.0]
-    dr = development_rate(tick_dev, T)
-    egg_d   = dr > 0 ? 8.0 / dr  : Inf
-    larva_d = dr > 0 ? 10.0 / dr : Inf
-    nymph_d = dr > 0 ? 9.0 / dr  : Inf
-    adult_d = dr > 0 ? 6.0 / dr  : Inf
-    println("  $(rpad(T, 6)) | $(rpad(round(dr, digits=4), 9))" *
+    re = development_rate(tick_dev, T)
+    rl = development_rate(tick_larva_dev, T)
+    rn = development_rate(tick_nymph_dev, T)
+    ra = development_rate(tick_adult_dev, T)
+    egg_d   = re > 0 ? 1.0 / re : Inf
+    larva_d = rl > 0 ? 1.0 / rl : Inf
+    nymph_d = rn > 0 ? 1.0 / rn : Inf
+    adult_d = ra > 0 ? 1.0 / ra : Inf
+    println("  $(rpad(T, 6)) | $(rpad(round(re, digits=4), 9))" *
             "| $(rpad(round(egg_d, digits=1), 9))" *
             "| $(rpad(round(larva_d, digits=1), 11))" *
             "| $(rpad(round(nymph_d, digits=1), 11))" *
@@ -184,18 +191,17 @@ for T in [14.0, 17.0, 20.0, 23.0, 25.0, 27.0, 30.0, 33.0]
 end
 ```
 
-
-    Tick development at different temperatures:
-    T (°C) | Dev rate | Egg days | Larva days | Nymph days | Adult days
+    Tick development at different temperatures (1 / r(T) days):
+    T (°C) | Egg rate | Egg days | Larva days | Nymph days | Adult days
     ---------------------------------------------------------------------------
-      14.0   | 0.0032   | 2493.9   | 3117.4     | 2805.7     | 1870.4
-      17.0   | 0.009    | 887.3    | 1109.2     | 998.3      | 665.5
-      20.0   | 0.0155   | 516.4    | 645.5      | 580.9      | 387.3
-      23.0   | 0.0219   | 365.1    | 456.4      | 410.8      | 273.8
-      25.0   | 0.0257   | 311.4    | 389.2      | 350.3      | 233.5
-      27.0   | 0.0286   | 279.4    | 349.2      | 314.3      | 209.5
-      30.0   | 0.0302   | 265.0    | 331.3      | 298.1      | 198.8
-      33.0   | 0.0245   | 326.5    | 408.1      | 367.3      | 244.9
+      14.0   | 0.0036   | 280.3    | 360.8      | 320.7      | 200.3
+      17.0   | 0.01     | 99.7     | 128.4      | 114.1      | 71.3
+      20.0   | 0.0172   | 58.0     | 74.7       | 66.4       | 41.5
+      23.0   | 0.0244   | 41.0     | 52.8       | 47.0       | 29.3
+      25.0   | 0.0286   | 35.0     | 45.0       | 40.0       | 25.0
+      27.0   | 0.0318   | 31.4     | 40.4       | 35.9       | 22.4
+      30.0   | 0.0336   | 29.8     | 38.3       | 34.1       | 21.3
+      33.0   | 0.0272   | 36.7     | 47.2       | 42.0       | 26.2
 
 ### Weather: East African Highlands
 
@@ -244,9 +250,7 @@ fig_wx
 
 <div id="fig-weather">
 
-<img
-src="14_east_coast_fever_files/figure-commonmark/fig-weather-output-1.png"
-width="700" height="300" />
+![](14_east_coast_fever_files/figure-commonmark/fig-weather-output-1.png)
 
 Figure 2: Synthetic annual temperature cycle for the central Kenya
 highlands
@@ -256,13 +260,26 @@ highlands
 ### Baseline Tick Dynamics
 
 ``` julia
-prob_tick = PBDMProblem(tick_pop, weather_kenya, (1, n_days))
-sol_tick = solve(prob_tick, DirectIteration())
+tick_repro = (pop, w, p, day) -> begin
+    adults = delay_total(pop.stages[4].delay)
+    tot = total_population(pop)
+    r_ad = development_rate(tick_adult_dev, w.T_mean)
+    # Engorged females lay eggs scaled by development rate and host-density carrying capacity
+    return 10.0 * r_ad * adults / (1.0 + tot / 35_000.0)
+end
 
-cdd = cumulative_degree_days(sol_tick)
+prob_tick = PBDMProblem(DensityDependent(), tick_pop, weather_kenya, (1, n_days))
+sol_tick = solve(prob_tick, DirectIteration(); reproduction_fn = tick_repro)
+
+# Linear degree-days above 12°C alongside Brière physiological-age generations
+linear_dd_total = sum(degree_days(tick_linear_dev, T) for T in kenya_temps)
+phys_age_egg = cumulative_degree_days(sol_tick)[end]
+@assert linear_dd_total > 10_000.0 "Expected >10,000 DD (>12°C) over 5 years in Kenya highlands"
+@assert total_population(sol_tick)[end] > 1000.0 "Tick population should persist across 5 years"
 println("\nBaseline tick dynamics ($(n_years) years):")
-println("  Total degree-days: ", round(cdd[end], digits=0))
-println("  DD/year (mean):    ", round(cdd[end] / n_years, digits=0))
+println("  Total linear DD (>12°C):        ", round(linear_dd_total, digits=0))
+println("  Linear DD/year (mean):          ", round(linear_dd_total / n_years, digits=0))
+println("  Cumulative egg stage units (Σr):", round(phys_age_egg, digits=1))
 
 for (i, name) in enumerate([:egg, :free_larva, :free_nymph, :free_adult])
     traj = stage_trajectory(sol_tick, i)
@@ -271,14 +288,14 @@ for (i, name) in enumerate([:egg, :free_larva, :free_nymph, :free_adult])
 end
 ```
 
-
     Baseline tick dynamics (5 years):
-      Total degree-days: 24.0
-      DD/year (mean):    5.0
-      egg: mean=20818.6, peak=119886.0
-      free_larva: mean=72345.6, peak=133064.3
-      free_nymph: mean=96651.7, peak=110524.9
-      free_adult: mean=66070.3, peak=70755.8
+      Total linear DD (>12°C):        12775.0
+      Linear DD/year (mean):          2555.0
+      Cumulative egg stage units (Σr):27.1
+      egg: mean=20938.3, peak=25786.6
+      free_larva: mean=17938.7, peak=22811.3
+      free_nymph: mean=10268.7, peak=13564.4
+      free_adult: mean=4666.9, peak=6255.7
 
 ``` julia
 fig_tick = Figure(size=(800, 500))
@@ -299,9 +316,7 @@ fig_tick
 
 <div id="fig-tick-stages">
 
-<img
-src="14_east_coast_fever_files/figure-commonmark/fig-tick-stages-output-1.png"
-width="800" height="500" />
+![](14_east_coast_fever_files/figure-commonmark/fig-tick-stages-output-1.png)
 
 Figure 3: Tick life stage dynamics over 5 years
 
@@ -410,9 +425,7 @@ fig_fr
 
 <div id="fig-functional-response">
 
-<img
-src="14_east_coast_fever_files/figure-commonmark/fig-functional-response-output-1.png"
-width="600" height="350" />
+![](14_east_coast_fever_files/figure-commonmark/fig-functional-response-output-1.png)
 
 Figure 4: Monod functional response for tick attachment to cattle hosts
 
@@ -643,9 +656,7 @@ fig_endemic
 
 <div id="fig-endemic">
 
-<img
-src="14_east_coast_fever_files/figure-commonmark/fig-endemic-output-1.png"
-width="800" height="700" />
+![](14_east_coast_fever_files/figure-commonmark/fig-endemic-output-1.png)
 
 Figure 5: Endemic ECF dynamics over 5 years: tick population, infection
 prevalence, and cattle mortality
@@ -722,9 +733,7 @@ fig_seas
 
 <div id="fig-seasonal">
 
-<img
-src="14_east_coast_fever_files/figure-commonmark/fig-seasonal-output-1.png"
-width="800" height="500" />
+![](14_east_coast_fever_files/figure-commonmark/fig-seasonal-output-1.png)
 
 Figure 6: Seasonal co-variation of temperature, tick density, and new
 cattle infections (Year 3)
@@ -855,9 +864,7 @@ fig_scen
 
 <div id="fig-scenarios">
 
-<img
-src="14_east_coast_fever_files/figure-commonmark/fig-scenarios-output-1.png"
-width="800" height="500" />
+![](14_east_coast_fever_files/figure-commonmark/fig-scenarios-output-1.png)
 
 Figure 7: Comparison of endemic, epidemic, and post-acaricide rebound
 ECF scenarios
@@ -960,16 +967,16 @@ end
     ======================================================================
     T_mean (°C) | Altitude (m) | Dev rate | EIP (d) | R₀     | Risk level
     ----------------------------------------------------------------------
-      14.0        | 2800         | 0.0032   | 60.0    | 0.0    | minimal
-      16.0        | 2400         | 0.007    | 60.0    | 0.0    | minimal
-      18.0        | 2000         | 0.0111   | 48.0    | 0.0    | minimal
-      20.0        | 1800         | 0.0155   | 35.0    | 0.01   | minimal
-      22.0        | 1600         | 0.0198   | 27.0    | 0.01   | minimal
-      24.0        | 1400         | 0.0239   | 23.0    | 0.01   | minimal
-      26.0        | 1200         | 0.0273   | 20.0    | 0.02   | minimal
-      28.0        | 1000         | 0.0296   | 18.0    | 0.02   | minimal
-      30.0        | 800          | 0.0302   | 18.0    | 0.02   | minimal
-      32.0        | 600          | 0.0277   | 19.0    | 0.02   | minimal
+      14.0        | 2800         | 0.0036   | 60.0    | 0.0    | minimal
+      16.0        | 2400         | 0.0078   | 60.0    | 0.0    | minimal
+      18.0        | 2000         | 0.0124   | 48.0    | 0.0    | minimal
+      20.0        | 1800         | 0.0172   | 35.0    | 0.01   | minimal
+      22.0        | 1600         | 0.0221   | 27.0    | 0.01   | minimal
+      24.0        | 1400         | 0.0266   | 23.0    | 0.01   | minimal
+      26.0        | 1200         | 0.0304   | 20.0    | 0.02   | minimal
+      28.0        | 1000         | 0.033    | 18.0    | 0.02   | minimal
+      30.0        | 800          | 0.0336   | 18.0    | 0.02   | minimal
+      32.0        | 600          | 0.0308   | 19.0    | 0.02   | minimal
 
 ``` julia
 T_sweep = 12.0:0.5:34.0
@@ -997,9 +1004,7 @@ fig_r0
 
 <div id="fig-r0">
 
-<img
-src="14_east_coast_fever_files/figure-commonmark/fig-r0-output-1.png"
-width="700" height="400" />
+![](14_east_coast_fever_files/figure-commonmark/fig-r0-output-1.png)
 
 Figure 8: Temperature dependence of the basic reproduction number R₀ for
 ECF across altitudinal zones
@@ -1035,9 +1040,7 @@ fig_cc
 
 <div id="fig-climate-change">
 
-<img
-src="14_east_coast_fever_files/figure-commonmark/fig-climate-change-output-1.png"
-width="700" height="400" />
+![](14_east_coast_fever_files/figure-commonmark/fig-climate-change-output-1.png)
 
 Figure 9: R₀ shift under +2°C warming: current (solid) vs. future
 (dashed)
@@ -1104,9 +1107,7 @@ fig_ctrl
 
 <div id="fig-control">
 
-<img
-src="14_east_coast_fever_files/figure-commonmark/fig-control-output-1.png"
-width="700" height="400" />
+![](14_east_coast_fever_files/figure-commonmark/fig-control-output-1.png)
 
 Figure 10: Effect of control strategies on R₀ at 20°C mean temperature
 

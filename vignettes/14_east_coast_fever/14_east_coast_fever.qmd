@@ -74,24 +74,30 @@ using CairoMakie
 const TICK_T_LOWER = 12.0   # °C base developmental threshold
 const TICK_T_UPPER = 35.0   # °C upper lethal threshold
 
-tick_dev = BriereDevelopmentRate(2.5e-5, TICK_T_LOWER, TICK_T_UPPER)
+# Brière rates calibrated to match off-host stage durations at 25°C
+# (egg ~35 d, larva ~45 d, nymph ~40 d, adult ~25 d; τ = 1.0 physiological age unit each)
+tick_dev        = BriereDevelopmentRate(2.78e-5, TICK_T_LOWER, TICK_T_UPPER)  # egg (~35 d at 25°C)
+tick_larva_dev  = BriereDevelopmentRate(2.16e-5, TICK_T_LOWER, TICK_T_UPPER)  # larva (~45 d at 25°C)
+tick_nymph_dev  = BriereDevelopmentRate(2.43e-5, TICK_T_LOWER, TICK_T_UPPER)  # nymph (~40 d at 25°C)
+tick_adult_dev  = BriereDevelopmentRate(3.89e-5, TICK_T_LOWER, TICK_T_UPPER)  # adult (~25 d at 25°C)
+tick_linear_dev = LinearDevelopmentRate(TICK_T_LOWER, TICK_T_UPPER)           # for linear DD reporting
 
-# --- Life stage parameters ---
+# --- Life stage parameters (τ = 1.0 dimensionless stage unit for Brière day⁻¹ rates) ---
 const TICK_INITIAL_POP = 20000.0  # ticks per hectare (all stages combined)
 
 tick_stages = [
     LifeStage(:egg,
-              DistributedDelay(20, 8.0; W0 = 0.30 * TICK_INITIAL_POP),
-              tick_dev, 0.005),      # egg mortality: desiccation, predation
+              DistributedDelay(20, 1.0; W0 = 0.30 * TICK_INITIAL_POP / 20),
+              tick_dev, 0.30),       # ~74% survival across egg stage
     LifeStage(:free_larva,
-              DistributedDelay(25, 10.0; W0 = 0.25 * TICK_INITIAL_POP),
-              tick_dev, 0.008),      # free larva: high questing mortality
+              DistributedDelay(25, 1.0; W0 = 0.25 * TICK_INITIAL_POP / 25),
+              tick_larva_dev, 0.45), # ~64% survival across larval questing/molting
     LifeStage(:free_nymph,
-              DistributedDelay(20, 9.0; W0 = 0.25 * TICK_INITIAL_POP),
-              tick_dev, 0.006),      # free nymph: moderate mortality
+              DistributedDelay(20, 1.0; W0 = 0.25 * TICK_INITIAL_POP / 20),
+              tick_nymph_dev, 0.35), # ~70% survival across nymphal stage
     LifeStage(:free_adult,
-              DistributedDelay(15, 6.0; W0 = 0.20 * TICK_INITIAL_POP),
-              tick_dev, 0.004),      # adult questing: lower mortality
+              DistributedDelay(15, 1.0; W0 = 0.20 * TICK_INITIAL_POP / 15),
+              tick_adult_dev, 0.25), # ~78% survival across adult questing
 ]
 
 tick_pop = Population(:rhipicephalus_appendiculatus, tick_stages)
@@ -128,16 +134,19 @@ fig_dev
 ```
 
 ```{julia}
-println("\nTick development at different temperatures:")
-println("T (°C) | Dev rate | Egg days | Larva days | Nymph days | Adult days")
+println("\nTick development at different temperatures (1 / r(T) days):")
+println("T (°C) | Egg rate | Egg days | Larva days | Nymph days | Adult days")
 println("-"^75)
 for T in [14.0, 17.0, 20.0, 23.0, 25.0, 27.0, 30.0, 33.0]
-    dr = development_rate(tick_dev, T)
-    egg_d   = dr > 0 ? 8.0 / dr  : Inf
-    larva_d = dr > 0 ? 10.0 / dr : Inf
-    nymph_d = dr > 0 ? 9.0 / dr  : Inf
-    adult_d = dr > 0 ? 6.0 / dr  : Inf
-    println("  $(rpad(T, 6)) | $(rpad(round(dr, digits=4), 9))" *
+    re = development_rate(tick_dev, T)
+    rl = development_rate(tick_larva_dev, T)
+    rn = development_rate(tick_nymph_dev, T)
+    ra = development_rate(tick_adult_dev, T)
+    egg_d   = re > 0 ? 1.0 / re : Inf
+    larva_d = rl > 0 ? 1.0 / rl : Inf
+    nymph_d = rn > 0 ? 1.0 / rn : Inf
+    adult_d = ra > 0 ? 1.0 / ra : Inf
+    println("  $(rpad(T, 6)) | $(rpad(round(re, digits=4), 9))" *
             "| $(rpad(round(egg_d, digits=1), 9))" *
             "| $(rpad(round(larva_d, digits=1), 11))" *
             "| $(rpad(round(nymph_d, digits=1), 11))" *
@@ -192,13 +201,26 @@ fig_wx
 ### Baseline Tick Dynamics
 
 ```{julia}
-prob_tick = PBDMProblem(tick_pop, weather_kenya, (1, n_days))
-sol_tick = solve(prob_tick, DirectIteration())
+tick_repro = (pop, w, p, day) -> begin
+    adults = delay_total(pop.stages[4].delay)
+    tot = total_population(pop)
+    r_ad = development_rate(tick_adult_dev, w.T_mean)
+    # Engorged females lay eggs scaled by development rate and host-density carrying capacity
+    return 10.0 * r_ad * adults / (1.0 + tot / 35_000.0)
+end
 
-cdd = cumulative_degree_days(sol_tick)
+prob_tick = PBDMProblem(DensityDependent(), tick_pop, weather_kenya, (1, n_days))
+sol_tick = solve(prob_tick, DirectIteration(); reproduction_fn = tick_repro)
+
+# Linear degree-days above 12°C alongside Brière physiological-age generations
+linear_dd_total = sum(degree_days(tick_linear_dev, T) for T in kenya_temps)
+phys_age_egg = cumulative_degree_days(sol_tick)[end]
+@assert linear_dd_total > 10_000.0 "Expected >10,000 DD (>12°C) over 5 years in Kenya highlands"
+@assert total_population(sol_tick)[end] > 1000.0 "Tick population should persist across 5 years"
 println("\nBaseline tick dynamics ($(n_years) years):")
-println("  Total degree-days: ", round(cdd[end], digits=0))
-println("  DD/year (mean):    ", round(cdd[end] / n_years, digits=0))
+println("  Total linear DD (>12°C):        ", round(linear_dd_total, digits=0))
+println("  Linear DD/year (mean):          ", round(linear_dd_total / n_years, digits=0))
+println("  Cumulative egg stage units (Σr):", round(phys_age_egg, digits=1))
 
 for (i, name) in enumerate([:egg, :free_larva, :free_nymph, :free_adult])
     traj = stage_trajectory(sol_tick, i)

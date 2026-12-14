@@ -285,11 +285,11 @@ const FW_LARVA_K = 15
 const FW_PUPA_K = 12
 const FW_ADULT_K = 8
 
-## --- Fruitworm stage mortality rates (assumed) ---
-const FW_EGG_MORT = 0.10     # egg predation/parasitism
-const FW_LARVA_MORT = 0.05   # larval mortality
-const FW_PUPA_MORT = 0.02    # pupal mortality
-const FW_ADULT_MORT = 0.04   # adult mortality
+## --- Fruitworm stage mortality rates (per DD, assumed) ---
+const FW_EGG_MORT = 0.005    # per-DD egg predation/parasitism (~78% stage survival)
+const FW_LARVA_MORT = 0.002  # per-DD larval mortality (~61% stage survival)
+const FW_PUPA_MORT = 0.0015  # per-DD pupal mortality (~76% stage survival)
+const FW_ADULT_MORT = 0.003  # per-DD adult mortality
 
 # Fruitworm development rate (Wilson & Barnett 1983)
 fw_dev = LinearDevelopmentRate(FW_BASE_TEMP, FW_UPPER_TEMP)
@@ -336,11 +336,11 @@ const BAW_UPPER_TEMP = 35.0   # °C; assumed
 const BAW_LARVA_DD = 200.0    # DD for larval period (assumed)
 const BAW_ADULT_DD = 150.0    # DD for adult lifespan (assumed)
 
-## --- Beet armyworm substages and mortality (assumed) ---
+## --- Beet armyworm substages and mortality (per DD, assumed) ---
 const BAW_LARVA_K = 10
 const BAW_ADULT_K = 8
-const BAW_LARVA_MORT = 0.08   # larval mortality
-const BAW_ADULT_MORT = 0.03   # adult mortality
+const BAW_LARVA_MORT = 0.003  # per-DD larval mortality (~55% stage survival)
+const BAW_ADULT_MORT = 0.002  # per-DD adult mortality
 
 baw_dev = LinearDevelopmentRate(BAW_BASE_TEMP, BAW_UPPER_TEMP)
 
@@ -665,6 +665,38 @@ function simulate_season(strategy::Symbol;
     )
 
     # --- Rules ---
+    # Crop growth and pest reproduction rule (closes the pest lifecycle so
+    # overwintering pupae emerge into adults, lay eggs, and produce damaging larvae)
+    bio_rule = CustomRule(:crop_pest_biology, (sys, w, day, p) -> begin
+        dd_tom = degree_days(tom_dev, w.T_mean)
+        dd_fw  = degree_days(fw_dv, w.T_mean)
+        dd_baw = degree_days(baw_dv, w.T_mean)
+
+        # Vegetative crop growth during first 90 days
+        c_pop = sys[:crop].population
+        c_veg = delay_total(c_pop.stages[1].delay)
+        if day - t0 < 90
+            c_pop.stages[1].delay.W[1] += 0.015 * dd_tom * max(c_veg, 10.0) / (1.0 + c_veg / 250.0)
+        end
+
+        # Fruitworm adult oviposition into egg stage
+        fw = sys[:fruitworm].population
+        fw_adults = delay_total(fw.stages[4].delay)
+        fw_tot = total_population(fw)
+        fw.stages[1].delay.W[1] += 0.22 * dd_fw * fw_adults / (1.0 + fw_tot / 25.0)
+
+        # Beet armyworm adult reproduction into larval stage
+        baw = sys[:armyworm].population
+        baw_adults = delay_total(baw.stages[2].delay)
+        baw_tot = total_population(baw)
+        baw.stages[1].delay.W[1] += 0.06 * dd_baw * baw_adults / (1.0 + baw_tot / 120.0)
+
+        return (fw_adults = fw_adults,)
+    end)
+
+    # Track minimum 14-day spray re-entry interval for IPM threshold sprays
+    last_spray_day = Ref(-100)
+
     # Pest management rule: applies strategy-dependent spray mortality
     spray_rule = CustomRule(:pest_management, (sys, w, day, p) -> begin
         crop_day = day - t0 + 1
@@ -672,14 +704,20 @@ function simulate_season(strategy::Symbol;
         baw_density = total_population(sys[:armyworm].population)
         fw_kill, baw_kill, sprayed = pesticide_efficacy(strategy, crop_day,
                                                          fw_density, baw_density)
+        if strategy == :ipm_threshold && sprayed && (crop_day - last_spray_day[] < 14)
+            sprayed = false
+            fw_kill = 0.0
+            baw_kill = 0.0
+        end
         if sprayed
+            last_spray_day[] = crop_day
             remove_fraction!(sys, :fruitworm, fw_kill)
             remove_fraction!(sys, :armyworm, baw_kill)
         end
         return (sprayed=sprayed, fw_kill=fw_kill, baw_kill=baw_kill)
     end)
 
-    rules = AbstractInteractionRule[spray_rule]
+    rules = AbstractInteractionRule[bio_rule, spray_rule]
 
     # --- Observables ---
     observables = [
@@ -809,17 +847,30 @@ end
 ### Profitability comparison
 
 ```{julia}
-println("\n--- Economic Analysis (per hectare) ---")
+# Dynamic strategy cost helper (IPM pays $60/spray actually applied + $75 scouting)
+function strategy_cost(strategy::Symbol, n_sprays::Int)
+    base = total_cost(nospray_costs)
+    if strategy == :no_spray
+        return base
+    elseif strategy == :calendar
+        return base + 60.0 * n_sprays + 60.0  # spray rig & extra labor
+    else
+        return base + 60.0 * n_sprays + 75.0 + 15.0 * min(n_sprays, 2)  # scouting + targeted spray labor
+    end
+end
 
-for (label, result, costs) in [
-    ("No Spray",       results_nospray,  nospray_costs),
-    ("Calendar Spray", results_calendar, calendar_costs),
-    ("IPM Threshold",  results_ipm,      ipm_costs),
+println("\n--- Economic Analysis (per hectare) ---")
+strat_profits = Dict{String, Float64}()
+for (label, result) in [
+    ("No Spray",       results_nospray),
+    ("Calendar Spray", results_calendar),
+    ("IPM Threshold",  results_ipm),
 ]
     gross = revenue(tomato_price, result.adjusted_yield)
-    cost = total_cost(costs)
+    cost = strategy_cost(result.strategy, result.total_sprays)
     profit = net_profit(gross, cost)
     bcr = benefit_cost_ratio(gross, cost)
+    strat_profits[label] = profit
 
     println("\n  $label:")
     println("    Adjusted yield:  $(round(result.adjusted_yield, digits=1)) t/ha")
@@ -829,6 +880,9 @@ for (label, result, costs) in [
     println("    Benefit-cost:    $(round(bcr, digits=2))")
     println("    Spray count:     $(result.total_sprays)")
 end
+@assert results_nospray.peak_fw_larvae > 0.5 "Fruitworm larvae must build up under No Spray"
+@assert results_ipm.adjusted_yield > results_nospray.adjusted_yield "IPM should protect yield vs No Spray"
+@assert strat_profits["IPM Threshold"] > strat_profits["No Spray"] "IPM should outperform No Spray at baseline pest pressure"
 ```
 
 ### Strategy comparison plots
@@ -887,9 +941,9 @@ for fw0 in fw_initials
     r_cal = simulate_season(:calendar; fw_initial=fw0)
     r_ipm = simulate_season(:ipm_threshold; fw_initial=fw0)
 
-    p_ns  = net_profit(revenue(tomato_price, r_ns.adjusted_yield), total_cost(nospray_costs))
-    p_cal = net_profit(revenue(tomato_price, r_cal.adjusted_yield), total_cost(calendar_costs))
-    p_ipm = net_profit(revenue(tomato_price, r_ipm.adjusted_yield), total_cost(ipm_costs))
+    p_ns  = net_profit(revenue(tomato_price, r_ns.adjusted_yield), strategy_cost(:no_spray, r_ns.total_sprays))
+    p_cal = net_profit(revenue(tomato_price, r_cal.adjusted_yield), strategy_cost(:calendar, r_cal.total_sprays))
+    p_ipm = net_profit(revenue(tomato_price, r_ipm.adjusted_yield), strategy_cost(:ipm_threshold, r_ipm.total_sprays))
 
     best = p_ns >= p_cal && p_ns >= p_ipm ? "No Spray" :
            p_ipm >= p_cal ? "IPM" : "Calendar"
@@ -917,9 +971,9 @@ for fw0 in fw_range
     r_cal = simulate_season(:calendar; fw_initial=fw0)
     r_ipm = simulate_season(:ipm_threshold; fw_initial=fw0)
 
-    push!(profits_ns, net_profit(revenue(tomato_price, r_ns.adjusted_yield), total_cost(nospray_costs)))
-    push!(profits_cal, net_profit(revenue(tomato_price, r_cal.adjusted_yield), total_cost(calendar_costs)))
-    push!(profits_ipm, net_profit(revenue(tomato_price, r_ipm.adjusted_yield), total_cost(ipm_costs)))
+    push!(profits_ns, net_profit(revenue(tomato_price, r_ns.adjusted_yield), strategy_cost(:no_spray, r_ns.total_sprays)))
+    push!(profits_cal, net_profit(revenue(tomato_price, r_cal.adjusted_yield), strategy_cost(:calendar, r_cal.total_sprays)))
+    push!(profits_ipm, net_profit(revenue(tomato_price, r_ipm.adjusted_yield), strategy_cost(:ipm_threshold, r_ipm.total_sprays)))
 end
 
 lines!(ax_env, collect(fw_range), profits_ns, label="No Spray", color=:red, linewidth=2)

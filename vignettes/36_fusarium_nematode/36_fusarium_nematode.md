@@ -102,7 +102,9 @@ end
 
 For reference, the interaction term reported by DeVay et al. was:
 
-$$\mathrm{Wilt\ incidence} = 12.12 + 0.00052(\mathrm{FOV} \times \mathrm{MI}),$$
+$$
+\mathrm{Wilt\ incidence} = 12.12 + 0.00052(\mathrm{FOV} \times \mathrm{MI}),
+$$
 
 with the caveat that the fit was sensitive to one large MI observation
 and that FOV and MI were themselves strongly correlated.
@@ -355,26 +357,26 @@ boll_base = stage_trajectory(sol, 4)
 ```
 
     180-element Vector{Float64}:
-     0.011767269482845686
-     0.024015714367343618
-     0.036756843315542416
-     0.050001166274495676
-     0.06375815452670004
-     0.07803620161014056
-     0.0928425853283573
-     0.10818343107316634
-     0.12406367668388892
-     0.14048703906710333
+     0.011734429053892844
+     0.023947194771228746
+     0.03664908676724654
+     0.04985087156324603
+     0.06356066921211868
+     0.07778716993080739
+     0.09253788651845152
+     0.10781870151226655
+     0.12363378740311566
+     0.139985980272026
      ⋮
-     0.09383702395102532
-     0.08774792267654882
-     0.08187232358284549
-     0.07621720724911735
-     0.07078861300427054
-     0.06559155921907803
-     0.060629977816057265
-     0.05590666476506011
-     0.051423247513069134
+     0.09581055887438113
+     0.0902151523030773
+     0.0848189452760469
+     0.07962506981220513
+     0.07463585878642771
+     0.0698528326807093
+     0.06527670288001333
+     0.060907378843655734
+     0.05674398583069831
 
 ## Coupling Disease to Height, Boll Set, and Yield
 
@@ -506,9 +508,7 @@ axislegend(ax4, position = :rt, framevisible = false)
 fig
 ```
 
-<img
-src="36_fusarium_nematode_files/figure-commonmark/cell-11-output-1.png"
-width="980" height="760" />
+![](36_fusarium_nematode_files/figure-commonmark/cell-11-output-1.png)
 
 ## Management Interpretation
 
@@ -566,9 +566,7 @@ text!(ax, DD_LATE + 10, 0.92, text = "late cutoff", color = :steelblue)
 fig_timing
 ```
 
-<img
-src="36_fusarium_nematode_files/figure-commonmark/cell-13-output-1.png"
-width="760" height="360" />
+![](36_fusarium_nematode_files/figure-commonmark/cell-13-output-1.png)
 
 ## Discussion
 

@@ -127,3 +127,5 @@ sources during the docs build.
 | 62 | [Screwworm SIT Overflooding](tutorials/62_screwworm_sit.md) | *Cochliomyia* SIT | SIT, overflooding ratio, eradication |
 | 63 | [Bayesian Stage Mortality](tutorials/63_bayesian_mortality.md) | Stage-structured inference | Bayesian inference, mortality, stage structure |
 | 64 | [BMSB Tritrophic Biocontrol](tutorials/64_bmsb_tritrophic.md) | Tritrophic stink bug | Tritrophic interactions, biocontrol, parasitoids |
+| 65 | [Resilience of PBDMs](tutorials/65_resilience.md) | Temperature & annual cycles | Dynamical resilience, Floquet multipliers, recovery |
+| 66 | [PBDM → MPM Coarse-Graining Bridge](tutorials/66_pbdm_mpm_bridge.md) | Generic structured insect | Erlang substages vs Lefkovitch MPM, Euler–Lotka |

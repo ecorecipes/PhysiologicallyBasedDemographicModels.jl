@@ -56,7 +56,9 @@ Gutierrez *et al.* (2018) (Eqns. 1–3) use a generalised Briere (Briere
 et al. 1999) form for stage-specific developmental rates with stage-pair
 $(\theta_L, \theta_U)$:
 
-$$R(T) \;=\; \frac{a\,(T - \theta_L)}{1 + b^{\,T - \theta_U}},$$
+$$
+R(T) \;=\; \frac{a\,(T - \theta_L)}{1 + b^{\,T - \theta_U}},
+$$
 
 with the published values:
 
@@ -166,9 +168,7 @@ end
 
 <div id="fig-thermal">
 
-<img
-src="61_lobesia_voltinism_files/figure-commonmark/fig-thermal-output-1.png"
-width="980" height="600" />
+![](61_lobesia_voltinism_files/figure-commonmark/fig-thermal-output-1.png)
 
 Figure 1: Thermal-biology functions for *Lobesia botrana*. (a)
 Egg-larval Briere development rate (θ_L=8.9°C). (b) Pupal Briere rate
@@ -462,9 +462,7 @@ end
 
 <div id="fig-flights">
 
-<img
-src="61_lobesia_voltinism_files/figure-commonmark/fig-flights-output-1.png"
-width="1000" height="720" />
+![](61_lobesia_voltinism_files/figure-commonmark/fig-flights-output-1.png)
 
 Figure 2: Daily adult-emergence dynamics for the six Iberian locations
 under baseline weather (panels) and +1.8 °C A1B warming (overlaid). Each
@@ -495,9 +493,7 @@ end
 
 <div id="fig-voltinism">
 
-<img
-src="61_lobesia_voltinism_files/figure-commonmark/fig-voltinism-output-1.png"
-width="650" height="380" />
+![](61_lobesia_voltinism_files/figure-commonmark/fig-voltinism-output-1.png)
 
 Figure 3: Number of *Lobesia botrana* generations per year vs latitude
 under baseline (1960–1970) and +1.8 °C A1B (2040–2050) weather

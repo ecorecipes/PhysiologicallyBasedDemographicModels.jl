@@ -233,7 +233,6 @@ for d in 1:N_DAYS
     jday = START_DAY + d - 1
     # Seasonal temperature profile for San Joaquin Valley
     T_mean = 18.0 + 12.0 * sin(π * (jday - 60) / 200)
-    T_min = T_mean - 6.0 + 2.0 * randn() * 0.0  # deterministic envelope
     T_min = T_mean - 6.0
     T_max = T_mean + 8.0
     # Solar radiation peaks in summer
@@ -270,9 +269,7 @@ axislegend(ax; position=:rb)
 fig_wx
 ```
 
-<img
-src="37_whitefly_autoparasitoid_files/figure-commonmark/cell-7-output-1.png"
-width="700" height="300" />
+![](37_whitefly_autoparasitoid_files/figure-commonmark/cell-7-output-1.png)
 
 ## Implementation
 
@@ -373,16 +370,16 @@ function simulate_tritrophic(;
     parasitoids=[true, true, true],  # which P₁, P₂, P₃ are present
     T_means=T_means
 )
-    # BulkPopulations for each sex/stage class
+    # BulkPopulations for each sex/stage class (parasitoids introduced on day PARA_DELAY)
     bp_wf      = BulkPopulation(:wf,       30.0;  K=1e6)
-    bp_p1_f    = BulkPopulation(:p1_f,     parasitoids[1] ? 1.0 : 0.0)
-    bp_p1_m    = BulkPopulation(:p1_m,     parasitoids[1] ? 1.0 : 0.0)
+    bp_p1_f    = BulkPopulation(:p1_f,     0.0)
+    bp_p1_m    = BulkPopulation(:p1_m,     0.0)
     bp_p1_imm  = BulkPopulation(:p1_imm,   0.0)
-    bp_p2_f    = BulkPopulation(:p2_f,     parasitoids[2] ? 1.0 : 0.0)
+    bp_p2_f    = BulkPopulation(:p2_f,     0.0)
     bp_p2_m    = BulkPopulation(:p2_m,     0.0)
     bp_p2_if   = BulkPopulation(:p2_imm_f, 0.0)
     bp_p2_im   = BulkPopulation(:p2_imm_m, 0.0)
-    bp_p3_f    = BulkPopulation(:p3_f,     parasitoids[3] ? 1.0 : 0.0)
+    bp_p3_f    = BulkPopulation(:p3_f,     0.0)
     bp_p3_m    = BulkPopulation(:p3_m,     0.0)
     bp_p3_if   = BulkPopulation(:p3_imm_f, 0.0)
     bp_p3_im   = BulkPopulation(:p3_imm_m, 0.0)
@@ -395,6 +392,13 @@ function simulate_tritrophic(;
         dd_wf   = max(0.0, T - T_BASE_WF)
         dd_para = max(0.0, T - T_BASE_PARA)
         PARA_DELAY = 24
+
+        # Release parasitoids on day PARA_DELAY (20 April, Table 1)
+        if day == PARA_DELAY
+            p.parasitoids[1] && (sys[:p1_f].population.value[] = 2.0; sys[:p1_m].population.value[] = 2.0)
+            p.parasitoids[2] && (sys[:p2_f].population.value[] = 2.0; sys[:p2_m].population.value[] = 1.0)
+            p.parasitoids[3] && (sys[:p3_f].population.value[] = 2.0; sys[:p3_m].population.value[] = 1.0)
+        end
 
         wf      = total_population(sys[:wf].population)
         p1_f    = total_population(sys[:p1_f].population)
@@ -409,37 +413,39 @@ function simulate_tritrophic(;
         p3_imm_f = total_population(sys[:p3_imm_f].population)
         p3_imm_m = total_population(sys[:p3_imm_m].population)
 
-        # Whitefly reproduction
-        oviposition = OVIP_WF * dd_wf * max(0.0, wf) / (1.0 + 0.001 * wf)
+        # Whitefly net reproduction (logistic ceiling K_cotton = 500 nymphs/plant)
         K_cotton = 500.0
-        phi_wf = max(0.1, 1.0 - wf / K_cotton)
+        phi_wf = max(0.0, 1.0 - wf / K_cotton)
+        wf_growth = 0.011 * dd_wf * max(0.0, wf) * phi_wf
 
-        # Parasitoid attacks (only after delay)
+        # Parasitoid attacks (only after release)
         s1 = 1.0; s2 = 1.0; s3 = 1.0
-        if day > PARA_DELAY
+        if day >= PARA_DELAY
             H1 = max(0.0, wf)
             H2 = max(0.0, wf + p2_imm_f)
             H3 = max(0.0, wf + p1_imm + p2_imm_f + p3_imm_f)
 
             if H1 > 0.0 && p1_f > 0.0
-                demand_p1 = OVIP_PARA * dd_para * p1_f
-                exponent = (demand_p1 / H1) * (1.0 - exp(-ALPHA_PARA * p1_f / demand_p1))
+                demand_p1 = 0.20 * OVIP_PARA * dd_para * p1_f
+                exponent = (demand_p1 / H1) * (1.0 - exp(-ALPHA_PARA * H1 / max(demand_p1, 1e-6)))
                 s1 = exp(-exponent)
             end
             if H2 > 0.0 && p2_f > 0.0
-                demand_p2 = OVIP_PARA * dd_para * p2_f
-                exponent = (demand_p2 / H2) * (1.0 - exp(-ALPHA_PARA * p2_f / demand_p2))
+                # Obligate autoparasitoid splits search between primary (wf) and secondary (p2_imm_f) hosts
+                demand_p2 = 0.16 * OVIP_PARA * dd_para * p2_f * (wf / max(H2, 1e-6))
+                exponent = (demand_p2 / max(wf, 1e-6)) * (1.0 - exp(-ALPHA_PARA * wf / max(demand_p2, 1e-6)))
                 s2 = exp(-exponent)
             end
             if H3 > 0.0 && p3_f > 0.0
-                demand_p3 = OVIP_PARA * dd_para * p3_f
-                exponent = (demand_p3 / H3) * (1.0 - exp(-ALPHA_PARA * p3_f / demand_p3))
+                # Facultative autoparasitoid allocates part of attacks to primary hosts and part to hyperparasitism
+                demand_p3 = 0.12 * OVIP_PARA * dd_para * p3_f * (wf / max(H3, 1e-6))
+                exponent = (demand_p3 / max(wf, 1e-6)) * (1.0 - exp(-ALPHA_PARA * wf / max(demand_p3, 1e-6)))
                 s3 = exp(-exponent)
             end
         end
 
         total_parasitism = 1.0 - s1 * s2 * s3
-        wf_attacked = total_parasitism * wf
+        wf_attacked = min(0.85 * wf, total_parasitism * wf)
 
         mu1 = 1.0 - s1; mu2 = 1.0 - s2; mu3 = 1.0 - s3
         mu_sum = mu1 + mu2 + mu3 + 1e-10
@@ -448,39 +454,38 @@ function simulate_tritrophic(;
         wf_k3 = wf_attacked * mu3 / mu_sum
 
         # Whitefly dynamics
-        wf_growth = oviposition * phi_wf
-        wf_mort = 0.01 * dd_wf * wf
-        wf_new = max(0.1, wf + wf_growth - wf_mort - wf_attacked)
+        wf_mort = 0.002 * dd_wf * wf
+        wf_new = max(0.5, wf + wf_growth - wf_mort - wf_attacked)
 
-        # P₁ dynamics
-        p1_imm_new = THETA_P1 * wf_k1
+        # P₁ dynamics (primary parasitoid: all hosts yield 50:50 offspring, no hyperparasitism)
+        p1_imm_new = wf_k1
         p1_mature = p1_imm * dd_para / PARA_IMMATURE_DD
         p1_imm_next = max(0.0, p1_imm + p1_imm_new - p1_mature)
-        p1_f_next = max(0.0, p1_f + THETA_P1 * p1_mature - 0.01 * dd_para * p1_f)
-        p1_m_next = max(0.0, p1_m + (1.0 - THETA_P1) * p1_mature - 0.01 * dd_para * p1_m)
+        p1_f_next = max(0.0, p1_f + THETA_P1 * p1_mature - 0.004 * dd_para * p1_f)
+        p1_m_next = max(0.0, p1_m + (1.0 - THETA_P1) * p1_mature - 0.004 * dd_para * p1_m)
 
-        # P₂ dynamics (obligate autoparasitoid)
+        # P₂ dynamics (obligate autoparasitoid: females from wf, males from conspecific p2_imm_f)
         p2_imm_f_new = wf_k2
         p2_imm_f_mature = p2_imm_f * dd_para / PARA_IMMATURE_DD
         auto_attack_p2 = 0.0
-        if day > PARA_DELAY && p2_f > 0.0 && p2_imm_f > 0.0
-            auto_attack_p2 = min(p2_imm_f * 0.3, p2_f * OVIP_PARA * dd_para * 0.5)
+        if day >= PARA_DELAY && p2_f > 0.0 && p2_imm_f > 0.0
+            auto_attack_p2 = min(p2_imm_f * 0.25, p2_f * 0.08 * OVIP_PARA * dd_para)
         end
         p2_imm_m_new = auto_attack_p2
         p2_imm_m_mature = p2_imm_m * dd_para / PARA_IMMATURE_DD
 
         p2_imm_f_next = max(0.0, p2_imm_f + p2_imm_f_new - p2_imm_f_mature - auto_attack_p2)
         p2_imm_m_next = max(0.0, p2_imm_m + p2_imm_m_new - p2_imm_m_mature)
-        p2_f_next = max(0.0, p2_f + p2_imm_f_mature - 0.01 * dd_para * p2_f)
-        p2_m_next = max(0.0, p2_m + p2_imm_m_mature - 0.01 * dd_para * p2_m)
+        p2_f_next = max(0.0, p2_f + p2_imm_f_mature - 0.004 * dd_para * p2_f)
+        p2_m_next = max(0.0, p2_m + p2_imm_m_mature - 0.004 * dd_para * p2_m)
 
-        # P₃ dynamics (facultative autoparasitoid)
+        # P₃ dynamics (facultative autoparasitoid: hyperparasitizes ALL immature parasitoids)
         p3_imm_f_new = wf_k3
         p3_imm_f_mature = p3_imm_f * dd_para / PARA_IMMATURE_DD
         total_para_imm = p1_imm + p2_imm_f + p3_imm_f
         auto_attack_p3 = 0.0
-        if day > PARA_DELAY && p3_f > 0.0 && total_para_imm > 0.0
-            auto_attack_p3 = min(total_para_imm * 0.2, p3_f * OVIP_PARA * dd_para * 0.5)
+        if day >= PARA_DELAY && p3_f > 0.0 && total_para_imm > 0.0
+            auto_attack_p3 = min(total_para_imm * 0.35, p3_f * 0.14 * OVIP_PARA * dd_para)
         end
         p3_imm_m_new = auto_attack_p3
         p3_imm_m_mature = p3_imm_m * dd_para / PARA_IMMATURE_DD
@@ -488,8 +493,8 @@ function simulate_tritrophic(;
         # Compute base next-state for P₃ immatures before hyperparasitism
         p3_imm_f_next = max(0.0, p3_imm_f + p3_imm_f_new - p3_imm_f_mature)
         p3_imm_m_next = max(0.0, p3_imm_m + p3_imm_m_new - p3_imm_m_mature)
-        p3_f_next = max(0.0, p3_f + p3_imm_f_mature - 0.01 * dd_para * p3_f)
-        p3_m_next = max(0.0, p3_m + p3_imm_m_mature - 0.01 * dd_para * p3_m)
+        p3_f_next = max(0.0, p3_f + p3_imm_f_mature - 0.004 * dd_para * p3_f)
+        p3_m_next = max(0.0, p3_m + p3_imm_m_mature - 0.004 * dd_para * p3_m)
 
         # Distribute hyperparasitism losses among all immature parasitoids
         if total_para_imm > 0.0
@@ -530,7 +535,7 @@ function simulate_tritrophic(;
     wx = WeatherSeries([DailyWeather(T_means[d], T_means[d], T_means[d]) for d in 1:n_days])
     prob = PBDMProblem(sys, wx, (1, n_days);
         rules=[dynamics],
-        p=(T_means=T_means,))
+        p=(T_means=T_means, parasitoids=parasitoids))
 
     sol = solve(prob, DirectIteration())
 
@@ -560,10 +565,10 @@ println("Final P₂: $(round(res_all.traj_p2[end], digits=2))")
 println("Final P₃: $(round(res_all.traj_p3[end], digits=2))")
 ```
 
-    Final whitefly: 3999.8 per plant
-    Final P₁: 0.0
-    Final P₂: 0.0
-    Final P₃: 0.09
+    Final whitefly: 0.5 per plant
+    Final P₁: 0.41
+    Final P₂: 1.43
+    Final P₃: 6.78
 
 ### PBDM Problem Formulation
 
@@ -621,9 +626,7 @@ axislegend(ax2; position=:rt)
 fig1
 ```
 
-<img
-src="37_whitefly_autoparasitoid_files/figure-commonmark/cell-12-output-1.png"
-width="800" height="600" />
+![](37_whitefly_autoparasitoid_files/figure-commonmark/cell-12-output-1.png)
 
 ### Parasitoid Combinations
 
@@ -677,9 +680,7 @@ barplot!(ax3, 1:length(scenarios), cum_wf, color=colors)
 fig2
 ```
 
-<img
-src="37_whitefly_autoparasitoid_files/figure-commonmark/cell-13-output-1.png"
-width="900" height="700" />
+![](37_whitefly_autoparasitoid_files/figure-commonmark/cell-13-output-1.png)
 
 ### Autoparasitoid Sex Ratios
 
@@ -708,9 +709,7 @@ axislegend(ax_sr; position=:rb)
 fig3
 ```
 
-<img
-src="37_whitefly_autoparasitoid_files/figure-commonmark/cell-14-output-1.png"
-width="750" height="500" />
+![](37_whitefly_autoparasitoid_files/figure-commonmark/cell-14-output-1.png)
 
 ## Analysis — Biocontrol Efficacy
 
@@ -721,24 +720,28 @@ cumulative whitefly abundance relative to the uncontrolled baseline.
 
 ``` julia
 cum_no_control = sum(results["No parasitoids"].traj_wf)
+eff_map = Dict{String, Float64}()
 
 println("Biocontrol Efficacy (% reduction in cumulative whitefly):")
 println("="^60)
 for (name, _) in scenarios[2:end]
     cum = sum(results[name].traj_wf)
     reduction = 100.0 * (1.0 - cum / cum_no_control)
+    eff_map[name] = reduction
     println("  $(rpad(name, 30)) $(round(reduction, digits=1))%")
 end
+@assert eff_map["P₁ only (primary)"] > 25.0 "Primary parasitoid P₁ should substantially suppress whitefly (>25%)"
+@assert eff_map["P₁ only (primary)"] > eff_map["P₃ only (facultative)"] "Primary parasitoid P₁ should outperform facultative hyperparasitoid P₃"
 ```
 
     Biocontrol Efficacy (% reduction in cumulative whitefly):
     ============================================================
-      P₁ only (primary)              0.0%
-      P₂ only (obligate auto)        0.0%
-      P₃ only (facultative)          0.0%
-      P₁ + P₂                        0.0%
-      P₁ + P₃                        0.0%
-      All three                      0.0%
+      P₁ only (primary)              92.3%
+      P₂ only (obligate auto)        90.7%
+      P₃ only (facultative)          86.7%
+      P₁ + P₂                        93.9%
+      P₁ + P₃                        92.5%
+      All three                      94.1%
 
 ### Cotton Yield Impact
 
@@ -768,9 +771,7 @@ barplot!(ax, 1:length(scenarios), yields, color=colors)
 fig4
 ```
 
-<img
-src="37_whitefly_autoparasitoid_files/figure-commonmark/cell-16-output-1.png"
-width="650" height="400" />
+![](37_whitefly_autoparasitoid_files/figure-commonmark/cell-16-output-1.png)
 
 ### Stability Analysis
 

@@ -56,12 +56,14 @@ nothing
 We use a stage-structured ODE skeleton of the Lanzarone / Gilioli
 framework simplified to four stages (egg → larva → pupa → adult):
 
-$$\begin{aligned}
+$$
+\begin{aligned}
 \dot N_E &= b(t)\,N_A - (\delta_E + \mu_E + J_E)\,N_E,\\
 \dot N_L &= \delta_E\,N_E    - (\delta_L + \mu_L + J_L)\,N_L,\\
 \dot N_P &= \delta_L\,N_L    - (\delta_P + \mu_P + J_P)\,N_P,\\
 \dot N_A &= \delta_P\,N_P    - (\mu_A + J_A)\,N_A,
-\end{aligned}$$
+\end{aligned}
+$$
 
 where:
 
@@ -182,9 +184,7 @@ end
 
 <div id="fig-data">
 
-<img
-src="63_bayesian_mortality_files/figure-commonmark/fig-data-output-1.png"
-width="820" height="420" />
+![](63_bayesian_mortality_files/figure-commonmark/fig-data-output-1.png)
 
 Figure 1: Synthetic field data (points) vs the true forward model
 (curves) at T=22 °C with extrinsic mortality J_true = (0.02, 0.035,
@@ -205,9 +205,11 @@ pedagogical simplification — it yields the same point estimates to
 leading order when the CV is moderate (~20 %) and avoids the need to
 introduce a Gamma-shape hyperparameter:
 
-$$p(y_{i,k} \mid J) \;\propto\; \frac{1}{\sigma}
+$$
+p(y_{i,k} \mid J) \;\propto\; \frac{1}{\sigma}
 \exp\!\Big(-\tfrac{1}{2\sigma^2}\,
-\big(\log y_{i,k} - \log \hat N_i(t_k; J)\big)^2\Big),$$
+\big(\log y_{i,k} - \log \hat N_i(t_k; J)\big)^2\Big),
+$$
 
 with the four stages and observation times treated as independent:
 
@@ -342,9 +344,7 @@ end
 
 <div id="fig-posterior">
 
-<img
-src="63_bayesian_mortality_files/figure-commonmark/fig-posterior-output-1.png"
-width="920" height="580" />
+![](63_bayesian_mortality_files/figure-commonmark/fig-posterior-output-1.png)
 
 Figure 2: Posterior densities (kernel-smoothed histograms) for the four
 extrinsic mortality parameters J_E, J_L, J_P, J_A. Vertical dashed lines
@@ -456,9 +456,7 @@ end
 
 <div id="fig-pooling">
 
-<img
-src="63_bayesian_mortality_files/figure-commonmark/fig-pooling-output-1.png"
-width="940" height="380" />
+![](63_bayesian_mortality_files/figure-commonmark/fig-pooling-output-1.png)
 
 Figure 3: Constant-across-years (left) vs independent-per-year (right)
 posteriors for the larval extrinsic mortality J_L. The pooled posterior
